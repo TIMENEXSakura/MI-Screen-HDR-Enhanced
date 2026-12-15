@@ -80,6 +80,8 @@ public final class LibraryLocatorTest {
   check(segment.runtimeAddress(0x2118L)==0x7fa1000118L,"runtime address adds only offset relative to the mapped file segment");
   check(segment.runtimeAddress(0x1fffL)==null&&segment.runtimeAddress(0x5000L)==null,"runtime mapping excludes offsets before start and at exclusive end");
   check(segment.runtimeAddress(0x4fffL)==0x7fa1002fffL,"runtime mapping includes final byte of segment");
+  try{l.select(c->"PATCH_ERROR: ambiguous clamp sequence; original retained");throw new AssertionError("ambiguous sites");}
+  catch(IOException e){check(e.getMessage().startsWith("CLAMP_AMBIGUOUS:"),"differentiate multiple sites from zero sites");}
   System.out.println("ALL PASS "+passed);
  }
 }

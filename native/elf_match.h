@@ -16,7 +16,8 @@ static int fp_compare(uint32_t w,unsigned a,unsigned b){return w==(0x1e202000|(b
 /* Capture's optional Xiaomi clamp: if white > 1 && !flag, brightness=min(brightness,white).
  * Validate the entire producer/compare/select/store chain, including all exits.
  * A matching float minimum elsewhere is insufficient. */
-static int semantic_clamp(const unsigned char *p,size_t bytes,uint32_t *before,uint32_t *after,size_t *used){
+static int semantic_clamp(const unsigned char *p,size_t bytes,uint32_t *before,uint32_t *after,size_t *used,size_t *predicate){
+ if(bytes<64||insn(p)==0xd503201f)return 0; // start at the first load, never padding
  uint32_t w[16];size_t pc[16],cursor=0;
  for(int i=0;i<16;i++){
   do{if(cursor+4>bytes||cursor>=128)return 0;pc[i]=cursor;w[i]=insn(p+cursor);cursor+=4;}while(w[i]==0xd503201f); // scheduling/alignment NOP
@@ -45,9 +46,9 @@ static int semantic_clamp(const unsigned char *p,size_t bytes,uint32_t *before,u
  if(w[15]!=((w[10]&~0x0040001fu)|rd(w[12])))return 0;
  uint32_t delta=(cursor-pc[3])/4;
  *before=0x36000000|(delta<<5);*after=0x14000000|delta;*used=cursor;
- // Caller patches the predicate branch, which follows the three call instructions.
- // NOPs before that branch are disallowed so the patch location stays unambiguous.
- return pc[3]==12;
+ // Use the decoded predicate position even when the compiler padded the call.
+ *predicate=pc[3];
+ return 1;
 }
 
 static int span(uint64_t off,uint64_t length,size_t size){return off<=size&&length<=size-off;}

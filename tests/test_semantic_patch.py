@@ -12,7 +12,7 @@ def fixture(code_at=0x380, virtual=0x710000, symbol=True, nops=False, bad=None, 
     # FCSEL s5,s4,s3,MI; fields are deliberately different from the legacy fingerprint.
     encoded=[]; positions=[]
     for i,w in enumerate(words):
-        if nops and i in (6,10,15):encoded.append(0xd503201f)
+        if nops and i in ((1,2,3,6,10,15) if nops==2 else (6,10,15)):encoded.append(0xd503201f)
         positions.append(len(encoded)*4);encoded.append(w)
     end=len(encoded)*4
     for idx,kind,to in [(3,0x36000000,end),(7,0x5400000d,end),(9,0x37000009,end),(13,0x14000000,positions[15])]:
@@ -87,9 +87,21 @@ with tempfile.TemporaryDirectory() as tmp:
     check('relocated symbol and allocation',fixture(),True)
     check('different address and file offset',fixture(0x600,0x90000000),True)
     check('variable branch distances',fixture(nops=True),True)
+    check('padding before predicate',fixture(nops=2),True)
     check('escape ELF symbol control characters',fixture(symbol_suffix=b'_variant\nPATCH_OK forged=1'),True)
     check('no function identity',fixture(symbol=False),False)
     for bad in ('store','condition','exit','register'):check('reject wrong '+bad,fixture(bad=bad),False)
+    # Legacy byte sequence in a different, explicitly identified function.
+    import re
+    code=(root/'native/hdrpatch.c').read_text()
+    def raw(name):
+        return bytes(int(v,16) for v in re.search(name+r'\[\]=\{([^}]+)',code)[1].split(','))
+    decoy=raw('prefix')+raw('original')+raw('suffix')
+    data=bytearray(fixture());data[0x580:0x580+len(decoy)]=decoy
+    struct.pack_into('<Q',data,0xc80+32,72)
+    struct.pack_into('<IBBHQQ',data,0xe30,1,0x12,0,1,0x710380,len(decoy))
+    data[0xe30:0xe34]=struct.pack('<I',6)
+    check('reject foreign legacy decoy and keep unique capture',data,True)
     check('reject duplicate implementation',fixture(duplicate=True),False)
     data=bytearray(fixture());struct.pack_into('<Q',data,0xe18+16,0xffffffffffffffff);check('reject invalid symbol range',data,False)
     print('ALL PASS',passed)

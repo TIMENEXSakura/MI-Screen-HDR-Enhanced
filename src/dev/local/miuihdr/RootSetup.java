@@ -197,7 +197,8 @@ public final class RootSetup {
  }
  private static String briefFailure(String message){
   String first=message.split("\\R",2)[0];
-  if(first.startsWith("LIBRARY_UNSUPPORTED:"))return "未找到能够安全修补的 HDR 截屏实现，原库保持不变。";
+  if(first.startsWith("CLAMP_AMBIGUOUS:")||message.contains("PATCH_ERROR: ambiguous clamp sequence"))return "同一库中有多个截屏亮度判断，已停止修补。";
+  if(first.startsWith("LIBRARY_UNSUPPORTED:"))return "未识别到截屏亮度判断。请导出日志并附上当前系统的原始显示库。";
   if(first.startsWith("LIBRARY_AMBIGUOUS:"))return "匹配到多个实现，无法唯一确认目标，原库保持不变。";
   if(first.startsWith("LIBRARY_NOT_FOUND:"))return "未找到可用的显示运行库，原库保持不变。";
   if(first.startsWith("LOADED_LIBRARY_UNAVAILABLE:"))return "已加载库不可读或已被替换，已停止修补。";

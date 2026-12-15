@@ -86,13 +86,17 @@ final class RecorderHook {
         // Resolve the whole adapter before installing interception points.
         HookRuntime.add(prepare,new HookRuntime.Callback(){
             @Override protected void before(HookRuntime.Call c){configuring.set(c.thisObject);phase="prepared";detail="";RecorderCommunication.ping();}
-            @Override protected void after(HookRuntime.Call c){configuring.remove();if(c.hasThrowable()){phase="error";detail="小米录屏准备失败";}RecorderCommunication.ping();}
+            @Override protected void after(HookRuntime.Call c){configuring.remove();if(c.hasThrowable()){phase="error";detail="小米录屏准备失败："+detail;}RecorderCommunication.ping();}
         });
         HookRuntime.add(initialize,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){
             Context app=context;
             if(!compatible || app==null)return;
             try {
-                Bundle options=RecorderCommunication.settingsForRecording(app);
+                Bundle options=RecorderCommunication.recordingOptions(app);
+                if(options==null){
+                    detail="未能读取录屏设置，本次使用系统录屏";
+                    notifyError(detail);return;
+                }
                 if(!"vulkan".equals(options.getString("backend")))return;
                 Object recorder=configuring.get();if(recorder==null)throw new IllegalStateException("Unknown encoder construction path");
                 int rate=(Integer)fps.invoke(settings.get(recorder));

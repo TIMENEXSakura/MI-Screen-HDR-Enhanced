@@ -37,16 +37,24 @@ final class RecorderCommunication {
         rememberConfirmed(app,reply);
         return reply;
     }
-    /** Recording can use only a fully validated last successful snapshot when IPC fails. */
-    static Bundle settingsForRecording(Context app) {
-        try {return settings(app,false);}
-        catch (RuntimeException failure) {
-            Bundle cached=readConfirmed(app);
-            if(cached==null)throw failure;
-            HookRuntime.log("Recorder settings provider unavailable; using last confirmed local snapshot: "+failure);
-            cached.putBoolean("settings_cached",true);
-            return cached;
-        }
+    // Never wait on the encoder thread for an unbounded provider launch.
+    // Use one worker and coalesce concurrent starts. A late successful reply
+    // refreshes the next recording, never an active encoder.
+    private static final ExecutorService startup=Executors.newSingleThreadExecutor(r->{
+        Thread t=new Thread(r,"mi-hdr-recorder-config");t.setDaemon(true);return t;
+    });
+    private static Future<Bundle> pending;
+    private static synchronized Future<Bundle> fetch(Context app){
+        if(pending==null||pending.isDone())pending=startup.submit(()->settings(app,false));
+        return pending;
+    }
+    static Bundle recordingOptions(Context app){
+        Bundle cached=readConfirmed(app);
+        try{return fetch(app).get(cached==null?1200:180,TimeUnit.MILLISECONDS);}
+        catch(InterruptedException e){Thread.currentThread().interrupt();}
+        catch(ExecutionException|TimeoutException e){HookRuntime.log("Recorder settings: "+e);}
+        if(cached!=null)cached.putBoolean("settings_cached",true);
+        return cached;
     }
     private static SharedPreferences recorderCache(Context app) {
         if(app==null || !RECORDER_PACKAGE.equals(app.getPackageName()))return null;
@@ -54,12 +62,12 @@ final class RecorderCommunication {
         if(process==null || !(process.equals(RECORDER_PACKAGE)||process.startsWith(RECORDER_PACKAGE+":")))return null;
         return app.getSharedPreferences("mi_hdr_recorder_snapshot_v1_"+Integer.toHexString(process.hashCode()),Context.MODE_PRIVATE);
     }
-    private static void rememberConfirmed(Context app,Bundle value) {
+    private static synchronized void rememberConfirmed(Context app,Bundle value) {
         try {
             SharedPreferences p=recorderCache(app);if(p==null||value==null)return;
             if(!value.containsKey("backend")||!value.containsKey("timeout_ms")||!value.containsKey("timeout_fatal")||!value.containsKey("settings_revision"))return;
             RecorderSnapshot s=RecorderSnapshot.validate(value.getString("backend"),value.getInt("timeout_ms"),value.getBoolean("timeout_fatal"),value.getLong("settings_revision",-1));
-            if(s==null)return;
+            if(s==null||s.revision<state.getLong("settings_revision",-1))return;
             if(p.contains("backend")&&p.contains("wait_ms")&&p.contains("fatal")&&p.contains("revision")
                     &&s.backend.equals(p.getString("backend",null))&&s.waitMs==p.getInt("wait_ms",-1)
                     &&s.timeoutFatal==p.getBoolean("fatal",false)&&s.revision==p.getLong("revision",-1))return;
@@ -78,7 +86,9 @@ final class RecorderCommunication {
         }catch(RuntimeException e){HookRuntime.log("Recorder configuration snapshot read failed: "+e);return null;}
     }
     static Bundle save(Context app,Bundle request) {
-        return adopt(app.getContentResolver().call(URI,"recorder_configure",null,request));
+        Bundle confirmed=adopt(app.getContentResolver().call(URI,"recorder_configure",null,request));
+        rememberConfirmed(app,confirmed);
+        return confirmed;
     }
     static Bundle saveSystem(Context app,String mode) {
         Bundle request=new Bundle();request.putString("mode",mode);

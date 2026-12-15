@@ -18,7 +18,7 @@ public final class ModuleEntry extends XposedModule {
    installed=true;RecorderHook.install(param.getClassLoader(),process);return;
   }
   if(!param.getPackageName().equals("com.miui.screenshot"))return;
-  installed=true;MiuiHook.install(param.getClassLoader(),process,param.getApplicationInfo().sourceDir);
+  installed=true;MiuiHook.install(param.getClassLoader(),process);
   HookRuntime.log("Modern interceptor hooks installed="+HookRuntime.count()+" nativeLoaded="+NativeBridge.loaded+" nativeGate="+NativeBridge.gate);
  }
  @Override public boolean onHotReloading(HotReloadingParam param){

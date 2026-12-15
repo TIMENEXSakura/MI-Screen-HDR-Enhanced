@@ -142,11 +142,18 @@ int main(int argc,char **argv){
   printf(" flags=%c%cX\n",ph.p_flags&PF_R?'R':'-',ph.p_flags&PF_W?'W':'-');
   size_t end=ph.p_offset+ph.p_filesz;
   for(size_t i=(ph.p_offset+3)&~(size_t)3;i+sizeof(prefix)+4+sizeof(suffix)<=end;i+=4){
-   uint32_t old_word,new_word;size_t used=0;
+   uint32_t old_word,new_word;size_t used=0,predicate=sizeof(prefix);
    int exact=!memcmp(data+i,prefix,sizeof(prefix))&&!memcmp(data+i+sizeof(prefix)+4,suffix,sizeof(suffix))&&(!memcmp(data+i+sizeof(prefix),original,4)||!memcmp(data+i+sizeof(prefix),patched,4));
-   int semantic=semantic_clamp(data+i,end-i,&old_word,&new_word,&used)&&in_capture_function(data,size,&eh,i,used);
+   int semantic=semantic_clamp(data+i,end-i,&old_word,&new_word,&used,&predicate)&&in_capture_function(data,size,&eh,i,used);
    if(exact||semantic){
-    size_t candidate=i+sizeof(prefix);if(count&&candidate==match)continue;
+    // A legacy byte match inside an explicitly unrelated function is a decoy.
+    // Stripped images retain the original exact-match path.
+    FunctionSymbol enclosing;
+    if(!semantic&&function_symbol(data,size,&eh,i,sizeof(prefix)+4+sizeof(suffix),0,&enclosing)
+       &&!in_capture_function(data,size,&eh,i,sizeof(prefix)+4+sizeof(suffix))){
+     printf("PATCH_REJECT file_offset=0x%zx reason=unrelated_function\n",i+sizeof(prefix));continue;
+    }
+    size_t candidate=i+(semantic?predicate:sizeof(prefix));if(count&&candidate==match)continue;
     match=candidate;count++;restore_word=semantic?old_word:insn(original);patch_word=semantic?new_word:insn(patched);method=semantic?"symbol-dataflow":"legacy-exact";
     if(count<=32){printf("PATCH_CANDIDATE index=%zu method=%s file_offset=0x%zx",count,method,match);log_address(data,size,&eh,match,"elf_va");putchar('\n');}
    }

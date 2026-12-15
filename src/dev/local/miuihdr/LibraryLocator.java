@@ -171,6 +171,8 @@ final class LibraryLocator {
             else {String detail=c.target+": "+problem;errors.add(detail);log("REJECT "+detail);}
             progress("probe",++completed,candidates.size());
         }
+        for(String error:errors)if(error.contains("PATCH_ERROR: ambiguous clamp sequence"))
+            throw new IOException("CLAMP_AMBIGUOUS: 同一库中有多个截屏亮度判断，无法确定修补位置。\n"+error);
         if(matches.size()==1)return matches.get(0);
         if(matches.size()>1)throw new IOException("LIBRARY_AMBIGUOUS: 多个库匹配，无法唯一确认挂载目标；保留原库");
         throw new IOException("LIBRARY_UNSUPPORTED: 找到了运行库，但不能生成对应补丁\n"+String.join("\n",errors.subList(0,Math.min(12,errors.size())))+(errors.size()>12?"\n其余候选见定位报告":""));

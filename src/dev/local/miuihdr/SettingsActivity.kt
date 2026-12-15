@@ -118,23 +118,23 @@ class SettingsActivity : ComponentActivity() {
             SectionTitle("预览效果")
             Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    EffectSwitch("辉光边框", "彩色光带沿轮廓流动，全程跟随截图动画。", "glow")
+                    EffectSwitch("辉光边框", "在截图预览周围显示流动光效。", "glow")
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    EffectSwitch("辉光 HDR 亮度", "关闭后保留普通亮度泛光，预览图和保存图片仍为 HDR。", "hdr_glow")
+                    EffectSwitch("HDR 边框亮度", "让边框随 HDR 高光变亮。", "hdr_glow")
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    EffectSwitch("HDR 标记", "在有效 HDR 截图上显示标记。", "badge")
+                    EffectSwitch("HDR 标记", "在 HDR 截图的缩略图上显示标记。", "badge")
                 }
             }
-            Text("HDR 预览独立启用，关闭辉光不影响图片的 HDR 显示。预览光效不会写入保存的图片。", style = MaterialTheme.typography.bodySmall,
+            Text("边框和标记仅在预览时显示，不影响保存的图片。", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
             CaptureRatioSettings()
             SectionTitle("HDR 图像质量")
             Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    EffectSwitch("像素增益优化", "逐像素重算增益；JPG 使用全尺寸增益图、质量 100 和 4:4:4 编码。实验功能，默认关闭。", "pixel_precision", false)
+                    EffectSwitch("全分辨率增益图（实验）", "按原图分辨率保存 HDR 增益图。JPG 使用 4:4:4 编码。", "pixel_precision", false)
                 }
             }
-            Text("下次截图生效。SDR 观感会变化，保存耗时和 JPG 体积可能增加。JPG 仍有压缩误差；不支持的输入自动沿用原流程。", style = MaterialTheme.typography.bodySmall,
+            Text("下次截图生效。文件可能变大，保存时间可能延长，SDR 显示效果也会变化。", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
             SectionTitle("HDR 兼容测试")
             HdrCaptureSettingsCard()

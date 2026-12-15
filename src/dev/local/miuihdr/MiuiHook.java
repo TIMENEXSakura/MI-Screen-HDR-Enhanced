@@ -12,9 +12,9 @@ public final class MiuiHook {
  private static ImageView imageView(Object controller)throws Exception{
   return (ImageView)previewView.get(controller);
  }
- static void install(ClassLoader cl,String process,String apk){
+ static void install(ClassLoader cl,String process,android.content.pm.ApplicationInfo apk){
   ScreenshotDex found;
-  try{found=ScreenshotDex.scan(apk);}catch(Exception e){log("DEX scan failed: "+e);found=new ScreenshotDex();}
+  try{found=ScreenshotDex.scan(apk.sourceDir,apk.splitSourceDirs);}catch(Exception e){log("DEX scan failed: "+e);found=new ScreenshotDex();}
   final ScreenshotDex dex=found;
   log("DEX roles="+dex.hits.keySet());
   NativeBridge.start();
@@ -76,8 +76,7 @@ public final class MiuiHook {
    }});
   }catch(Throwable t){log("HDR service hook unavailable: "+t);}
   try{
-   Method capture=dex.hits.containsKey("capture")?dex.unique("capture",null).resolve(cl):
-     cl.loadClass("com.miui.screenshot.core.util.DisplayCapture").getDeclaredMethod("captureDisplay",android.content.Context.class,int.class,android.graphics.Rect.class,String[].class);
+   Method capture=dex.unique("capture",null).resolve(cl);
    HookRuntime.add(capture,new Callback(){protected void before(Call param){
     HdrCaptureHooks.begin((android.content.Context)param.args[0],(Integer)param.args[1]);
     CaptureRatioHooks.begin((android.content.Context)param.args[0],(Integer)param.args[1]);

@@ -51,7 +51,7 @@ internal fun CaptureRatioSettings() {
                 })
             }
             if (!automatic) TextButton(onClick = { editing = true }) { Text("调整方式与数值") }
-            Text("下次截图生效。仅调整已有增益图的亮度范围；缺失的高光数据无法通过倍率恢复。",
+            Text("调整已有 HDR 截图的高光亮度，下次截图生效。",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -86,7 +86,7 @@ private fun CaptureRatioDialog(initialMode: String, initialOffset: Float, initia
         confirmText = "应用", dismissText = "取消", confirmEnabled = valid,
         content = {
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                RatioMode("offset", mode, "当前比例加减", "每次以本次捕获比例为基准，加上或减去设定值。") { mode = it }
+                RatioMode("offset", mode, "当前比例加减", "在系统亮度比例上加减指定值。") { mode = it }
                 RatioMode("force", mode, "强制指定比例", "每次使用固定的 HDR / SDR 比例。") { mode = it }
             }
             OutlinedTextField(value = input, onValueChange = ::update, singleLine = true,

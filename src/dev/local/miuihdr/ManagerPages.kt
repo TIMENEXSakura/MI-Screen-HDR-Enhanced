@@ -123,7 +123,7 @@ internal fun ManagerHome(onInstall: () -> Unit, onTest: () -> Unit, onSettings: 
                     Text(if (MountJob.busy) "正在${MountJob.actionName}" else if (MountJob.success) "${MountJob.actionName}完成" else "截屏增强",
                         style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (MountJob.busy) MountJob.phase else "点按安装或导出挂载模块",
+                        Text(if (MountJob.busy) MountJob.phase else "安装或导出模块",
                             modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp))
                     }
@@ -150,7 +150,7 @@ internal fun ManagerHome(onInstall: () -> Unit, onTest: () -> Unit, onSettings: 
     }
     if (confirmReload) WindowBlurDialog(
         title = "重新加载系统截屏",
-        text = "将结束小米系统截屏进程，未保存的编辑会丢失。下次截图时会自动重新启动。",
+        text = "未保存的编辑会丢失。下次截图时会自动启动系统截屏。",
         confirmText = "确认停止",
         dismissText = "取消"
     ) { confirmed ->
@@ -222,8 +222,8 @@ internal fun ManagerInstall(onBack: () -> Unit, onInstall: (Uri?) -> Unit) {
     }
     ManagerScaffold("安装与导出", onBack, collapse = true) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            InstallOption("自动识别并安装", "识别本机正在使用的运行库，生成并安装挂载模块。", method == 0) { method = 0 }
-            InstallOption("选择 SO 文件并导出", "修补所选设备的原始库，导出 ZIP 包供对应设备安装。", method == 1) {
+            InstallOption("在本机安装", "自动查找显示库并备份原文件。安装后需重启。", method == 0) { method = 0 }
+            InstallOption("选择 SO 文件并导出", "使用原始显示库生成对应系统版本的模块。", method == 1) {
                 method = 1; picker.launch(arrayOf("*/*"))
             }
         }
@@ -336,7 +336,7 @@ internal fun ManagerFlash(onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if(MountJob.truncated) Text("当前显示日志末尾；右上角可保存完整记录。",
+            if(MountJob.truncated) Text("仅显示最近记录，可从右上角导出完整日志。",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceBright, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {

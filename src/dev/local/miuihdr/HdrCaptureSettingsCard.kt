@@ -56,7 +56,7 @@ internal fun HdrCaptureSettingsCard() {
                 enabled = s != null && !busy, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("特殊 HDR 取帧", style = MaterialTheme.typography.titleMedium)
+                        Text("HDR 取帧方式", style = MaterialTheme.typography.titleMedium)
                         Text(if(s == null) "正在读取…" else label(s.getString("hdr_capture_mode", "native")), style = MaterialTheme.typography.bodySmall)
                     }
                     Icon(Icons.Default.ChevronRight, null)
@@ -66,29 +66,29 @@ internal fun HdrCaptureSettingsCard() {
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
                     Text("保留 RGB 增益图", style = MaterialTheme.typography.titleMedium)
-                    Text("优先保留红、绿、蓝独立增益，JPG 使用质量 100 的 4:4:4 编码。RGB 获取失败后继续尝试普通精准处理。受支持系统安装新版底层模块后，会在截图源头计算 RGB 增益；此开关不会改变取帧方式。", style = MaterialTheme.typography.bodySmall,
+                    Text("分别保留红、绿、蓝三个通道的亮度信息。设备不支持时使用普通增益图。", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = s?.getBoolean("hdr_capture_rgb") == true, enabled = s != null && !busy,
                     onCheckedChange = { save(Bundle().apply { putBoolean("hdr_capture_rgb", it) }) })
             }
-            Text("取帧设置下次截图生效，底层算法更新需重启。可能增加截图耗时，仅保留系统实际提供的 HDR 信息。", style = MaterialTheme.typography.bodySmall,
+            Text("下次截图生效。高精度取帧可能需要更长时间。", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if(s != null) {
                 val report = try { JSONObject(s.getString("hdr_capture_report", "")) } catch(_: Exception) { null }
                 val status = when(report?.optString("status")) {
                     "rebuilt_hdr" -> "最近一次：已重建 HDR 增益图"
-                    "rebuilt_hdr_normal_fallback" -> "最近一次：RGB 读取失败，已使用普通精准读取保留 HDR"
-                    "rebuilt_hdr_system_precise" -> "最近一次：高精度读取失败，已通过系统增益图完成普通精准处理"
-                    "captured_sdr_normal_fallback" -> "最近一次：RGB 读取失败，普通精准读取完成，画面为 SDR"
+                    "rebuilt_hdr_normal_fallback" -> "上次截图使用普通 HDR 增益图"
+                    "rebuilt_hdr_system_precise" -> "上次截图使用系统 HDR 增益图"
+                    "captured_sdr_normal_fallback" -> "上次截图为 SDR"
                     "captured_sdr" -> "最近一次：画面中未检测到有效 HDR 增益"
                     "native_fallback" -> if(report?.optBoolean("systemPrecisionStarted") == true)
-                        "最近一次：普通精准处理也未通过，已保留原始系统截图"
+                        "上次截图使用系统原图"
                         else if(report?.optBoolean("preciseReadStarted") == true)
-                        "最近一次：精准读取均未通过校验，已回退系统截图" else "最近一次：高精度画面不可用，已回退系统截图"
+                        "高精度取帧失败，已保存系统原图" else "高精度画面不可用，已保存系统原图"
                     "unsupported_native_retained" -> "最近一次：实验路径暂不可用，保留原有截图"
                     "native_gainmap_retained" -> "最近一次：系统已返回增益图，保留原结果"
-                    "neutral_gainmap_retained" -> "最近一次：已保留增益图，标准参数未体现增益；私有 HDR 尚未确认"
+                    "neutral_gainmap_retained" -> "最近一次：已保留增益图，标准参数未体现增益；私有 HDR 未知"
                     "failed" -> "最近一次：实验路径与回退均未成功"
                     "protected" -> "最近一次：受保护内容沿用系统处理"
                     "native" -> "最近一次：使用原有截图路径"
@@ -126,7 +126,7 @@ internal fun HdrCaptureSettingsCard() {
             if(error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
-    if(dialog) WindowBlurDialog("特殊 HDR 取帧", "默认使用系统取帧。仅在需要测试时选择“匹配屏幕颜色”或“兼容取帧”；杜比等格式仍取决于系统能否提供完整画面。",
+    if(dialog) WindowBlurDialog("HDR 取帧方式", "截图颜色异常时，可尝试匹配屏幕颜色或切换到兼容模式。",
         "保存", "取消", confirmEnabled = !busy, content = {
             Column(Modifier.selectableGroup()) {
                 listOf("native", "display", "compat").forEach { mode ->

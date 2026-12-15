@@ -13,21 +13,30 @@ final class RecorderPreferences {
     private static Class<?> preference,list,change;
     private static Method title,summary,entries,values,value,listen,add,screen;
     private static Field key;
-    static void install(ClassLoader loader)throws Exception {
-        Class<?> fragment=Class.forName("l0.o",false,loader);
-        preference=Class.forName("androidx.preference.Preference",false,loader);
-        list=Class.forName("com.miui.screenrecorder.view.MiuiScreenRecorderListPreference",false,loader);
-        change=Class.forName("androidx.preference.Preference$d",false,loader);
-        title=preference.getMethod("F0",CharSequence.class);summary=preference.getMethod("C0",CharSequence.class);
-        entries=list.getMethod("h1",CharSequence[].class);values=list.getMethod("j1",CharSequence[].class);value=list.getMethod("k1",String.class);
-        listen=preference.getMethod("z0",change);key=RecorderHook.field(preference,"q",String.class);
-        screen=fragment.getMethod("g2");add=Class.forName("androidx.preference.PreferenceGroup",false,loader).getMethod("N0",preference);
+    static void install(ClassLoader loader,RecorderDex d)throws Exception {
+        String owner=d.unique("preferences",null).owner();
+        Class<?> fragment=RecorderDex.type(loader,owner);
+        preference=RecorderDex.type(loader,RecorderDex.PREF);
+        list=d.field(loader,"list:"+owner,owner).getType();
+        title=d.method(loader,"title",RecorderDex.PREF);summary=d.method(loader,"summary",RecorderDex.PREF);
+        entries=d.method(loader,"entries",null);values=d.method(loader,"values",null);value=d.method(loader,"value",null);
+        for(Method m:new Method[]{entries,values,value})if(!m.getDeclaringClass().isAssignableFrom(list))throw new NoSuchMethodException("Dropdown type");
+        listen=d.method(loader,"listen:"+owner,RecorderDex.PREF);change=listen.getParameterTypes()[0];
+        key=d.field(loader,"key",RecorderDex.PREF);
+        add=d.method(loader,"add",RecorderDex.GROUP);
+        Method getContext=d.method(loader,"context",RecorderDex.PREF);
+        for(Method m:fragment.getMethods())if(m.getParameterCount()==0&&m.getReturnType().getName().equals("androidx.preference.PreferenceScreen")&&!m.isBridge()&&!Modifier.isStatic(m.getModifiers())){
+            if(screen!=null)throw new NoSuchMethodException("Ambiguous preference screen");
+            screen=m;
+        }
+        if(screen==null)throw new NoSuchMethodException("Preference screen");
+        Method create=d.method(loader,"create",owner),destroy=d.method(loader,"destroy",owner),resume=d.method(loader,"resume",owner);
         Constructor<?> statusConstructor=Class.forName("miuix.preference.TextPreference",false,loader).getConstructor(Context.class,AttributeSet.class);
         Constructor<?> categoryConstructor=Class.forName("miuix.preference.PreferenceCategory",false,loader).getConstructor(Context.class,AttributeSet.class);
-        HookRuntime.add(RecorderHook.method(fragment,"H0",Bundle.class),new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call call)throws Throwable {
+        HookRuntime.add(create,new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call call)throws Throwable {
             if(call.hasThrowable()||rows.containsKey(call.thisObject))return;
             Object root=screen.invoke(call.thisObject);
-            Context context=(Context)preference.getMethod("n").invoke(root);
+            Context context=(Context)getContext.invoke(root);
             RecorderCommunication.ping();
             Object group=categoryConstructor.newInstance(context,null);key.set(group,"mi_hdr_recorder_group");title.invoke(group,"录屏增强");add.invoke(root,group);
             Object renderer=newList(context,"backend","录屏后端",new String[]{"OpenGL ES（小米原生）","Vulkan（实验）"},new String[]{"gles","vulkan"});
@@ -35,15 +44,15 @@ final class RecorderPreferences {
             Object system=newList(context,"system","系统合成后端",new String[]{"系统默认","OpenGL ES","Vulkan"},new String[]{"default","gles","vulkan"});
             bind(loader,context,system,"system");add.invoke(group,system);
             Object status=statusConstructor.newInstance(context,null);key.set(status,"mi_hdr_recorder_status");title.invoke(status,"运行状态");add.invoke(group,status);
-            Object special=categoryConstructor.newInstance(context,null);key.set(special,"mi_hdr_recorder_special");title.invoke(special,"特殊设置 · Vulkan");add.invoke(root,special);
+            Object special=categoryConstructor.newInstance(context,null);key.set(special,"mi_hdr_recorder_special");title.invoke(special,"Vulkan 设置");add.invoke(root,special);
             Object wait=newList(context,"timeout_ms","输入帧等待时间",new String[]{"0.5 秒","1 秒","2 秒（默认）","5 秒","10 秒"},new String[]{"500","1000","2000","5000","10000"});
             bind(loader,context,wait,"timeout_ms");add.invoke(special,wait);
             Object policy=newList(context,"timeout_fatal","输入帧超时处理",new String[]{"跳过超时帧，继续录屏（默认）","停止录屏"},new String[]{"continue","stop"});
             bind(loader,context,policy,"timeout_fatal");add.invoke(special,policy);
             rows.put(call.thisObject,new Rows(status,renderer,system,wait,policy));refresh();
         }});
-        HookRuntime.add(RecorderHook.method(fragment,"M0"),new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call call){rows.remove(call.thisObject);}});
-        HookRuntime.add(RecorderHook.method(fragment,"c1"),new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call call){refresh();RecorderCommunication.ping();}});
+        HookRuntime.add(destroy,new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call call){rows.remove(call.thisObject);}});
+        HookRuntime.add(resume,new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call call){refresh();RecorderCommunication.ping();}});
     }
     private static void bind(ClassLoader loader,Context context,Object row,String option)throws Exception {
         listen.invoke(row,Proxy.newProxyInstance(loader,new Class[]{change},(proxy,method,args)->{

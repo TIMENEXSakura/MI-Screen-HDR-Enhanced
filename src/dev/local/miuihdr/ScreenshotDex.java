@@ -40,8 +40,10 @@ class ScreenshotDex {
         if(candidates.size()!=1)throw new NoSuchMethodException("controller candidates="+candidates);
         return candidates.iterator().next();
     }
-    static ScreenshotDex scan(String apk) throws IOException {
-        ScreenshotDex result=new ScreenshotDex();result.readApk(apk);return result;
+    static ScreenshotDex scan(String apk,String... splits) throws IOException {
+        ScreenshotDex result=new ScreenshotDex();result.readApk(apk);
+        if(splits!=null)for(String path:splits)result.readApk(path);
+        return result;
     }
     final void readApk(String apk)throws IOException{
         try(ZipFile zip=new ZipFile(apk)){

@@ -48,40 +48,41 @@ final class RecorderHook {
             if(active==this)active=null;
         }
     }
-    static Field field(Class<?> type,String name,Class<?> expected)throws Exception {
-        Field f=type.getDeclaredField(name);f.setAccessible(true);
-        if(expected!=null && f.getType()!=expected)throw new NoSuchFieldException(type.getName()+"."+name+" type");
-        return f;
-    }
-    static Method method(Class<?> type,String name,Class<?>... args)throws Exception {
-        Method m=type.getDeclaredMethod(name,args);m.setAccessible(true);return m;
-    }
-    static void install(ClassLoader loader,String process) {
+    static void install(ClassLoader loader,String process,android.content.pm.ApplicationInfo info) {
         try {
-            Class<?> application=Class.forName("com.miui.screenrecorder.ScreenRecorderApplication",false,loader);
-            HookRuntime.add(method(application,"onCreate"),new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call c){
+            RecorderDex dex=RecorderDex.scan(info.sourceDir,info.splitSourceDirs);
+            Class<?> application=Class.forName(info.className,false,loader);
+            HookRuntime.add(application.getDeclaredMethod("onCreate"),new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call c){
                 context=((Application)c.thisObject).getApplicationContext();
                 RecorderCommunication.start(context,process);
             }});
             try {Context current=RecorderContext.current(application);
                 if(current!=null){context=current;RecorderCommunication.start(current,process);}
             }catch(Throwable unavailable){HookRuntime.log("Recorder context deferred to startup: "+unavailable);}
-            installGraph(loader,process);
+            installGraph(loader,process,dex);
             compatible=true;
-            try {RecorderTiming.install(loader);} catch(Throwable e){HookRuntime.log("Recorder timing unavailable: "+e);}
-            try { RecorderPreferences.install(loader); } catch(Throwable e) {detail="小米设置页接入失败："+e;HookRuntime.log(detail);}
+            try {RecorderTiming.install(loader,dex);} catch(Throwable e){HookRuntime.log("Recorder timing unavailable: "+e);}
+            try { RecorderPreferences.install(loader,dex); } catch(Throwable e) {detail="小米设置页接入失败："+e;HookRuntime.log(detail);}
             monitor.scheduleWithFixedDelay(RecorderHook::check,1,2,TimeUnit.SECONDS);
             HookRuntime.log("Xiaomi recorder graph adapter installed; shared backend settings connected");
         }catch(Throwable e){compatible=false;detail="录屏接口未适配："+e;phase="unsupported";HookRuntime.log(detail);}
     }
-    private static void installGraph(ClassLoader loader,String process)throws Exception {
-        Class<?> surface=Class.forName("g0.a",false,loader), video=Class.forName("i0.n",false,loader), config=Class.forName("i0.m",false,loader);
-        Field width=field(surface,"c",int.class), height=field(surface,"d",int.class), input=field(surface,"p",Surface.class);
-        Field settings=field(video,"o",config);
-        callback=field(surface,"h",null); callbackStop=method(callback.getType(),"b");
-        codecListener=field(video,"l",null);callbackError=method(codecListener.getType(),"i",Exception.class);
-        Method fps=method(config,"c"), prepare=method(video,"u"), start=method(video,"a"), stop=method(video,"e");
-        Method initialize=method(surface,"w",Surface.class), current=method(surface,"z"), texture=method(surface,"E"), release=method(surface,"B"), time=method(surface,"D",long.class), run=method(surface,"F"), halt=method(surface,"H"), finish=method(surface,"G"), getter=method(surface,"y");
+    private static void installGraph(ClassLoader loader,String process,RecorderDex d)throws Exception {
+        String sf=d.unique("validated",null).owner(),v=d.unique("prepare",null).owner();
+        Class<?> surface=RecorderDex.type(loader,sf);
+        Field width=d.field(loader,"width",sf),height=d.field(loader,"height",sf),input=d.field(loader,"input",sf);
+        Field settings=d.field(loader,"settings",v);
+        Class<?> config=settings.getType();
+        callback=d.field(loader,"callback",sf);callbackStop=d.method(loader,"callbackStop",null);
+        codecListener=d.field(loader,"listener",v);callbackError=d.method(loader,"callbackError",null);
+        Method fps=d.method(loader,"fps",null),prepare=d.method(loader,"prepare",v),start=d.method(loader,"start",v),stop=d.method(loader,"stop",v);
+        Method initialize=d.method(loader,"initialize",sf),current=d.method(loader,"current",sf),
+            texture=d.method(loader,"texture",sf),release=d.method(loader,"release",sf),time=d.method(loader,"time",sf),
+            run=d.method(loader,"run",sf),halt=d.method(loader,"halt",sf),finish=d.method(loader,"finish",sf),getter=d.method(loader,"getter",sf);
+        for(Method m:new Method[]{fps,callbackStop,callbackError})m.setAccessible(true);
+        if(fps.getDeclaringClass()!=config||callbackStop.getDeclaringClass()!=callback.getType()||
+                callbackError.getDeclaringClass()!=codecListener.getType())throw new NoSuchMethodException("Recorder callback types");
+        HookRuntime.log("Resolved recorder "+prepare+" surface="+sf+" fps="+fps);
         if(fps.getReturnType()!=int.class || getter.getReturnType()!=Surface.class)throw new NoSuchMethodException("Recorder graph shape changed");
         Constructor<?> constructor=surface.getDeclaredConstructor(Surface.class,config,long.class,int.class,callback.getType());
         if(!HookRuntime.deoptimize(constructor)||!HookRuntime.deoptimize(prepare)||!HookRuntime.deoptimize(start)||!HookRuntime.deoptimize(stop))
@@ -98,7 +99,7 @@ final class RecorderHook {
         });
         HookRuntime.add(initialize,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){
             Context app=context;
-            if(!compatible)return;
+            if(!compatible||configuring.get()==null)return;
             if(app==null){HookRuntime.log("No recorder context at encoder initialization");return;}
             try {
                 Bundle options=RecorderCommunication.recordingOptions(app);
@@ -108,7 +109,7 @@ final class RecorderHook {
                 }
                 HookRuntime.log("Recorder startup backend="+options.getString("backend")+" cached="+options.getBoolean("settings_cached")+" revision="+options.getLong("settings_revision"));
                 if(!"vulkan".equals(options.getString("backend")))return;
-                Object recorder=configuring.get();if(recorder==null)throw new IllegalStateException("Unknown encoder construction path");
+                Object recorder=configuring.get();
                 int rate=(Integer)fps.invoke(settings.get(recorder));
                 long handle=NativeBridge.create((Surface)c.args[0],width.getInt(c.thisObject),height.getInt(c.thisObject),rate,true);
                 try {

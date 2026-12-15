@@ -123,9 +123,9 @@ final class RecorderCommunication {
         return switch(s.getString("recorder_phase","unknown")) {
             case "recording"->"正在使用 "+RecorderOptions.label(s.getString("recorder_backend","idle"))+" 录屏";
             case "prepared"->"正在准备录屏";
-            case "error"->"录屏后端发生错误";
+            case "error"->"录屏启动失败";
             case "unsupported"->"当前小米录屏版本暂未适配";
-            case "loaded","idle"->"录屏注入已加载，等待开始录制";
+            case "loaded","idle"->"录屏已就绪";
             default->"等待小米录屏连接";
         };
     }

@@ -27,8 +27,10 @@ final class RecorderDex extends ScreenshotDex {
             return out;
         }
     }
-    static RecorderDex scan(String apk)throws IOException{
-        RecorderDex r=new RecorderDex();r.readApk(apk);r.link();r.nodes.clear();r.candidates.clear();return r;
+    static RecorderDex scan(String apk,String... splits)throws IOException{
+        RecorderDex r=new RecorderDex();r.readApk(apk);
+        if(splits!=null)for(String path:splits)r.readApk(path);
+        r.link();r.nodes.clear();r.candidates.clear();return r;
     }
     void fields(Reader r,String owner,int count){
         boolean prefs=false,rows=false;

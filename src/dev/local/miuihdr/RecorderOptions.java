@@ -7,8 +7,8 @@ final class RecorderOptions {
             case "gles" -> "OpenGL ES";
             case "vulkan" -> "Vulkan";
             case "default" -> "系统默认";
-            case "idle" -> "未在录屏";
-            default -> "尚未确认";
+            case "idle" -> "未录制";
+            default -> "未知";
         };
     }
     static boolean validBackend(String mode) {return "gles".equals(mode)||"vulkan".equals(mode);}

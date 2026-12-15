@@ -80,7 +80,7 @@ internal fun RecorderSettingsPage(onBack: () -> Unit) {
                 RecorderChoice("录屏后端", RecorderOptions.label(s.getString("backend", "gles")), enabled) {
                     open("backend", s.getString("backend", "gles"))
                 }
-                Text("下次录屏生效，与小米录屏设置同步。Vulkan 为实验功能。", style = MaterialTheme.typography.bodySmall,
+                Text("与小米录屏同步，下次录屏生效。", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             RecorderSection("系统合成") {
@@ -89,14 +89,14 @@ internal fun RecorderSettingsPage(onBack: () -> Unit) {
                     open("system", s.getString("selected", "default"))
                 }
                 Text("实际运行：${RecorderOptions.label(s.getString("actual", "unknown"))}", style = MaterialTheme.typography.bodyMedium)
-                Text("影响整个系统，更改后需手动重启手机。需先连接底层模块。", style = MaterialTheme.typography.bodySmall,
+                Text("此设置影响整个系统。连接模块后可修改，重启生效。", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val message = s.getString("message", "")
                 if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
                 val failure = s.getString("selection_error", "")
                 if (failure.isNotBlank()) Text(failure, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            RecorderSection("特殊设置 · Vulkan") {
+            RecorderSection("Vulkan 设置") {
                 RecorderChoice("输入帧等待时间", RecorderOptions.waitLabel(s.getInt("timeout_ms", 2000)), enabled && vulkan) {
                     open("timeout_ms", s.getInt("timeout_ms", 2000).toString())
                 }
@@ -104,13 +104,13 @@ internal fun RecorderSettingsPage(onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text("超时继续录屏", style = MaterialTheme.typography.titleMedium)
-                        Text("跳过等待超时的输入帧，继续当前录制。默认开启。", style = MaterialTheme.typography.bodySmall,
+                        Text("跳过超时的画面，继续录制。", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = !s.getBoolean("timeout_fatal"), enabled = enabled && vulkan,
                         onCheckedChange = { save("timeout_fatal", if (it) "continue" else "stop") })
                 }
-                Text("仅对 Vulkan 生效，下次录屏应用。关闭后，输入帧等待超时会结束录制。", style = MaterialTheme.typography.bodySmall,
+                Text("关闭后，等待超时将停止录屏。", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             RecorderSection("运行状态") {
@@ -132,7 +132,7 @@ internal fun RecorderSettingsPage(onBack: () -> Unit) {
             else -> listOf("500" to "0.5 秒", "1000" to "1 秒", "2000" to "2 秒（默认）", "5000" to "5 秒", "10000" to "10 秒")
         }
         WindowBlurDialog(title = when (option) { "backend" -> "录屏后端"; "system" -> "系统合成后端"; else -> "输入帧等待时间" },
-            text = when (option) { "system" -> "保存后需手动重启手机生效。"; "backend" -> "下次录屏生效。"; else -> "等待画面就绪的最长时间。超过此时间后按超时设置处理。" },
+            text = when (option) { "system" -> "保存后需手动重启手机生效。"; "backend" -> "下次录屏生效。"; else -> "单帧画面的最长等待时间。" },
             confirmText = "保存", dismissText = "取消", confirmEnabled = if (option == "system") systemEnabled else enabled,
             content = {
                 Column(Modifier.selectableGroup()) {

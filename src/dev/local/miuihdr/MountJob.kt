@@ -275,6 +275,6 @@ internal object MountJob {
         success = p.getBoolean(key("last_job_success", "last_install_success"), false) && !interrupted
         progress = if (success) 100 else p.getInt(key("last_job_progress", "last_install_progress"), 0).coerceIn(0, 99)
         phase = if (success) completedPhase else p.getString(key("last_job_phase", "last_install_phase"), "开始阶段") ?: "开始阶段"
-        if (interrupted) status = "上次${actionName}记录中断，结果尚未确认（$progress%）。请查看日志。"
+        if (interrupted) status = "上次${actionName}记录中断，结果未知（$progress%）。请查看日志。"
     }
 }

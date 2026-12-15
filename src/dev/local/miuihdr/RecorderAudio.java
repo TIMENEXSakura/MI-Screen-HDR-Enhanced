@@ -221,7 +221,7 @@ final class RecorderAudio {
                 precise=true;
                 profile=RecorderHook.syncKey;
                 setting=RecorderHook.measured;
-                clock.precise(setting);
+                clock.precise(setting,RecorderHook.referenceLag);
             }
             if(precise||reads<16||reads%4==0){
                 int rc=tap.getTimestamp(stamp,AudioTimestamp.TIMEBASE_BOOTTIME);
@@ -282,7 +282,7 @@ final class RecorderAudio {
         }
         void report(){
             String label=precise&&clock.timestamped?
-                (setting==Integer.MIN_VALUE?"极限模式 · 未校准":setting==clock.applied?"极限模式 · 已校准":"极限模式 · 本次未采用校准值")
+                (setting==Integer.MIN_VALUE?"极限模式 · 未校准":clock.calibrated?"极限模式 · 已校准":"极限模式 · 本次未采用校准值")
                 :"系统声音已按采样时钟对齐";
             RecorderHook.audioStatus=(packets==0?"沿用系统录音设置":clock.timestamped?label:"系统声音已按读取时间对齐")+
                 "|profile="+(precise&&clock.timestamped&&packets>0?profile:"")+" applied="+clock.applied+" pcm="+readFrames+" start="+clock.start+" lag="+clock.transport+" submitted="+submitted+

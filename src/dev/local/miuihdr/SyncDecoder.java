@@ -12,12 +12,13 @@ import java.util.*;
 final class SyncDecoder {
     private final ArrayList<Long> edges=new ArrayList<>();
     private boolean high;
-    private long last=-1_000_000,first=-1;
-    private int count;
+    private long last=-1_000_000;
+    private SyncTone detector;
     static SyncFit.Estimate analyze(Context context,Uri uri,int previous)throws Exception{
-        long[] audio=new SyncDecoder().decode(context,uri,false);
-        if(audio.length<7)throw new IllegalArgumentException("没找到提示音，请选择带系统声音的校准录屏");
         long[] video=new SyncDecoder().decode(context,uri,true);
+        if(video.length<7)throw new IllegalArgumentException("只找到 "+video.length+" 次方格亮起，请选择完整的校准录屏");
+        long[] audio=new SyncDecoder().decode(context,uri,false);
+        if(audio.length<7)throw new IllegalArgumentException("只找到 "+audio.length+" 声 1000 Hz 提示音，请检查系统声音是否录入");
         return SyncFit.measure(video,audio,previous);
     }
     private long[] decode(Context context,Uri uri,boolean video)throws Exception{
@@ -76,6 +77,7 @@ final class SyncDecoder {
                 }finally{codec.releaseOutputBuffer(out,false);}
                 if((info.flags&MediaCodec.BUFFER_FLAG_END_OF_STREAM)!=0)break;
             }
+            if(detector!=null)detector.finish();
             return edges.stream().mapToLong(Long::longValue).toArray();
         }finally{
             try{if(codec!=null)codec.release();}finally{ex.release();}
@@ -104,14 +106,7 @@ final class SyncDecoder {
         if(channels<1||channels>8||rate<8000||rate>192000)throw new IOException();
         ShortBuffer pcm=data.order(ByteOrder.nativeOrder()).asShortBuffer();
         int length=pcm.remaining()/channels;
-        for(int i=0;i<length;i++){
-            int sample=Math.abs((int)pcm.get(i*channels));
-            long t=time+i*1000000L/rate;
-            // Require a sustained pulse rather than a single AAC pre-echo.
-            if(sample>=520){
-                if(first<0||t-first>2000){first=t;count=0;}
-                if(++count>=rate/1600){edge(first);first=-1;}
-            }
-        }
+        if(detector==null)detector=new SyncTone(rate,this::edge);
+        for(int i=0;i<length;i++)detector.sample(pcm.get(i*channels),time+i*1000000L/rate);
     }
 }

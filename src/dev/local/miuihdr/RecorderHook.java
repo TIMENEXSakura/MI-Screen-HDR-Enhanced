@@ -21,7 +21,7 @@ final class RecorderHook {
     static volatile String audioStatus="";
     static volatile boolean audioSync,efficientVideo,extreme;
     static volatile String syncKey="";
-    static volatile int measured=Integer.MIN_VALUE;
+    static volatile int measured=Integer.MIN_VALUE,referenceLag=-1;
     private static final Map<Object,Session> sessions=Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<Object> configuring=new ThreadLocal<>();
     private static final ScheduledExecutorService monitor=Executors.newSingleThreadScheduledExecutor(r -> {Thread t=new Thread(r,"mi-hdr-recorder-status");t.setDaemon(true);return t;});
@@ -102,7 +102,7 @@ final class RecorderHook {
                     Context owner=RecorderContext.owner(c.thisObject);
                     if(owner!=null){context=owner;RecorderCommunication.start(owner,process);}
                 }catch(Throwable e){HookRuntime.log("Recorder owner context unavailable: "+e);}
-                audioSync=false;efficientVideo=false;extreme=false;syncKey="";measured=Integer.MIN_VALUE;audioStatus="";
+                audioSync=false;efficientVideo=false;extreme=false;syncKey="";measured=Integer.MIN_VALUE;referenceLag=-1;audioStatus="";
                 configuring.set(c.thisObject);phase="prepared";detail="";RecorderCommunication.ping();}
             @Override protected void after(HookRuntime.Call c){configuring.remove();if(c.hasThrowable()){phase="error";detail="小米录屏准备失败："+detail;}RecorderCommunication.ping();}
         });
@@ -129,7 +129,9 @@ final class RecorderHook {
                 if(extreme){
                     try{
                         syncKey=SyncRoute.key(app,vk?"vulkan":"gles",rate,width.getInt(c.thisObject),height.getInt(c.thisObject));
-                        measured=SyncFit.find(options.getString(SyncFit.TABLE,""),syncKey);
+                        String table=options.getString(SyncFit.TABLE,"");
+                        referenceLag=SyncFit.reference(table,syncKey);
+                        measured=SyncFit.find(table,syncKey);
                     }catch(Exception ignored){syncKey="";}
                 }
                 if(!vk)return;

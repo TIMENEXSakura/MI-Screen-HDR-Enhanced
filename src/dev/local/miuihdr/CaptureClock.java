@@ -17,11 +17,15 @@ final class CaptureClock {
     private boolean precise;
     private int calibration;
     int applied;
+    boolean calibrated;
+    private int referenceLag=-1;
     private long filtered;
-    void precise(int us){
+    void precise(int us){precise(us,-1);}
+    void precise(int us,int reference){
         if(start>=0)return;
         precise=true;
-        calibration=us>=-30000&&us<=30000?us:0;
+        calibration=us>=-SyncFit.LIMIT&&us<=SyncFit.LIMIT?us:Integer.MIN_VALUE;
+        referenceLag=reference>=0&&reference<=SyncFit.LIMIT?reference:-1;
     }
 
     CaptureClock(int rate,int buffer) {
@@ -86,10 +90,13 @@ final class CaptureClock {
         // Calibrate the PCM read boundary, never the PTS of a finished file.
         // Require a stable hardware clock and enough pre-roll for early audio.
         long raw=videoUs-base+transport;
-        if(precise&&timestamped&&count>=5&&raw+calibration>=0){
-            long jitter=0;
-            for(int i=0;i<count;i++)if(Math.abs(origins[i]-base)>3500)jitter++;
-            if(jitter<=1)applied=calibration;
+        if(precise&&timestamped&&calibration!=Integer.MIN_VALUE){
+            // Hardware queue depth is already part of raw. Account for the
+            // depth at calibration so that it is never compensated twice.
+            long target=calibration+(referenceLag<0?0:referenceLag-transport);
+            if(Math.abs(target)<=SyncFit.LIMIT&&raw+target>=0){
+                applied=(int)target;calibrated=true;
+            }
         }
         start=frames(Math.max(0,raw+applied));
         return true;

@@ -12,6 +12,9 @@ python3 tests/test_patch_migration.py
 python3 tests/test_ultra_hdr_property.py
 python3 tests/test_module_migration.py
 mkdir -p build/host-tests
+python3 tests/test_mirror_build.py
+javac -d build/host-tests src/dev/local/miuihdr/RecorderMirror.java tests/RecorderMirrorTest.java
+java -cp build/host-tests dev.local.miuihdr.RecorderMirrorTest
 javac -d build/host-tests src/dev/local/miuihdr/LibraryLocator.java src/dev/local/miuihdr/RootInstaller.java tests/LibraryLocatorTest.java tests/RootInstallerTest.java
 java -cp build/host-tests dev.local.miuihdr.LibraryLocatorTest
 java -cp build/host-tests dev.local.miuihdr.RootInstallerTest
@@ -32,7 +35,7 @@ javac -d build/cold $(find tests/recorder-cache-stubs -name '*.java') src/dev/lo
 java -cp build/cold dev.local.miuihdr.RecorderColdStartTest
 javac -d build/host-tests src/dev/local/miuihdr/PatchChoice.java tests/PatchChoiceTest.java
 java -cp build/host-tests dev.local.miuihdr.PatchChoiceTest
-javac -d build/host-tests src/dev/local/miuihdr/{CaptureClock,PcmFifo,SyncFit,SyncTone}.java tests/CaptureClockTest.java
+javac -d build/host-tests src/dev/local/miuihdr/{CaptureClock,PcmFifo,SyncFit,SyncTone,SyncFlash}.java tests/CaptureClockTest.java
 java -cp build/host-tests dev.local.miuihdr.CaptureClockTest
 javac -cp build/host-tests -d build/host-tests src/dev/local/miuihdr/SyncFit.java tests/SyncFitTest.java
 java -cp build/host-tests dev.local.miuihdr.SyncFitTest

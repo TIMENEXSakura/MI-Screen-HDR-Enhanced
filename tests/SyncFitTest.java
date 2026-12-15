@@ -10,7 +10,28 @@ public class SyncFitTest {
         }
         return c;
     }
+    static void flashes(int fps,int dark,int light){
+        SyncFlash detector=new SyncFlash();
+        int found=0;
+        for(int n=0;n<fps*15;n++){
+            long us=(n*1000000L)/fps;
+            int level=us<600000?230:dark;
+            for(int ms:SyncFit.MS)if(us>=ms*1000L&&us<ms*1000L+150000)level=light;
+            long edge=detector.sample(level+n%3,us);
+            if(edge>=0){
+                long expected=SyncFit.MS[found++]*1000L;
+                check(edge>=expected&&edge-expected<=(1000000+fps-1)/fps);
+            }
+        }
+        check(found==SyncFit.MS.length);
+    }
     public static void main(String[] args){
+        for(int fps:new int[]{24,30,60,100,120}){
+            flashes(fps,48,185);flashes(fps,78,132);flashes(fps,90,176);flashes(fps,61,96);
+        }
+        SyncFlash noise=new SyncFlash();
+        for(int i=0;i<300;i++)check(noise.sample(i==60||i>119?210:80+i%8,i*10000L)<0);
+        System.out.println("PASS SDR and HDR relative flashes: 24 to 120 fps, first-frame timing, no single-frame noise or scene changes");
         String vk="vulkan.120.abc",gl="gles.120.abc";
         String data=SyncFit.store(SyncFit.store("",vk,15000),gl,-4700);
         check(SyncFit.find(data,vk)==15000&&SyncFit.find(data,gl)==-4700);

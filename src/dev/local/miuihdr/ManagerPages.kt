@@ -136,7 +136,7 @@ internal fun ManagerHome(onInstall: () -> Unit, onTest: () -> Unit, onSettings: 
         }
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceBright) {
             Column {
-                InfoRow("模块版本", "$RELEASE · 170")
+                InfoRow("模块版本", "$RELEASE · 171")
                 InfoRow("注入框架", "LSPosed · API 102")
                 InfoRow("设备", Build.MODEL)
                 InfoRow("系统版本", "Android ${Build.VERSION.RELEASE}")

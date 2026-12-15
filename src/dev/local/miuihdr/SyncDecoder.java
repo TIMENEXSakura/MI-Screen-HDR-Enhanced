@@ -11,7 +11,7 @@ import java.util.*;
 /** Analyze only the clip explicitly picked by the user. No gallery scan or saved PCM. */
 final class SyncDecoder {
     private final ArrayList<Long> edges=new ArrayList<>();
-    private boolean high;
+    private final SyncFlash flashes=new SyncFlash();
     private long last=-1_000_000;
     private SyncTone detector;
     static SyncFit.Estimate analyze(Context context,Uri uri,int previous)throws Exception{
@@ -91,13 +91,16 @@ final class SyncDecoder {
         Image.Plane plane=image.getPlanes()[0];
         ByteBuffer data=plane.getBuffer();
         android.graphics.Rect crop=image.getCropRect();
+        // P010 stores the ten most significant bits in a little-endian 16-bit word.
+        // Its upper byte and YUV_420_888 are on the same 0..255 scale.
+        int highByte=image.getFormat()==android.graphics.ImageFormat.YCBCR_P010?1:0;
         int value=0;
         for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
             int pos=(crop.centerY()+y*8)*plane.getRowStride()+(crop.centerX()+x*8)*plane.getPixelStride();
-            value+=data.get(pos)&255;
+            value+=data.get(pos+highByte)&255;
         }
-        if(value<75*9)high=false;
-        if(!high&&value>145*9){edge(time);high=true;}
+        long start=flashes.sample((value+4)/9,time);
+        if(start>=0)edge(start);
     }
     private void audio(ByteBuffer data,MediaFormat format,long time)throws IOException{
         if(data==null||format.getInteger(MediaFormat.KEY_PCM_ENCODING,AudioFormat.ENCODING_PCM_16BIT)!=AudioFormat.ENCODING_PCM_16BIT)

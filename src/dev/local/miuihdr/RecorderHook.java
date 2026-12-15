@@ -4,6 +4,8 @@ import android.app.Application;
 import android.content.Context;
 import android.os.*;
 import android.view.Surface;
+import android.hardware.display.VirtualDisplay;
+import android.media.projection.MediaProjection;
 import android.widget.Toast;
 import dev.local.recorderlab.NativeBridge;
 import java.lang.ref.WeakReference;
@@ -34,10 +36,14 @@ final class RecorderHook {
         long handle, base;
         boolean closed;
         String backend="vulkan",hdr="";
+        volatile boolean mirrorRequested;
+        synchronized boolean accepts(Object name,Object surface){
+            return RecorderMirror.applies(name,surface,input,!hdr.isEmpty(),closed);
+        }
         void report(JSONObject data){
             if(hdr.isEmpty()||data.optLong("submitted")==0)return;
             String source=data.optLong("hdr_frames")>0?"已检测到 HDR 标记":"未检测到 HDR 标记，画面可能已转为 SDR";
-            String next=hdr+" · "+source;
+            String next=hdr+" · "+source+(mirrorRequested?"":" · 未启用屏幕增益修复");
             if(!next.equals(hdrStatus)){hdrStatus=next;RecorderCommunication.ping();}
         }
         Surface input;
@@ -106,6 +112,9 @@ final class RecorderHook {
             throw new IllegalStateException("无法确认录屏调用链去优化，保留原生后端");
         // Resolve the whole adapter before installing interception points.
         RecorderHdr.install(loader,d);
+        try{installHdrMirror();}catch(Throwable unsupported){
+            HookRuntime.log("HDR virtual display unavailable: "+unsupported);
+        }
         HookRuntime.add(prepare,new HookRuntime.Callback(){
             @Override protected void before(HookRuntime.Call c){
                 if(context==null)try{
@@ -154,7 +163,10 @@ final class RecorderHook {
                     NativeBridge.configure(handle,false,0);
                     Session session=new Session(handle,NativeBridge.inputSurface(handle),recorder);
                     session.backend=vk?"vulkan":"gles";
-                    if(ready!=0)session.hdr=hdrStatus;
+                    if(ready!=0){
+                        session.hdr=hdrStatus;
+                        monitor.execute(RecorderMirror::available);
+                    }
                     sessions.put(c.thisObject,session); input.set(c.thisObject,session.input);
                 }catch(Throwable e){NativeBridge.stop(handle);throw e;}
                 c.setResult(null);phase="prepared";actual=vk?"vulkan":"gles";detail=ready!=0?hdrStatus:options.getBoolean("settings_cached",false)
@@ -184,6 +196,34 @@ final class RecorderHook {
             RecorderCommunication.ping();
         }});
         HookRuntime.add(stop,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){RecorderHdr.enter(c.thisObject);RecorderWait.stop();}@Override protected void after(HookRuntime.Call c){RecorderHdr.leave(c.thisObject,true);phase="idle";actual="idle";RecorderCommunication.ping();}});
+    }
+    private static void installHdrMirror()throws Exception{
+        // The core & legacy engines use the same MediaProjection API. Require
+        // the exact 10-bit input Surface from a live, successfully prepared
+        // session. Never change flags, display selection, or projection grants.
+        Method create=MediaProjection.class.getDeclaredMethod("createVirtualDisplay",
+                String.class,int.class,int.class,int.class,int.class,Surface.class,
+                VirtualDisplay.Callback.class,Handler.class);
+        HookRuntime.add(create,new HookRuntime.Callback(){
+            @Override protected void before(HookRuntime.Call c){
+                if(!RecorderMirror.STOCK.equals(c.args[0])||c.args[5]==null)return;
+                Session[] copy;
+                synchronized(sessions){copy=sessions.values().toArray(new Session[0]);}
+                for(Session session:copy){
+                    if(!session.accepts(c.args[0],c.args[5])||!RecorderMirror.available())continue;
+                    synchronized(session){
+                        if(!session.accepts(c.args[0],c.args[5]))return;
+                        c.args[0]=RecorderMirror.NAME;
+                        c.setObjectExtra("mirror",session);
+                    }
+                    return;
+                }
+            }
+            @Override protected void after(HookRuntime.Call c){
+                Session session=(Session)c.getObjectExtra("mirror");
+                if(session!=null&&!c.hasThrowable()&&c.getResult()!=null)session.mirrorRequested=true;
+            }
+        });
     }
     static long firstCaptureUs() {
         Session session=active;

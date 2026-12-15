@@ -13,6 +13,7 @@
 #include <unistd.h>
 #include "elf_match.h"
 #include "rgb_patch.h"
+#include "hdr_mirror.h"
 
 static const unsigned char prefix[]={0x08,0x00,0x40,0xf9,0x08,0x39,0x42,0xf9,0x00,0x01,0x3f,0xd6};
 static const unsigned char suffix[]={0x01,0x10,0x2e,0x1e,0xa0,0x46,0x41,0xbd,0x00,0x20,0x21,0x1e,0x2d,0x01,0x00,0x54,0xa8,0xe2,0x45,0x39,0xe8,0x00,0x00,0x37,0xa1,0x42,0x41,0xbd,0x20,0x20,0x20,0x1e,0x20,0x4c,0x20,0x1e,0x02,0x00,0x00,0x14,0xa0,0x46,0x41,0xbd,0xa0,0x42,0x01,0xbd};
@@ -223,11 +224,15 @@ int main(int argc,char **argv){
   puts("RGB_PATCH_DETAIL supported=false reason=unreviewed_library_or_shader algorithm=none");
   puts("RGB 增益图：此库未通过已验证算法的完整指纹检查，本次仅处理亮度钳位，不修改增益图算法。");
  }
+ size_t mirror_pos=0;
+ int mirror=hdr_mirror_inspect(data,size,&eh,match,restore_word,patch_word,&mirror_pos);
+ printf("MIRROR_PROFILE supported=%s state=%s\n",mirror?"true":"false",mirror==2?"patched":mirror?"original":"unavailable");
  if(probe){printf("PATCH_MATCH offset=0x%zx architecture=ELF64_AARCH64 method=%s state=%s\n",match,method,insn(data+match)==patch_word?"patched":"original");free(data);return 0;}
  int wasPatched=insn(data+match)==patch_word;uint32_t output_word=!strcmp(argv[1],"patch")?patch_word:restore_word;
  printf("准备%s：目标机器码为 0x%08" PRIx32 "，在输出副本中替换已校验的指令及受支持的 RGB 算法。\n",!strcmp(argv[1],"patch")?"修补":"还原",output_word);
  printf("PATCH_STAGE operation=%s phase=prepare status=started target_word=0x%08" PRIx32 " effect=%s\n",argv[1],output_word,!strcmp(argv[1],"patch")?"skip_capture_brightness_clamp":"restore_capture_brightness_clamp");
  memcpy(data+match,&output_word,4);
+ if(mirror)memcpy(data+mirror_pos,!strcmp(argv[1],"patch")?mirror_hdr:mirror_stock,sizeof(mirror_stock));
  if(rgb){
   if(!strcmp(argv[1],"patch"))hdr_rgb_bytes(data+hdr_rgb_profile.offset,hdr_rgb_profile.length);
   else memcpy(data+hdr_rgb_profile.offset,hdr_rgb_original,hdr_rgb_profile.length);

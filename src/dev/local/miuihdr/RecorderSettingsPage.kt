@@ -171,6 +171,10 @@ internal fun RecorderSettingsPage() {
                 RecorderChoice("录屏编码器", if (inventory == null) "正在读取…" else RecorderCodecs.description(codec, keep),
                     enabled && inventory != null) { open(codecKey, codec) }
                 if (keep) {
+                    val mirror by produceState<Boolean?>(null) {
+                        value = withContext(Dispatchers.IO) { RecorderMirror.available() }
+                    }
+                    if (mirror == false) Text("未检测到屏幕增益修复。录屏时屏幕可能变暗。请在首页检查底层模块。", style = MaterialTheme.typography.bodySmall)
                     val transfer = s.getString(RecorderOptions.TRANSFER, "auto")
                     RecorderChoice("HDR 格式", RecorderCodecs.transferLabel(transfer), enabled) {
                         open(RecorderOptions.TRANSFER, transfer)

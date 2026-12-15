@@ -166,7 +166,7 @@ public final class RootSetup {
  }
  private static String valueOrUnavailable(String value){return value==null||value.equals("unavailable")?"不可用":value;}
  private static final class ProbeDetails {
-  String elf,build,match,patch,rgb,sha,scan;
+  String elf,build,match,patch,rgb,sha,scan,mirror;
   final List<String> hits=new ArrayList<>();
   void collect(List<PatchChoice.Site> out,String path,boolean loaded)throws IOException{
    if(sha==null||!sha.matches("[0-9a-f]{64}")||hits.isEmpty()||
@@ -186,6 +186,7 @@ public final class RootSetup {
    else if(line.startsWith("PATCH_MATCH "))match=line;
    else if(line.startsWith("PATCH_DETAIL "))patch=line;
    else if(line.startsWith("RGB_PATCH_DETAIL "))rgb=line;
+   else if(line.startsWith("MIRROR_PROFILE "))mirror=line;
   }
   void describeLibrary(Log log){
    String bits=field(elf,"class");
@@ -195,7 +196,8 @@ public final class RootSetup {
    String method=field(match,"method");
    String description="symbol-dataflow".equals(method)?"函数符号与指令数据流":"legacy-exact".equals(method)?"精确特征码":valueOrUnavailable(method);
    log.user("匹配方式："+description+(method==null?"":"（"+method+"）")+"。");
-   log.user("true".equals(field(rgb,"supported"))?"RGB 算法：库指纹已验证，将启用同帧红、绿、蓝独立增益，并备份原始算法。":"RGB 算法：此库尚不支持安全修补；仅处理已识别的亮度钳位。");
+   log.user("true".equals(field(rgb,"supported"))?"RGB 算法：库指纹已验证，将启用同帧红、绿、蓝独立增益，并备份原始算法。":"当前系统暂不支持 RGB 增益图。");
+   log.user("true".equals(field(mirror,"supported"))?"已匹配 HDR 录屏修复，安装并重启后生效。":"当前系统暂不支持录屏时保留屏幕 HDR。");
   }
  }
  private static PatchChoice.Site choose(Log log,List<PatchChoice.Site> sites)throws Exception{

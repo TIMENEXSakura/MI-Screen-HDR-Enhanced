@@ -37,17 +37,19 @@ public class RecorderColdStartTest {
   c.failure=new IllegalStateException("provider unavailable");a=RecorderCommunication.recordingOptions(c);
   require(a.getBoolean("settings_cached")&&"vulkan".equals(a.getString("backend"))&&a.getInt("timeout_ms")==5000&&a.getBoolean("timeout_fatal"),"offline snapshot");
   require(a.getBoolean("audio_sync")&&a.getBoolean("efficient_video"),"migrate old confirmed settings");
+  require(!a.getBoolean("extreme_sync",true),"never enable extreme on upgrade");
   c.failure=null;c.reply=values("gles",1000,false,2);c.reply.putBoolean("audio_sync",false);c.reply.putBoolean("efficient_video",true);a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&c.current().writes==2,"latest authoritative selection");
   c.failure=new SecurityException("provider blocked");a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&a.getInt("timeout_ms")==1000,"never invent vk");
   require(!a.getBoolean("audio_sync",true)&&a.getBoolean("efficient_video"),"explicit audio opt-out survives cold start");
   c.current().m.put("wait_ms",42);require(RecorderCommunication.recordingOptions(c)==null,"corrupt cache");
   c.current().m.clear();require(RecorderCommunication.recordingOptions(c)==null,"missing cache");
   Application.process="com.miui.screenrecorder:other";require(RecorderCommunication.recordingOptions(c)==null,"other process");
-  c.failure=null;c.reply=values("vulkan",2000,false,3);
+  c.failure=null;c.reply=values("vulkan",2000,false,3);c.reply.putBoolean("extreme_sync",true);c.reply.putString("sync_profiles","vulkan.120.aa=7210");
   RecorderCommunication.save(c,new Bundle());
   c.hold=new java.util.concurrent.CountDownLatch(1);
   try{
    Bundle offline=RecorderCommunication.recordingOptions(c);
+   require(offline.getBoolean("extreme_sync")&&"vulkan.120.aa=7210".equals(offline.getString("sync_profiles")),"restore calibration");
    require(offline.getBoolean("settings_cached")&&"vulkan".equals(offline.getString("backend")),"provider stalled after save");
   }finally{c.hold.countDown();}
   require(RecorderSnapshot.validate("vulkan",2000,false,-1)==null&&RecorderSnapshot.validate("evil",2000,false,1)==null,"validation");

@@ -42,7 +42,7 @@ final class RecorderPreferences {
             Object renderer=newList(context,"backend","录屏模式",new String[]{"OpenGL ES（小米原生）","Vulkan（实验）"},new String[]{"gles","vulkan"});
             bind(loader,context,renderer,"backend");add.invoke(group,renderer);
             String[] labels={"开启","关闭"},keys={"on","off"};
-            Object sync=newList(context,"audio_sync","音画同步",labels,keys);
+            Object sync=newList(context,"audio_sync","音画同步",new String[]{"普通","极限","关闭"},new String[]{"on","extreme","off"});
             bind(loader,context,sync,"audio_sync");add.invoke(group,sync);
             Object efficient=newList(context,"efficient_video","降低 CPU 占用",labels,keys);
             bind(loader,context,efficient,"efficient_video");add.invoke(group,efficient);
@@ -73,7 +73,8 @@ final class RecorderPreferences {
                 if(!RecorderHook.compatible)throw new IllegalStateException("当前小米录屏版本暂未适配");
                 Bundle request=new Bundle();
                 switch(option){
-                    case "audio_sync","efficient_video"->request.putBoolean(option,mode.equals("on"));
+                    case "audio_sync"->{request.putBoolean("audio_sync",!mode.equals("off"));request.putBoolean("extreme_sync",mode.equals("extreme"));}
+                    case "efficient_video"->request.putBoolean(option,mode.equals("on"));
                     case "timeout_ms"->request.putInt(option,Integer.parseInt(mode));
                     case "timeout_fatal"->request.putBoolean(option,mode.equals("stop"));
                     default->request.putString(option,mode);
@@ -91,8 +92,9 @@ final class RecorderPreferences {
         synchronized(rows){for(Rows r:rows.values())try {
             value.invoke(r.renderer,s.getString("backend","gles"));
             summary.invoke(r.renderer,RecorderOptions.label(s.getString("backend","gles"))+"，下次录屏生效");
-            value.invoke(r.sync,s.getBoolean("audio_sync",true)?"on":"off");
-            summary.invoke(r.sync,s.getBoolean("audio_sync",true)?"开启，仅用于系统声音":"关闭");
+            boolean extreme=s.getBoolean("extreme_sync");
+            value.invoke(r.sync,s.getBoolean("audio_sync",true)?(extreme?"extreme":"on"):"off");
+            summary.invoke(r.sync,s.getBoolean("audio_sync",true)?(extreme?"极限模式，可在 HDR 增强中校准":"普通模式，仅用于系统声音"):"关闭");
             value.invoke(r.efficient,s.getBoolean("efficient_video",true)?"on":"off");
             summary.invoke(r.efficient,s.getBoolean("efficient_video",true)?"开启，等待新画面时减少唤醒":"关闭");
             value.invoke(r.system,s.getString("selected","default"));

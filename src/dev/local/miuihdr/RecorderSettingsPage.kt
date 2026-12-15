@@ -55,7 +55,7 @@ internal fun RecorderSettingsPage() {
                         when (option) {
                             "timeout_ms" -> putInt(option, selected.toInt())
                             "timeout_fatal" -> putBoolean(option, selected == "stop")
-                            "audio_sync", "efficient_video" -> putBoolean(option, selected == "on")
+                            "audio_sync", "extreme_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
                             else -> putString(option, selected)
                         }
                     })
@@ -83,6 +83,21 @@ internal fun RecorderSettingsPage() {
                 }
                 RecorderSwitch("音画同步", "按采样时间对齐系统声音。麦克风和混录沿用系统设置。", s.getBoolean("audio_sync", true), enabled) {
                     save("audio_sync", if (it) "on" else "off")
+                }
+                if (s.getBoolean("audio_sync", true)) {
+                    val extreme = s.getBoolean("extreme_sync", false)
+                    RecorderSwitch("极限模式", "更频繁地读取采样时间。可用一段测试录屏校准剩余偏差。", extreme, enabled) {
+                        save("extreme_sync", if (it) "on" else "off")
+                    }
+                    if (extreme) {
+                        val entries = s.getString("sync_profiles", "").split(",").filter { it.startsWith(if (vulkan) "vulkan." else "gles.") }
+                        RecorderChoice("音画校准", if (entries.isEmpty()) "未校准 · 约 15 秒" else "此模式已保存 ${entries.size} 组校准数据", enabled) {
+                            context.startActivity(android.content.Intent(context, SyncActivity::class.java))
+                        }
+                        if (s.getString("sync_profiles", "").isNotEmpty()) {
+                            TextButton(enabled = enabled, onClick = { dialog = "clear" }) { Text("清除全部校准数据") }
+                        }
+                    }
                 }
                 RecorderSwitch("降低 CPU 占用", "等待新画面时，减少编码线程的唤醒次数。", s.getBoolean("efficient_video", true), enabled) {
                     save("efficient_video", if (it) "on" else "off")
@@ -122,7 +137,12 @@ internal fun RecorderSettingsPage() {
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
-    if (dialog.isNotEmpty()) {
+    if (dialog == "clear") {
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("清除全部校准数据？") },
+            text = { Text("小米原生和 Vulkan 的校准结果都会清除。") },
+            confirmButton = { TextButton(enabled = enabled, onClick = { dialog = ""; save("clear_sync", "on") }) { Text("清除") } },
+            dismissButton = { TextButton(onClick = { dialog = "" }) { Text("取消") } })
+    } else if (dialog.isNotEmpty()) {
         val option = dialog
         val options = when (option) {
             "backend" -> listOf("gles" to "OpenGL ES（小米原生）", "vulkan" to "Vulkan（实验）")

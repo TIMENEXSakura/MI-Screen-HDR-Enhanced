@@ -34,3 +34,5 @@ javac -d build/host-tests src/dev/local/miuihdr/PatchChoice.java tests/PatchChoi
 java -cp build/host-tests dev.local.miuihdr.PatchChoiceTest
 javac -d build/host-tests src/dev/local/miuihdr/{CaptureClock,PcmFifo}.java tests/CaptureClockTest.java
 java -cp build/host-tests dev.local.miuihdr.CaptureClockTest
+javac -cp build/host-tests -d build/host-tests src/dev/local/miuihdr/SyncFit.java tests/SyncFitTest.java
+java -cp build/host-tests dev.local.miuihdr.SyncFitTest

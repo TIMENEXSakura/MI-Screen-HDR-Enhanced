@@ -151,6 +151,9 @@ final class RecorderAudio {
         final MediaCodec codec;
         final AudioRecord tap;
         final CaptureClock clock;
+        boolean precise;
+        String profile="";
+        int setting;
         final AudioTimestamp stamp=new AudioTimestamp();
         final PcmFifo fifo;
         final CountDownLatch primed=new CountDownLatch(1);
@@ -213,7 +216,14 @@ final class RecorderAudio {
             if(bytes>input.length||bytes%BYTES!=0)throw new IllegalArgumentException("PCM alignment");
             long t=now();
             readFrames+=bytes/BYTES;reads++;
-            if(reads<16||reads%4==0){
+            // Read after video initialization. Freeze profile with the first packet.
+            if(clock.start<0&&RecorderHook.extreme){
+                precise=true;
+                profile=RecorderHook.syncKey;
+                setting=RecorderHook.measured;
+                clock.precise(setting);
+            }
+            if(precise||reads<16||reads%4==0){
                 int rc=tap.getTimestamp(stamp,AudioTimestamp.TIMEBASE_BOOTTIME);
                 clock.observe(readFrames,t,rc==AudioRecord.SUCCESS?stamp.framePosition:0,rc==AudioRecord.SUCCESS?stamp.nanoTime/1000:0);
             }
@@ -271,8 +281,11 @@ final class RecorderAudio {
             outputFrames+=AAC;packets++;previous=time;
         }
         void report(){
-            RecorderHook.audioStatus=(packets==0?"沿用系统录音设置":clock.timestamped?"系统声音已按采样时钟对齐":"系统声音已按读取时间对齐")+
-                "|pcm="+readFrames+" start="+clock.start+" lag="+clock.transport+" submitted="+submitted+
+            String label=precise&&clock.timestamped?
+                (setting==Integer.MIN_VALUE?"极限模式 · 未校准":setting==clock.applied?"极限模式 · 已校准":"极限模式 · 本次未采用校准值")
+                :"系统声音已按采样时钟对齐";
+            RecorderHook.audioStatus=(packets==0?"沿用系统录音设置":clock.timestamped?label:"系统声音已按读取时间对齐")+
+                "|profile="+(precise&&clock.timestamped&&packets>0?profile:"")+" applied="+clock.applied+" pcm="+readFrames+" start="+clock.start+" lag="+clock.transport+" submitted="+submitted+
                 " packets="+packets+" retries="+retries+" skips="+clock.rejected+" gaps="+clock.losses+
                 " adjust="+clock.correction+" peak="+peak+" base="+(videoBase-begin)+" first="+(videoStart-begin)+
                 " warm="+priming+" frames="+fifo.size()/BYTES+" stop="+stopWait+" last="+videoEndUs+

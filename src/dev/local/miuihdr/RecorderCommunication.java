@@ -24,10 +24,11 @@ final class RecorderCommunication {
         Bundle next=new Bundle(reply);
         // A heartbeat already in flight must not undo a newer confirmed save.
         if(next.getLong("settings_revision",-1)<state.getLong("settings_revision",-1)) {
+            next.putString("sync_profiles",state.getString("sync_profiles",""));
             next.putString("backend",state.getString("backend"));
             next.putInt("timeout_ms",state.getInt("timeout_ms",2000));
             next.putBoolean("timeout_fatal",state.getBoolean("timeout_fatal",false));
-            for(String key:RecorderOptions.SWITCHES)next.putBoolean(key,state.getBoolean(key,true));
+            for(String key:RecorderOptions.SWITCHES)next.putBoolean(key,state.getBoolean(key,RecorderOptions.defaultOn(key)));
             next.putLong("settings_revision",state.getLong("settings_revision"));
         }
         state=next;return new Bundle(state);
@@ -69,14 +70,15 @@ final class RecorderCommunication {
             if(!value.containsKey("backend")||!value.containsKey("timeout_ms")||!value.containsKey("timeout_fatal")||!value.containsKey("settings_revision"))return;
             RecorderSnapshot s=RecorderSnapshot.validate(value.getString("backend"),value.getInt("timeout_ms"),value.getBoolean("timeout_fatal"),value.getLong("settings_revision",-1));
             if(s==null||s.revision<state.getLong("settings_revision",-1))return;
-            boolean same=true;
+            String profiles=value.getString("sync_profiles","");
+            boolean same=profiles.equals(p.getString("sync_profiles",""));
             for(String key:RecorderOptions.SWITCHES)
-                if(!p.contains(key)||value.getBoolean(key,true)!=p.getBoolean(key,true))same=false;
+                if(!p.contains(key)||value.getBoolean(key,RecorderOptions.defaultOn(key))!=p.getBoolean(key,RecorderOptions.defaultOn(key)))same=false;
             if(same&&p.contains("backend")&&p.contains("wait_ms")&&p.contains("fatal")&&p.contains("revision")
                     &&s.backend.equals(p.getString("backend",null))&&s.waitMs==p.getInt("wait_ms",-1)
                     &&s.timeoutFatal==p.getBoolean("fatal",false)&&s.revision==p.getLong("revision",-1))return;
-            SharedPreferences.Editor save=p.edit();
-            for(String key:RecorderOptions.SWITCHES)save.putBoolean(key,value.getBoolean(key,true));
+            SharedPreferences.Editor save=p.edit().putString("sync_profiles",profiles);
+            for(String key:RecorderOptions.SWITCHES)save.putBoolean(key,value.getBoolean(key,RecorderOptions.defaultOn(key)));
             if(!save.putString("backend",s.backend).putInt("wait_ms",s.waitMs).putBoolean("fatal",s.timeoutFatal).putLong("revision",s.revision).commit())
                 HookRuntime.log("Recorder configuration snapshot write failed");
         }catch(RuntimeException e){HookRuntime.log("Recorder configuration snapshot unavailable: "+e);}
@@ -88,7 +90,8 @@ final class RecorderCommunication {
             RecorderSnapshot s=RecorderSnapshot.validate(p.getString("backend",null),p.getInt("wait_ms",-1),p.getBoolean("fatal",false),p.getLong("revision",-1));
             if(s==null)return null;
             Bundle b=new Bundle();b.putString("backend",s.backend);b.putInt("timeout_ms",s.waitMs);
-            for(String key:RecorderOptions.SWITCHES)b.putBoolean(key,p.getBoolean(key,true));
+            for(String key:RecorderOptions.SWITCHES)b.putBoolean(key,p.getBoolean(key,RecorderOptions.defaultOn(key)));
+            b.putString("sync_profiles",p.getString("sync_profiles",""));
             b.putBoolean("timeout_fatal",s.timeoutFatal);b.putLong("settings_revision",s.revision);return b;
         }catch(RuntimeException e){HookRuntime.log("Recorder configuration snapshot read failed: "+e);return null;}
     }

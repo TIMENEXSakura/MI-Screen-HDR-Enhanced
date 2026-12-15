@@ -14,6 +14,15 @@ final class CaptureClock {
     long start=-1,correction,transport;
     int rejected,losses;
     boolean timestamped;
+    private boolean precise;
+    private int calibration;
+    int applied;
+    private long filtered;
+    void precise(int us){
+        if(start>=0)return;
+        precise=true;
+        calibration=us>=-30000&&us<=30000?us:0;
+    }
 
     CaptureClock(int rate,int buffer) {
         if(rate<8000||rate>192000||buffer<=0)throw new IllegalArgumentException();
@@ -50,7 +59,14 @@ final class CaptureClock {
         if(!timestamped){
             base=actual;arrival=median(arrivals);timestamped=true;return;
         }
-        if(Math.abs(delta)<80000)origin=delta;
+        if(Math.abs(delta)<80000){
+            if(precise){
+                // Repeated timestamp reads can include scheduling jitter. Reject
+                // single stalls and follow sustained oscillator drift smoothly.
+                filtered+=Math.max(-400L,Math.min(400L,(delta-filtered)/4));
+                origin=filtered;
+            }else origin=delta;
+        }
         long missing=wallDelta-origin-step;
         if(missing>Math.max(35000,micros(AAC)*3/2)){
             if(++persistent>=5){
@@ -60,14 +76,22 @@ final class CaptureClock {
     }
     boolean anchor(long videoUs,boolean force) {
         if(start>=0)return true;
-        if(videoUs<=0||firstRead==Long.MAX_VALUE||(!force&&count<3))return false;
+        if(videoUs<=0||firstRead==Long.MAX_VALUE||(!force&&count<(precise?5:3)))return false;
         timestamped=count>=3;
         base=timestamped?median(origins):firstRead;
         arrival=timestamped?median(arrivals):firstRead;
         // The remote mix is a queued playback tap. Its head leads the PCM
         // returned to the app. Limit the estimate to the actual ring size.
         transport=timestamped?micros(median(heads)):0;
-        start=frames(Math.max(0,videoUs-base+transport));
+        // Calibrate the PCM read boundary, never the PTS of a finished file.
+        // Require a stable hardware clock and enough pre-roll for early audio.
+        long raw=videoUs-base+transport;
+        if(precise&&timestamped&&count>=5&&raw+calibration>=0){
+            long jitter=0;
+            for(int i=0;i<count;i++)if(Math.abs(origins[i]-base)>3500)jitter++;
+            if(jitter<=1)applied=calibration;
+        }
+        start=frames(Math.max(0,raw+applied));
         return true;
     }
     long limit(long videoEndUs,long adjustment,long delivered){

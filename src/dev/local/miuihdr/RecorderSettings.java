@@ -14,7 +14,8 @@ final class RecorderSettings {
             reply.putString("backend",p.getString("backend","gles"));
             reply.putInt("timeout_ms",p.getInt("timeout_ms",2000));
             reply.putBoolean("timeout_fatal",p.getBoolean("timeout_fatal",false));
-            for(String key:RecorderOptions.SWITCHES)reply.putBoolean(key,p.getBoolean(key,true));
+            for(String key:RecorderOptions.SWITCHES)reply.putBoolean(key,p.getBoolean(key,RecorderOptions.defaultOn(key)));
+            reply.putString(SyncFit.TABLE,p.getString(SyncFit.TABLE,""));
             reply.putLong("settings_revision",p.getLong("revision",0));
             return reply;
         }
@@ -39,6 +40,12 @@ final class RecorderSettings {
             for(String key:RecorderOptions.SWITCHES)if(request.containsKey(key)){
                 if(!(request.get(key) instanceof Boolean))throw new IllegalArgumentException("录屏选项格式不正确");
                 edit.putBoolean(key,request.getBoolean(key));
+            }
+            if(request.getBoolean("clear_sync"))edit.remove(SyncFit.TABLE);
+            if(request.containsKey("sync_key")){
+                String key=request.getString("sync_key","");
+                if(!key.startsWith(prefs.getString("backend","gles")+"."))throw new IllegalArgumentException("录屏模式已更改");
+                edit.putString(SyncFit.TABLE,SyncFit.store(prefs.getString(SyncFit.TABLE,""),key,request.getInt("sync_us",Integer.MIN_VALUE)));
             }
             if(!edit.commit())throw new IllegalStateException("录屏设置未能保存，请重试");
             return read(context);

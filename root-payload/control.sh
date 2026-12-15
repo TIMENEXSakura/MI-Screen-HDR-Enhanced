@@ -13,8 +13,7 @@ case "${1:-}" in
    render_supported || { echo error=unsupported; exit 1; }
    if render_conflict; then echo error=conflict; exit 1; fi
   fi
-  (umask 077; printf '%s\n' "$3" > "$MODDIR/render-mode.tmp") && mv -f "$MODDIR/render-mode.tmp" "$MODDIR/render-mode" || exit 1
-  printf 'queued\n' > "$MODDIR/render-result";;
+  render_select_mode "$3" || { echo error=mode_save; exit 1; };;
  report) render_report "${3:-}" "${4:-}" "${5:-}" || exit 1;;
  status) ;;
  *) exit 1;;

@@ -23,7 +23,7 @@ for script in post-fs-data.sh service.sh boot-completed.sh action.sh control.sh;
 set_perm "$MODPATH/bin/hdrpatch" 0 0 0755
 set_perm "$MODPATH/$HDR_PAYLOAD_REL" 0 0 0644 u:object_r:system_file:s0
 set_perm "$MODPATH/backup/original.so" 0 0 0644 u:object_r:system_file:s0
-printf 'default\n' > "$MODPATH/render-mode"
+render_store_mode "$MODPATH" "$(render_install_mode)" || abort "无法保存系统合成后端设置。"
 cat /proc/sys/kernel/random/uuid > "$MODPATH/installation.id" || abort "无法建立底层模块通讯标识。"
 chmod 0600 "$MODPATH/render-mode" "$MODPATH/installation.id"
 # Skip markers may be owned by a provider; the fresh generated ZIP has none.

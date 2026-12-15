@@ -1,8 +1,49 @@
 #!/system/bin/sh
 render_boot() { cat "${HDR_BOOT_ID_FILE:-/proc/sys/kernel/random/boot_id}"; }
 render_mode() {
- local mode; mode=$(cat "$MODDIR/render-mode" 2>/dev/null)
+ local mode; mode=$(cat "${1:-$MODDIR}/render-mode" 2>/dev/null)
  case "$mode" in gles|vulkan) echo "$mode";; *) echo default;; esac
+}
+render_compatible() {
+ [ ! -L "$1" ] && hdr_module_active "$1" &&
+ [ "$(hdr_prop "$1/module.prop" id)" = mi_screen_hdr_enhanced ] &&
+ [ "$(cat "$1/communication.protocol" 2>/dev/null)" = mi-screen-hdr-enhanced/2 ] &&
+ [ ! -e "$1/render-pending" ] && [ ! -L "$1/render-mode" ]
+}
+render_install_mode() {
+ local live="$HDR_ADB_ROOT/modules/mi_screen_hdr_enhanced"
+ if render_compatible "$live"; then
+  case "$(cat "$live/render-result" 2>/dev/null)" in
+   queued|verified) render_mode "$live"; return;;
+  esac
+ fi
+ echo default
+}
+render_store_mode() {
+ local tmp
+ case "$2" in default|gles|vulkan) ;; *) return 1;; esac
+ [ ! -d "$1/render-mode" ] && [ ! -L "$1/render-mode" ] || return 1
+ tmp=$(mktemp "$1/.render-mode.XXXXXX") || return 1
+ printf '%s\n' "$2" > "$tmp" && mv -f "$tmp" "$1/render-mode" && return 0
+ rm -f "$tmp"
+ return 1
+}
+render_select_mode() {
+ local staged="$HDR_ADB_ROOT/modules_update/mi_screen_hdr_enhanced" previous
+ # The running module answers status until reboot, but the staged copy
+ # replaces it at boot. Keep only the selection, never copy boot state.
+ if [ "$MODDIR" = "$HDR_ADB_ROOT/modules/mi_screen_hdr_enhanced" ] && [ -d "$staged" ]; then
+  render_compatible "$staged" || return 1
+  previous=$(render_mode "$staged")
+  render_store_mode "$staged" "$1" || return 1
+  if ! render_store_mode "$MODDIR" "$1"; then
+   render_store_mode "$staged" "$previous"
+   return 1
+  fi
+ else
+  render_store_mode "$MODDIR" "$1" || return 1
+ fi
+ printf 'queued\n' > "$MODDIR/render-result"
 }
 render_resetprop() { hdr_resetprop "$@"; }
 render_supported() {
@@ -87,12 +128,17 @@ render_finish() {
  render_publish ready "$actual"
 }
 
+render_process_name() {
+ # A recorder can exit between the heartbeat and this read. Redirect
+ # stderr before opening cmdline so even a failed open stays off the wire.
+ tr '\000' '\n' 2>/dev/null < "${HDR_PROC_ROOT:-/proc}/$1/cmdline" | head -n 1
+}
 render_report() {
  local phase="$1" backend="$2" pid="$3" name
  case "$phase" in loaded|prepared|recording|idle|error|unsupported) ;; *) echo error=invalid_phase; return 1;; esac
  case "$backend" in gles|vulkan|idle) ;; *) echo error=invalid_backend; return 1;; esac
  case "$pid" in ''|*[!0-9]*) echo error=invalid_pid; return 1;; esac
- name=$(tr '\000' '\n' < "${HDR_PROC_ROOT:-/proc}/$pid/cmdline" 2>/dev/null | head -n 1)
+ name=$(render_process_name "$pid")
  case "$name" in com.miui.screenrecorder|com.miui.screenrecorder:*) ;; *) echo error=not_recorder; return 1;; esac
  (umask 077; printf 'boot=%s\npid=%s\nphase=%s\nbackend=%s\nat=%s\n' "$(render_boot)" "$pid" "$phase" "$backend" "$(date +%s)" > "$MODDIR/child-message.tmp") && mv -f "$MODDIR/child-message.tmp" "$MODDIR/child-message"
 }
@@ -100,12 +146,13 @@ render_child_status() {
  local pid at now state=offline backend=idle phase=unknown name
  if [ -f "$MODDIR/child-message" ] && [ "$(sed -n 's/^boot=//p' "$MODDIR/child-message")" = "$(render_boot)" ]; then
   pid=$(sed -n 's/^pid=//p' "$MODDIR/child-message"); at=$(sed -n 's/^at=//p' "$MODDIR/child-message"); now=$(date +%s)
-  case "$pid:$at" in *[!0-9:]*|:*) ;; *)
-   name=$(tr '\000' '\n' < "${HDR_PROC_ROOT:-/proc}/$pid/cmdline" 2>/dev/null | head -n 1)
-   case "$name" in com.miui.screenrecorder|com.miui.screenrecorder:*)
-    if [ "$now" -ge "$at" ] && [ "$((now-at))" -le 35 ]; then
+  case "$pid:$at" in *[!0-9:]*|:*|*:|*:*:*) ;; *)
+   if [ "$now" -ge "$at" ] && [ "$((now-at))" -le 35 ]; then
+    name=$(render_process_name "$pid")
+    case "$name" in com.miui.screenrecorder|com.miui.screenrecorder:*)
      state=online; phase=$(sed -n 's/^phase=//p' "$MODDIR/child-message"); backend=$(sed -n 's/^backend=//p' "$MODDIR/child-message")
-    fi;; esac;;
+    ;; esac
+   fi;;
   esac
  fi
  printf 'child=%s\nchild_phase=%s\nchild_backend=%s\n' "$state" "$phase" "$backend"

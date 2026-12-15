@@ -86,7 +86,7 @@ final class RecorderModuleBridge {
                     default->"底层模块已安装，等待本次开机回报";
                 };
                 message=switch(result.getOrDefault("result","")){
-                    case "queued"->"底层选择已保存，请手动重启手机。";
+                    case "queued"->"系统合成设置已保存，重启手机后生效。";
                     case "verified"->"所选系统后端已通过运行校验。";
                     case "pending"->"系统后端正在启动校验中。";
                     case "not_verified","previous_boot_failed","failed","property_error"->"后端切换未通过校验，已撤销选择，请重启确认。";
@@ -110,7 +110,7 @@ final class RecorderModuleBridge {
             "[ \"$(cat \"$directory/communication.protocol\" 2>/dev/null)\" = mi-screen-hdr-enhanced/2 ] || continue\n"+
             "printf 'current_boot=%s\\n' \"$(cat /proc/sys/kernel/random/boot_id)\"\n"+
             "/system/bin/sh \"$directory/control.sh\" "+action+" "+nonce+" "+args+"\nexit $?\ndone\ndone\nexit 11";
-        java.lang.Process process=new ProcessBuilder("su","-c",script).redirectErrorStream(true).start();
+        java.lang.Process process=new ProcessBuilder("su","-c",script).redirectError(new File("/dev/null")).start();
         FutureTask<String> output=new FutureTask<>(()->{
             try(InputStream in=process.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] block=new byte[1024];int n;while((n=in.read(block))>=0){if(out.size()+n>8192)throw new IOException("模块回报异常");out.write(block,0,n);}return out.toString(StandardCharsets.UTF_8);
@@ -121,6 +121,7 @@ final class RecorderModuleBridge {
             if(!process.waitFor(15,TimeUnit.SECONDS))throw new IOException("底层读取超时，请检查 HDR 增强的 Root 授权");
             String response=output.get(2,TimeUnit.SECONDS);
             if(process.exitValue()==11)throw new IOException("请从 HDR 增强主页安装或更新 1.6.0 底层模块");
+            if(process.exitValue()!=0&&response.contains("error=mode_save"))throw new IOException("系统合成设置未保存，请检查待更新模块");
             if(process.exitValue()!=0)throw new IOException(response.contains("error=unsupported")?"未检测到所需系统后端":response.contains("error=conflict")?"其他模块正在设置系统后端":response.contains("error=boot_busy")?"启动校验尚未完成":response.contains("error=disabled")?"底层模块已停用":"操作未完成，请检查 Root 授权与模块状态");
             Map<String,String> values=new HashMap<>();
             for(String line:response.split("\n")){if(line.isEmpty())continue;int at=line.indexOf('=');if(at<1||values.put(line.substring(0,at),line.substring(at+1))!=null)throw new IOException("通讯格式异常");}

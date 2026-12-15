@@ -1,4 +1,4 @@
-// Adapted from SukiSU-Ultra, commit df84920b20a925fd1135530f6e403361ad494d7b. GPL-3.0.
+// Adapted from SukiSU Nova, commit df84920b20a925fd1135530f6e403361ad494d7b. GPL-3.0.
 package dev.local.miuihdr.theme
 
 import androidx.compose.material3.Typography

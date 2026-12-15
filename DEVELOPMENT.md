@@ -33,7 +33,7 @@
 
 本版从正式标签 **v1.4.5** 独立开发，未合入 1.4.6 CI 修改。
 
-- 按 SukiSU-Ultra 的 Material 界面实现改编主页状态卡、独立安装选项页、实时日志页和关于页。点击主页状态卡，自动识别走“安装”，选择 SO 走“修补并导出”，两条路径分别记录进度和完成状态。
+- 按 SukiSU Nova 的 Material 界面实现改编主页状态卡、独立安装选项页、实时日志页和关于页。点击主页状态卡，自动识别走“安装”，选择 SO 走“修补并导出”，两条路径分别记录进度和完成状态。
 - 安装页按七个中文阶段显示：开始阶段 → 扫描阶段 → 获取到库 → 获取到偏移量 → 开始修补 → 修补完成，正在刷入 → 刷入完成。进度条按已完成的扫描、候选检查、修补校验、打包字节与刷入步骤推进；Root 安装器没有细分进度时保持在当前步骤，退出成功后才显示 100%，失败保留停止位置。安装界面显示阶段摘要、选中库的路径、偏移和修补结果，并原样显示 SukiSU / KernelSU、Magisk、APatch 管理器的完整刷入输出，不添加每行时间戳或管理器标签；只隐藏逐项扫描文件的记录。完整日志包含 ELF 信息、符号、各类地址与校验细节；无论成功或失败，都会自动保存到 `Download/MI-Screen-HDR-Enhanced/logs/`，也可从右上角手动导出。界面合并刷新，避免逐行输出拖慢安装。
 - 主页右上角“重新加载系统截屏”先显示二次确认菜单，确认后结束截屏进程，下次截图重新加载 Hook；菜单提示未保存的编辑会丢失，取消或返回不执行停止。菜单和窗口模糊渐入渐出。
 - 升级为 **LSPosed · API 102**：使用现代生命周期和 interceptor，移除 legacy API 82 桥接、旧入口及旧版元数据。需要支持 API 102 的 LSPosed 实现；不启用模块热卸载。接口依赖为官方 `libxposed` API。
@@ -149,7 +149,7 @@ java -cp build/installer-tests dev.local.miuihdr.RootInstallerTest
 项目源码按 [GNU GPL v3](LICENSE) 发布。第三方代码与素材保留各自许可证：
 
 - UI 框架为 **Google / AndroidX Jetpack Compose Material 3**，设计规范为 **Material 3 Expressive**。
-- 主页、安装、日志、关于页、主题及浮动导航代码改编自 **SukiSU-Ultra**（GPL-3.0）。SukiSU 是复用代码的来源，并非 UI 框架的名称；具体版本与路径见 [UI-SOURCE.txt](assets/UI-SOURCE.txt)。
+- 主页、安装、日志、关于页、主题及浮动导航代码改编自 **SukiSU Nova**（GPL-3.0）。SukiSU 是复用代码的来源，并非 UI 框架的名称；具体版本与路径见 [UI-SOURCE.txt](assets/UI-SOURCE.txt)。
 - MaterialKolor：MIT。
 - HDR 照片：Mishaal Rahman，CC BY 4.0，见 [素材说明](assets/HDR-PHOTO-CREDIT.txt)。
 - Xposed API：Apache-2.0，见 [第三方说明](NOTICE.txt)。

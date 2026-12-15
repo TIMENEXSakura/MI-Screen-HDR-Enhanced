@@ -261,7 +261,7 @@ private val mainTabs = listOf(
     MainTab(2, "设置", Icons.Default.Settings)
 )
 
-/** Adapted from SukiSU-Ultra BottomBarMaterial.kt, GPL-3.0, df84920b. */
+/** Adapted from SukiSU Nova BottomBarMaterial.kt, GPL-3.0, df84920b. */
 @Composable private fun FloatingNavigation(selected: Int, select: (Int) -> Unit, modifier: Modifier) {
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center) {

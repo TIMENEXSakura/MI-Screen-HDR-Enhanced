@@ -76,7 +76,7 @@ Download/MI-Screen-HDR-Enhanced/logs/
 
 ## 许可证与来源
 
-源码采用 [GPL-3.0](LICENSE)。界面框架为 **Google / AndroidX Jetpack Compose Material 3**，设计规范为 **Material 3 Expressive**；主页、安装、日志、关于页等界面代码改编自 **SukiSU-Ultra**，来源见 [UI-SOURCE.txt](assets/UI-SOURCE.txt)。第三方代码和 HDR 素材保留各自许可，详见 [NOTICE.txt](NOTICE.txt)。
+源码采用 [GPL-3.0](LICENSE)。界面框架为 **Google / AndroidX Jetpack Compose Material 3**，设计规范为 **Material 3 Expressive**；主页、安装、日志、关于页等界面代码改编自 [SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)，来源见 [UI-SOURCE.txt](assets/UI-SOURCE.txt)。第三方代码和 HDR 素材保留各自许可，详见 [NOTICE.txt](NOTICE.txt)。
 
 本项目独立维护，与小米、Google、SukiSU 或 LSPosed 无官方隶属关系。
 

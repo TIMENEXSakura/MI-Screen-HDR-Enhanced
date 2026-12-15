@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Home, install, flash and about layouts adapted from SukiSU-Ultra (GPL-3.0),
+ * Home, install, flash and about layouts adapted from SukiSU Nova (GPL-3.0),
  * commit df84920b20a925fd1135530f6e403361ad494d7b. See assets/UI-SOURCE.txt.
  * UI framework: Google / AndroidX Jetpack Compose Material 3 Expressive.
  */
@@ -384,7 +384,7 @@ internal fun ManagerAbout(onBack: () -> Unit) {
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceBright) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Credit("Google / AndroidX", "界面框架与设计规范：Jetpack Compose Material 3 Expressive（Apache 2.0）。")
-                Credit("SukiSU-Ultra", "主页、安装流程、日志页、关于页及主题和导航代码的改编来源（GPL-3.0）。本项目独立维护。")
+                Credit("SukiSU Nova", "主页、安装、日志、关于页及部分主题和导航代码改编自该项目（GPL-3.0）。")
                 Credit("LSPosed", "模块注入接口：API 102。接口依赖及许可见开源项目。")
                 Credit("MaterialKolor · libjpeg-turbo", "动态主题配色与高质量 JPEG 编码；许可详见开源项目。")
                 Credit("HDR 测试照片", "Mishaal Rahman · Ultra HDR Samples（CC BY 4.0）。")
@@ -394,8 +394,8 @@ internal fun ManagerAbout(onBack: () -> Unit) {
             ManagerLink("GPL-3.0 开源许可", "本应用对应源码及第三方声明", Icons.Default.Description, true) {
                 openLink(context, "$PROJECT/blob/v$RELEASE/LICENSE")
             }
-            ManagerLink("界面代码来源", "SukiSU-Ultra · 已固定源代码版本", Icons.Default.OpenInNew, false) {
-                openLink(context, "https://github.com/SukiSU-Ultra/SukiSU-Ultra/tree/df84920b20a925fd1135530f6e403361ad494d7b/manager/app/src/main/java/com/sukisu/ultra/ui")
+            ManagerLink("界面代码来源", "SukiSU Nova · GitHub", Icons.Default.OpenInNew, false) {
+                openLink(context, "https://github.com/SukiSU-Nova/SukiSU-Nova")
             }
         }
     }

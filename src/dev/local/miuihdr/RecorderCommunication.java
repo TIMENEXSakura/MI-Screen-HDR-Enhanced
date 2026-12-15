@@ -26,6 +26,8 @@ final class RecorderCommunication {
         if(next.getLong("settings_revision",-1)<state.getLong("settings_revision",-1)) {
             next.putString("sync_profiles",state.getString("sync_profiles",""));
             next.putString("backend",state.getString("backend"));
+            next.putString(RecorderOptions.CODEC,state.getString(RecorderOptions.CODEC,"auto"));
+            next.putInt(RecorderOptions.HS,state.getInt(RecorderOptions.HS,RecorderOptions.DEFAULT_HS));
             next.putInt("timeout_ms",state.getInt("timeout_ms",2000));
             next.putBoolean("timeout_fatal",state.getBoolean("timeout_fatal",false));
             for(String key:RecorderOptions.SWITCHES)next.putBoolean(key,state.getBoolean(key,RecorderOptions.defaultOn(key)));
@@ -71,13 +73,15 @@ final class RecorderCommunication {
             RecorderSnapshot s=RecorderSnapshot.validate(value.getString("backend"),value.getInt("timeout_ms"),value.getBoolean("timeout_fatal"),value.getLong("settings_revision",-1));
             if(s==null||s.revision<state.getLong("settings_revision",-1))return;
             String profiles=value.getString("sync_profiles","");
-            boolean same=profiles.equals(p.getString("sync_profiles",""));
+            int hs=RecorderOptions.ratio(value.getInt(RecorderOptions.HS,RecorderOptions.DEFAULT_HS));
+            String codec=RecorderOptions.codec(value.getString(RecorderOptions.CODEC,"auto"));
+            boolean same=codec.equals(p.getString(RecorderOptions.CODEC,""))&&hs==p.getInt(RecorderOptions.HS,-1)&&profiles.equals(p.getString("sync_profiles",""));
             for(String key:RecorderOptions.SWITCHES)
                 if(!p.contains(key)||value.getBoolean(key,RecorderOptions.defaultOn(key))!=p.getBoolean(key,RecorderOptions.defaultOn(key)))same=false;
             if(same&&p.contains("backend")&&p.contains("wait_ms")&&p.contains("fatal")&&p.contains("revision")
                     &&s.backend.equals(p.getString("backend",null))&&s.waitMs==p.getInt("wait_ms",-1)
                     &&s.timeoutFatal==p.getBoolean("fatal",false)&&s.revision==p.getLong("revision",-1))return;
-            SharedPreferences.Editor save=p.edit().putString("sync_profiles",profiles);
+            SharedPreferences.Editor save=p.edit().putString(RecorderOptions.CODEC,codec).putInt(RecorderOptions.HS,hs).putString("sync_profiles",profiles);
             for(String key:RecorderOptions.SWITCHES)save.putBoolean(key,value.getBoolean(key,RecorderOptions.defaultOn(key)));
             if(!save.putString("backend",s.backend).putInt("wait_ms",s.waitMs).putBoolean("fatal",s.timeoutFatal).putLong("revision",s.revision).commit())
                 HookRuntime.log("Recorder configuration snapshot write failed");
@@ -91,6 +95,8 @@ final class RecorderCommunication {
             if(s==null)return null;
             Bundle b=new Bundle();b.putString("backend",s.backend);b.putInt("timeout_ms",s.waitMs);
             for(String key:RecorderOptions.SWITCHES)b.putBoolean(key,p.getBoolean(key,RecorderOptions.defaultOn(key)));
+            b.putString(RecorderOptions.CODEC,RecorderOptions.codec(p.getString(RecorderOptions.CODEC,"auto")));
+            b.putInt(RecorderOptions.HS,RecorderOptions.ratio(p.getInt(RecorderOptions.HS,RecorderOptions.DEFAULT_HS)));
             b.putString("sync_profiles",p.getString("sync_profiles",""));
             b.putBoolean("timeout_fatal",s.timeoutFatal);b.putLong("settings_revision",s.revision);return b;
         }catch(RuntimeException e){HookRuntime.log("Recorder configuration snapshot read failed: "+e);return null;}
@@ -119,6 +125,7 @@ final class RecorderCommunication {
         try {
             String nonce=UUID.randomUUID().toString();Bundle request=new Bundle();request.putString("nonce",nonce);
             request.putString("phase",RecorderHook.phase);request.putString("actual",RecorderHook.actual);request.putString("detail",RecorderHook.detail);
+            request.putString("hdr_status",RecorderHook.hdrStatus);
             request.putString("audio_status",RecorderHook.audioStatus);
             Bundle reply=context.getContentResolver().call(URI,"recorder_ping",null,request);
             if(reply==null||!nonce.equals(reply.getString("nonce")))throw new IllegalStateException("通讯响应未通过校验");

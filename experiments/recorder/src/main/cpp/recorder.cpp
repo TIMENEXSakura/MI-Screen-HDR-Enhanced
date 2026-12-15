@@ -49,6 +49,8 @@ class Engine {
     double totalMs=0, maxMs=0;
     int width=0,height=0,fps=0;
     bool vulkan=false;
+    int hs=0, source=0;
+    uint64_t hdrFrames=0;
     static void onImage(void* context,AImageReader*) {
         auto* self=static_cast<Engine*>(context);
         std::lock_guard<std::mutex> lock(self->mutex);
@@ -57,6 +59,7 @@ class Engine {
     void run() {
         auto renderer=vulkan?makeVulkan():makeGles();
         try {
+            renderer->hs=hs*.1f;
             renderer->init(encoder,width,height);
             { std::lock_guard<std::mutex> lock(mutex); driver=renderer->description; initialized=true; wake.notify_all(); }
             FrameGate gate(fps);
@@ -110,11 +113,12 @@ class Engine {
                 }
                 AHardwareBuffer* buffer=nullptr; require(AImage_getHardwareBuffer(image.get(),&buffer)==AMEDIA_OK && buffer,"Missing capture hardware buffer");
                 AHardwareBuffer_Desc desc{}; AHardwareBuffer_describe(buffer,&desc);
-                require(desc.format==AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM || desc.format==AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM,"Capture format changed; this test requires SDR RGBA input");
+                int encoding=hs?colorSource(image.get()):0;
+                require((hs&&(desc.format==AHARDWAREBUFFER_FORMAT_R10G10B10A2_UNORM||desc.format==AHARDWAREBUFFER_FORMAT_R16G16B16A16_FLOAT))||desc.format==AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM || desc.format==AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM,"Unsupported capture buffer format");
                 AImageCropRect crop{}; require(AImage_getCropRect(image.get(),&crop)==AMEDIA_OK && crop.left>=0 && crop.top>=0 && crop.right>crop.left && crop.bottom>crop.top && crop.right<=static_cast<int32_t>(desc.width) && crop.bottom<=static_cast<int32_t>(desc.height),"Invalid capture crop");
                 auto start=Clock::now(); renderer->render(std::move(image),outputTimestamp);
                 double ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
-                { std::lock_guard<std::mutex> lock(mutex); rendered++; totalMs+=ms; maxMs=std::max(maxMs,ms); }
+                { std::lock_guard<std::mutex> lock(mutex); rendered++; source=encoding; if(encoding>=1&&encoding<=3)hdrFrames++; totalMs+=ms; maxMs=std::max(maxMs,ms); }
             }
             renderer->finish();
         } catch(const std::exception& e) {
@@ -124,10 +128,15 @@ class Engine {
         renderer.reset();
     }
 public:
-    void init(ANativeWindow* window,int w,int h,int rate,bool vk) {
+    void init(ANativeWindow* window,int w,int h,int rate,bool vk,int ratio=0) {
+        hs=ratio;
         encoder=window; width=w; height=h; fps=rate; vulkan=vk;
         require(w>0 && h>0 && w<=8192 && h<=8192 && (rate>=1 && rate<=240),"Invalid capture settings");
-        require(AImageReader_newWithUsage(width,height,AIMAGE_FORMAT_RGBA_8888,AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE,6,&reader)==AMEDIA_OK,"RGBA capture reader unavailable");
+        if(hs) {
+            require(hs>=10&&hs<=80,"Invalid HS ratio");
+            require(AImageReader_newWithDataSpace(width,height,AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE,6,
+                AHARDWAREBUFFER_FORMAT_R10G10B10A2_UNORM,ADATASPACE_BT2020_PQ,&reader)==AMEDIA_OK,"10-bit reader unavailable");
+        }else require(AImageReader_newWithUsage(width,height,AIMAGE_FORMAT_RGBA_8888,AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE,6,&reader)==AMEDIA_OK,"RGBA capture reader unavailable");
         require(AImageReader_getWindow(reader,&input)==AMEDIA_OK && input,"Capture input Surface unavailable");
         AImageReader_ImageListener listener{this,onImage}; require(AImageReader_setImageListener(reader,&listener)==AMEDIA_OK,"Capture listener unavailable");
         thread=std::thread([this]{run();});
@@ -151,6 +160,7 @@ public:
         std::lock_guard<std::mutex> lock(mutex);
         std::ostringstream out;
         out<<"{\"backend\":"<<jsonString(vulkan?"vulkan":"gles")<<",\"driver\":"<<jsonString(driver)
+           <<",\"hs\":"<<hs<<",\"source\":"<<source<<",\"hdr_frames\":"<<hdrFrames
            <<",\"acquired\":"<<acquired<<",\"first_capture_us\":"<<firstCaptureUs<<",\"submitted\":"<<rendered<<",\"rate_limited\":"<<rateLimited
            <<",\"invalid_timestamps\":"<<badTimestamps<<",\"submit_and_wait_ms_mean\":"<<(rendered?totalMs/rendered:0)
            <<",\"submit_and_wait_ms_max\":"<<maxMs<<",\"fence_timeouts\":"<<fenceTimeouts<<",\"fence_timeout_ms\":"<<fenceTimeoutMs
@@ -165,6 +175,13 @@ extern "C" JNIEXPORT jlong JNICALL Java_dev_local_recorderlab_NativeBridge_creat
     try {
         auto engine=std::make_unique<Engine>(); ANativeWindow* window=ANativeWindow_fromSurface(env,surface);
         require(window!=nullptr,"Encoder surface unavailable"); engine->init(window,width,height,fps,vulkan);
+        return reinterpret_cast<jlong>(engine.release());
+    } catch(const std::exception& e) { fail(env,e.what()); return 0; }
+}
+extern "C" JNIEXPORT jlong JNICALL Java_dev_local_recorderlab_NativeBridge_createHdr(JNIEnv* env,jclass,jobject surface,jint width,jint height,jint fps,jboolean vulkan,jint hs) {
+    try {
+        auto engine=std::make_unique<Engine>(); ANativeWindow* window=ANativeWindow_fromSurface(env,surface);
+        require(window!=nullptr,"Encoder surface unavailable"); engine->init(window,width,height,fps,vulkan,hs);
         return reinterpret_cast<jlong>(engine.release());
     } catch(const std::exception& e) { fail(env,e.what()); return 0; }
 }

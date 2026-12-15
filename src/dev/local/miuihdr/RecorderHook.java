@@ -18,7 +18,8 @@ final class RecorderHook {
     static volatile Context context;
     static volatile String phase="loaded", detail="", actual="idle";
     static volatile boolean compatible;
-    static volatile String audioStatus="";
+    static volatile String audioStatus="",hdrStatus="";
+    private static final ThreadLocal<Bundle> preparedOptions=new ThreadLocal<>();
     static volatile boolean audioSync,efficientVideo,extreme,advanced;
     static volatile String syncKey="";
     static volatile int measured=Integer.MIN_VALUE;
@@ -32,6 +33,13 @@ final class RecorderHook {
     private static final class Session {
         long handle, base;
         boolean closed;
+        String backend="vulkan",hdr="";
+        void report(JSONObject data){
+            if(hdr.isEmpty()||data.optLong("submitted")==0)return;
+            String source=data.optLong("hdr_frames")>0?"已收到 HDR 标记的画面":"尚未收到 HDR 标记，可能已转为 SDR";
+            String next=hdr+" · "+source;
+            if(!next.equals(hdrStatus)){hdrStatus=next;RecorderCommunication.ping();}
+        }
         Surface input;
         final WeakReference<Object> owner;
         Session(long h,Surface s,Object recorder) {handle=h;input=s;owner=new WeakReference<>(recorder);}
@@ -41,6 +49,7 @@ final class RecorderHook {
         synchronized String stats() {return closed?"{}":NativeBridge.stats(handle);}
         synchronized void close() {
             if(closed)return;closed=true;
+            if(!hdr.isEmpty())try{report(new JSONObject(NativeBridge.stats(handle)));}catch(Exception ignored){}
             long closing=handle;handle=0;NativeBridge.requestStop(closing);
             // Xiaomi stops its encoder drain loop before releasing its renderer.
             // Return to that cleanup promptly so codec.stop can unblock the WSI.
@@ -96,6 +105,7 @@ final class RecorderHook {
         if(!HookRuntime.deoptimize(constructor)||!HookRuntime.deoptimize(prepare)||!HookRuntime.deoptimize(start)||!HookRuntime.deoptimize(stop))
             throw new IllegalStateException("无法确认录屏调用链去优化，保留原生后端");
         // Resolve the whole adapter before installing interception points.
+        RecorderHdr.install(loader,d);
         HookRuntime.add(prepare,new HookRuntime.Callback(){
             @Override protected void before(HookRuntime.Call c){
                 if(context==null)try{
@@ -103,15 +113,17 @@ final class RecorderHook {
                     if(owner!=null){context=owner;RecorderCommunication.start(owner,process);}
                 }catch(Throwable e){HookRuntime.log("Recorder owner context unavailable: "+e);}
                 audioSync=false;efficientVideo=false;extreme=false;advanced=false;syncKey="";measured=Integer.MIN_VALUE;audioStatus="";
+                Bundle options=context==null?null:RecorderCommunication.recordingOptions(context);
+                preparedOptions.set(options);RecorderHdr.begin(c.thisObject,options);
                 configuring.set(c.thisObject);phase="prepared";detail="";RecorderCommunication.ping();}
-            @Override protected void after(HookRuntime.Call c){configuring.remove();if(c.hasThrowable()){phase="error";detail="小米录屏准备失败："+detail;}RecorderCommunication.ping();}
+            @Override protected void after(HookRuntime.Call c){configuring.remove();preparedOptions.remove();RecorderHdr.finish(c.thisObject,c.hasThrowable());if(c.hasThrowable()){phase="error";detail="小米录屏准备失败："+detail;}RecorderCommunication.ping();}
         });
         HookRuntime.add(initialize,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){
             Context app=context;
             if(!compatible||configuring.get()==null)return;
             if(app==null){HookRuntime.log("No recorder context at encoder initialization");return;}
             try {
-                Bundle options=RecorderCommunication.recordingOptions(app);
+                Bundle options=preparedOptions.get();
                 if(options==null){
                     detail="未能读取录屏设置，本次使用系统录屏";
                     notifyError(detail);return;
@@ -123,10 +135,11 @@ final class RecorderHook {
                 boolean vk="vulkan".equals(options.getString("backend"));
                 advanced=audioSync&&options.getBoolean("advanced_sync",false);
                 extreme=audioSync&&!advanced&&options.getBoolean("extreme_sync",false);
-                if(!advanced&&!vk)return;
-                int rate;
-                try{rate=(Integer)fps.invoke(settings.get(recorder));}
-                catch(Throwable e){if(vk)throw e;return;}
+                long ready=RecorderHdr.take((Surface)c.args[0]);
+                if(!advanced&&!vk&&ready==0)return;
+                int rate=0;
+                if(advanced||ready==0)try{rate=(Integer)fps.invoke(settings.get(recorder));}
+                catch(Throwable e){if(ready==0){if(vk)throw e;return;}}
                 if(advanced){
                     try{
                         syncKey=SyncRoute.key(app,vk?"vulkan":"gles",rate,width.getInt(c.thisObject),height.getInt(c.thisObject));
@@ -134,15 +147,17 @@ final class RecorderHook {
                         measured=SyncFit.find(table,syncKey);
                     }catch(Exception ignored){syncKey="";}
                 }
-                if(!vk)return;
-                long handle=NativeBridge.create((Surface)c.args[0],width.getInt(c.thisObject),height.getInt(c.thisObject),rate,true);
+                if(!vk&&ready==0)return;
+                long handle=ready!=0?ready:NativeBridge.create((Surface)c.args[0],width.getInt(c.thisObject),height.getInt(c.thisObject),rate,true);
                 try {
                     NativeBridge.setInputWait(handle,options.getInt("timeout_ms",2000),options.getBoolean("timeout_fatal",false));
                     NativeBridge.configure(handle,false,0);
                     Session session=new Session(handle,NativeBridge.inputSurface(handle),recorder);
+                    session.backend=vk?"vulkan":"gles";
+                    if(ready!=0)session.hdr=hdrStatus;
                     sessions.put(c.thisObject,session); input.set(c.thisObject,session.input);
                 }catch(Throwable e){NativeBridge.stop(handle);throw e;}
-                c.setResult(null);phase="prepared";actual="vulkan";detail=options.getBoolean("settings_cached",false)
+                c.setResult(null);phase="prepared";actual=vk?"vulkan":"gles";detail=ready!=0?hdrStatus:options.getBoolean("settings_cached",false)
                     ?"Vulkan 已初始化；主应用设置暂不可达，使用上次同步配置":"Vulkan 已就绪";
             }catch(Throwable e){
                 phase="error";actual="idle";detail=e.toString();HookRuntime.log("Vulkan initialization failed: "+e);
@@ -151,7 +166,7 @@ final class RecorderHook {
         }});
         for(Method target:new Method[]{current,texture})HookRuntime.add(target,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){if(sessions.containsKey(c.thisObject))c.setResult(null);}});
         HookRuntime.add(time,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){RecorderAudio.videoStart((Long)c.args[0]);Session s=sessions.get(c.thisObject);if(s!=null){s.configure(false,(Long)c.args[0]);c.setResult(null);}}});
-        HookRuntime.add(run,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){Session s=sessions.get(c.thisObject);if(s!=null){s.configure(true,0);active=s;phase="recording";actual="vulkan";c.setResult(null);}}});
+        HookRuntime.add(run,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){Session s=sessions.get(c.thisObject);if(s!=null){s.configure(true,0);active=s;phase="recording";actual=s.backend;c.setResult(null);}}});
         HookRuntime.add(halt,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){Session s=sessions.get(c.thisObject);if(s!=null){s.configure(false,0);c.setResult(null);}}});
         HookRuntime.add(release,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){Session s=sessions.get(c.thisObject);if(s!=null){s.close();c.setResult(null);}}});
         HookRuntime.add(finish,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c)throws Throwable{
@@ -159,13 +174,16 @@ final class RecorderHook {
             s.close();c.setResult(null);
             try {callbackStop.invoke(callback.get(c.thisObject));}catch(Throwable e){HookRuntime.log("Recorder stop callback: "+e);}
         }});
-        HookRuntime.add(start,new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call c){
+        HookRuntime.add(start,new HookRuntime.Callback(){
+            @Override protected void before(HookRuntime.Call c){RecorderHdr.enter(c.thisObject);}
+            @Override protected void after(HookRuntime.Call c){
+            RecorderHdr.leave(c.thisObject,c.hasThrowable());
             if(c.hasThrowable()){phase="error";detail="小米录屏未能开始";RecorderCommunication.ping();return;}
             phase="recording";if(active==null)actual="gles";
             RecorderWait.started(c.thisObject,efficientVideo);
             RecorderCommunication.ping();
         }});
-        HookRuntime.add(stop,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){RecorderWait.stop();}@Override protected void after(HookRuntime.Call c){phase="idle";actual="idle";RecorderCommunication.ping();}});
+        HookRuntime.add(stop,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){RecorderHdr.enter(c.thisObject);RecorderWait.stop();}@Override protected void after(HookRuntime.Call c){RecorderHdr.leave(c.thisObject,true);phase="idle";actual="idle";RecorderCommunication.ping();}});
     }
     static long firstCaptureUs() {
         Session session=active;
@@ -177,11 +195,12 @@ final class RecorderHook {
         try {
             Session session=active;if(session==null)return;
             String stats=session.stats();detail=stats;
-            String error=new JSONObject(stats).optString("error");
+            JSONObject data=new JSONObject(stats);session.report(data);
+            String error=data.optString("error");
             if(error.isEmpty())return;
             phase="error";actual="idle";session.configure(false,0);active=null;notifyError(error);
             Object recorder=session.owner.get();
-            if(recorder!=null){Object listener=codecListener.get(recorder);if(listener!=null)callbackError.invoke(listener,new IllegalStateException("Vulkan: "+error));}
+            if(recorder!=null){Object listener=codecListener.get(recorder);if(listener!=null)callbackError.invoke(listener,new IllegalStateException(session.backend+": "+error));}
         }catch(Throwable e){HookRuntime.log("Recorder monitor: "+e);}
     }
     static void notifyError(String error){Context app=context;if(app!=null)main.post(() -> Toast.makeText(app,"录屏："+error,Toast.LENGTH_LONG).show());}

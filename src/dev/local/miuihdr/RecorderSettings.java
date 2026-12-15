@@ -12,6 +12,8 @@ final class RecorderSettings {
             SharedPreferences p=context.getSharedPreferences("recorder_test",Context.MODE_PRIVATE);
             Bundle reply=RecorderModuleBridge.snapshot();
             reply.putString("backend",p.getString("backend","gles"));
+            reply.putString(RecorderOptions.CODEC,RecorderOptions.codec(p.getString(RecorderOptions.CODEC,"auto")));
+            reply.putInt(RecorderOptions.HS,RecorderOptions.ratio(p.getInt(RecorderOptions.HS,RecorderOptions.DEFAULT_HS)));
             reply.putInt("timeout_ms",p.getInt("timeout_ms",2000));
             reply.putBoolean("timeout_fatal",p.getBoolean("timeout_fatal",false));
             for(String key:RecorderOptions.SWITCHES)reply.putBoolean(key,p.getBoolean(key,RecorderOptions.defaultOn(key)));
@@ -30,6 +32,16 @@ final class RecorderSettings {
                 String backend=request.getString("backend","");
                 if(!RecorderOptions.validBackend(backend))throw new IllegalArgumentException("无效的录屏后端");
                 edit.putString("backend",backend);
+            }
+            if(request.containsKey(RecorderOptions.CODEC)){
+                String codec=request.getString(RecorderOptions.CODEC,"");
+                if(!codec.equals(RecorderOptions.codec(codec)))throw new IllegalArgumentException("无效的编码格式");
+                edit.putString(RecorderOptions.CODEC,codec);
+            }
+            if(request.containsKey(RecorderOptions.HS)){
+                int hs=request.getInt(RecorderOptions.HS,-1);
+                if(hs!=RecorderOptions.ratio(hs))throw new IllegalArgumentException("HS 比例应为 1.0 到 8.0 倍");
+                edit.putInt(RecorderOptions.HS,hs);
             }
             if(request.containsKey("timeout_ms")) {
                 int wait=request.getInt("timeout_ms",0);

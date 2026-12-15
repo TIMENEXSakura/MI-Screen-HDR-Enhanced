@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.*
+import kotlin.math.roundToInt
 
 @Composable
 internal fun RecorderSettingsPage() {
@@ -53,13 +54,13 @@ internal fun RecorderSettingsPage() {
                     if (option == "system") RecorderCommunication.saveSystem(context, selected)
                     else RecorderCommunication.save(context, Bundle().apply {
                         when (option) {
-                            "timeout_ms" -> putInt(option, selected.toInt())
+                            RecorderOptions.HS, "timeout_ms" -> putInt(option, selected.toInt())
                             "timeout_fatal" -> putBoolean(option, selected == "stop")
                             "sync_mode" -> {
                                 putBoolean("advanced_sync", selected == "advanced")
                                 putBoolean("extreme_sync", selected == "extreme")
                             }
-                            "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
+                            "keep_hdr", "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
                             else -> putString(option, selected)
                         }
                     })
@@ -151,6 +152,31 @@ internal fun RecorderSettingsPage() {
                 val failure = s.getString("selection_error", "")
                 if (failure.isNotBlank()) Text(failure, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            RecorderSection("HDR 录屏（实验）") {
+                val keep = s.getBoolean("keep_hdr")
+                RecorderSwitch("录屏时保留 HDR", "使用 10 位编码录制 HDR，关闭后恢复系统录屏设置。", keep, enabled) {
+                    save("keep_hdr", if (it) "on" else "off")
+                }
+                if (keep) {
+                    val codec = s.getString(RecorderOptions.CODEC, "auto")
+                    RecorderChoice("HDR 编码格式", RecorderCodecs.option(codec), enabled) {
+                        open(RecorderOptions.CODEC, codec)
+                    }
+                    val hs = s.getInt(RecorderOptions.HS, RecorderOptions.DEFAULT_HS)
+                    var value by remember(hs, saving, enabled) { mutableIntStateOf(hs) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("默认 HS 比例  ${value / 10}.${value % 10}×", Modifier.weight(1f))
+                        TextButton(enabled = enabled && hs != RecorderOptions.DEFAULT_HS,
+                            onClick = { save(RecorderOptions.HS, RecorderOptions.DEFAULT_HS.toString()) }) { Text("恢复默认") }
+                    }
+                    Slider(value = value.toFloat(), valueRange = 10f..80f, steps = 69, enabled = enabled,
+                        onValueChange = { value = it.roundToInt() },
+                        onValueChangeFinished = { if (value != hs && enabled) save(RecorderOptions.HS, value.toString()) })
+                    Text("控制 HDR 高光相对 SDR 白色的亮度上限。默认 2.0 倍。", style = MaterialTheme.typography.bodySmall)
+                    val hdr = s.getString("hdr_status", "")
+                    if (hdr.isNotBlank()) Text(hdr, style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
@@ -162,20 +188,22 @@ internal fun RecorderSettingsPage() {
     } else if (dialog.isNotEmpty()) {
         val option = dialog
         val options = when (option) {
+            RecorderOptions.CODEC -> RecorderOptions.CODECS.map { it to RecorderCodecs.option(it) }
             "sync_mode" -> listOf("normal" to "普通", "advanced" to "高级校准（固定偏移）", "extreme" to "极限模式（动态采集）")
             "backend" -> listOf("gles" to "OpenGL ES（小米原生）", "vulkan" to "Vulkan（实验）")
             "system" -> listOf("default" to "系统默认", "gles" to "OpenGL ES", "vulkan" to "Vulkan")
             else -> listOf("500" to "0.5 秒", "1000" to "1 秒", "2000" to "2 秒（默认）", "5000" to "5 秒", "10000" to "10 秒")
         }
-        WindowBlurDialog(title = when (option) { "sync_mode" -> "同步方式"; "backend" -> "录屏模式"; "system" -> "合成方式"; else -> "画面等待上限" },
-            text = when (option) { "sync_mode" -> "高级校准只需录一次。极限模式在录制中自动调整，不使用校准值。"; "system" -> "此设置影响整个系统，重启手机后生效。"; "backend" -> "下次录屏生效。"; else -> "超过这个时间仍未收到新画面时，按超时设置处理。" },
-            confirmText = "保存", dismissText = "取消", confirmEnabled = if (option == "system") systemEnabled else enabled,
+        WindowBlurDialog(title = when (option) { RecorderOptions.CODEC -> "HDR 编码格式"; "sync_mode" -> "同步方式"; "backend" -> "录屏模式"; "system" -> "合成方式"; else -> "画面等待上限" },
+            text = when (option) { RecorderOptions.CODEC -> "自动优先使用 HEVC 硬件编码。实际支持的分辨率和帧率取决于设备。"; "sync_mode" -> "高级校准只需录一次。极限模式在录制中自动调整，不使用校准值。"; "system" -> "此设置影响整个系统，重启手机后生效。"; "backend" -> "下次录屏生效。"; else -> "超过这个时间仍未收到新画面时，按超时设置处理。" },
+            confirmText = "保存", dismissText = "取消", confirmEnabled = if (option == "system") systemEnabled else enabled && (option != RecorderOptions.CODEC || RecorderCodecs.reason(choice).isEmpty()),
             content = {
                 Column(Modifier.selectableGroup()) {
                     options.forEach { (code, label) ->
-                        Row(Modifier.fillMaxWidth().selectable(selected = choice == code, role = Role.RadioButton,
+                        val available = option != RecorderOptions.CODEC || RecorderCodecs.reason(code).isEmpty()
+                        Row(Modifier.fillMaxWidth().selectable(enabled = available, selected = choice == code, role = Role.RadioButton,
                             onClick = { choice = code }).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = choice == code, onClick = null)
+                            RadioButton(enabled = available, selected = choice == code, onClick = null)
                             Text(label, Modifier.padding(start = 12.dp))
                         }
                     }

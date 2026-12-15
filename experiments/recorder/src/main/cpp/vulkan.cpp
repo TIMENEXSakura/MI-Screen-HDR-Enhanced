@@ -9,9 +9,11 @@ namespace {
 void check(VkResult result,const char* operation) {
     if(result!=VK_SUCCESS) throw std::runtime_error(std::string(operation)+": VkResult="+std::to_string(result));
 }
-struct Imported { VkFormat format=VK_FORMAT_UNDEFINED; VkImage image=VK_NULL_HANDLE; VkDeviceMemory memory=VK_NULL_HANDLE; AHardwareBuffer* buffer=nullptr; };
+#include "hdr_pass.h"
+struct Imported { VkDescriptorSet set{}; VkFormat format=VK_FORMAT_UNDEFINED; VkImage image=VK_NULL_HANDLE; VkDeviceMemory memory=VK_NULL_HANDLE; AHardwareBuffer* buffer=nullptr; };
 struct Frame { VkCommandBuffer command=VK_NULL_HANDLE; VkFence fence=VK_NULL_HANDLE; VkSemaphore available=VK_NULL_HANDLE; bool submitted=false; ImagePtr input=imagePtr(); };
 class Vulkan final: public Renderer {
+    HdrPass hdr;
     VkInstance instance=VK_NULL_HANDLE;
     VkPhysicalDevice physical=VK_NULL_HANDLE;
     VkDevice device=VK_NULL_HANDLE;
@@ -38,7 +40,7 @@ class Vulkan final: public Renderer {
         VkAndroidHardwareBufferFormatPropertiesANDROID format{VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_ANDROID};
         VkAndroidHardwareBufferPropertiesANDROID properties{VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID}; properties.pNext=&format;
         check(bufferProperties(device,buffer,&properties),"hardware buffer properties");
-        require(format.format!=VK_FORMAT_UNDEFINED && (format.formatFeatures&VK_FORMAT_FEATURE_BLIT_SRC_BIT),"RGBA input cannot be blitted by Vulkan; no GLES fallback");
+        require(format.format!=VK_FORMAT_UNDEFINED && (format.formatFeatures&(hs?VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT:VK_FORMAT_FEATURE_BLIT_SRC_BIT)),"RGBA input cannot be blitted by Vulkan; no GLES fallback");
         AHardwareBuffer_Desc desc{}; AHardwareBuffer_describe(buffer,&desc);
         require(desc.layers==1 && desc.width && desc.height,"Unsupported hardware buffer dimensions");
         auto& entry=cache[buffer]; entry.format=format.format; entry.buffer=buffer; AHardwareBuffer_acquire(buffer);
@@ -47,7 +49,7 @@ class Vulkan final: public Renderer {
         VkImageCreateInfo image{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO}; image.pNext=&external;
         image.imageType=VK_IMAGE_TYPE_2D; image.format=format.format; image.extent={desc.width,desc.height,1};
         image.mipLevels=1; image.arrayLayers=1; image.samples=VK_SAMPLE_COUNT_1_BIT; image.tiling=VK_IMAGE_TILING_OPTIMAL;
-        image.usage=VK_IMAGE_USAGE_TRANSFER_SRC_BIT; image.sharingMode=VK_SHARING_MODE_EXCLUSIVE; image.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED;
+        image.usage=hs?VK_IMAGE_USAGE_SAMPLED_BIT:VK_IMAGE_USAGE_TRANSFER_SRC_BIT; image.sharingMode=VK_SHARING_MODE_EXCLUSIVE; image.initialLayout=VK_IMAGE_LAYOUT_UNDEFINED;
         check(vkCreateImage(device,&image,nullptr,&entry.image),"import image creation");
         VkImportAndroidHardwareBufferInfoANDROID import{VK_STRUCTURE_TYPE_IMPORT_ANDROID_HARDWARE_BUFFER_INFO_ANDROID}; import.buffer=buffer;
         VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO}; dedicated.pNext=&import; dedicated.image=entry.image;
@@ -56,6 +58,7 @@ class Vulkan final: public Renderer {
         allocation.memoryTypeIndex=static_cast<uint32_t>(__builtin_ctz(properties.memoryTypeBits));
         check(vkAllocateMemory(device,&allocation,nullptr,&entry.memory),"import hardware buffer memory");
         check(vkBindImageMemory(device,entry.image,entry.memory,0),"bind imported buffer");
+        if(hs)entry.set=hdr.bind(entry.image,entry.format);
         return entry;
     }
     void wait(Frame& f) {
@@ -70,8 +73,8 @@ class Vulkan final: public Renderer {
 public:
     void init(ANativeWindow* window,int width,int height) override {
         VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO}; app.pApplicationName="RecorderBackendTest"; app.apiVersion=VK_API_VERSION_1_1;
-        const char* instanceExtensions[]={VK_KHR_SURFACE_EXTENSION_NAME,VK_KHR_ANDROID_SURFACE_EXTENSION_NAME};
-        VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO}; ci.pApplicationInfo=&app; ci.enabledExtensionCount=2; ci.ppEnabledExtensionNames=instanceExtensions;
+        const char* instanceExtensions[]={VK_KHR_SURFACE_EXTENSION_NAME,VK_KHR_ANDROID_SURFACE_EXTENSION_NAME,VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME};
+        VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO}; ci.pApplicationInfo=&app; ci.enabledExtensionCount=hs?3:2; ci.ppEnabledExtensionNames=instanceExtensions;
         check(vkCreateInstance(&ci,nullptr,&instance),"create Vulkan instance");
         VkAndroidSurfaceCreateInfoKHR android{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR}; android.window=window;
         check(vkCreateAndroidSurfaceKHR(instance,&android,nullptr,&surface),"encoder Vulkan surface");
@@ -99,7 +102,8 @@ public:
         bufferProperties=reinterpret_cast<PFN_vkGetAndroidHardwareBufferPropertiesANDROID>(vkGetDeviceProcAddr(device,"vkGetAndroidHardwareBufferPropertiesANDROID"));
         require(bufferProperties!=nullptr,"AHB import function unavailable");
         VkSurfaceCapabilitiesKHR caps{}; check(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical,surface,&caps),"encoder surface capabilities");
-        require(caps.supportedUsageFlags&VK_IMAGE_USAGE_TRANSFER_DST_BIT,"Encoder swapchain does not support Vulkan transfer destination");
+        auto usage=hs?VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT:VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        require(caps.supportedUsageFlags&usage,"Encoder swapchain does not support Vulkan transfer destination");
         extent={static_cast<uint32_t>(width),static_cast<uint32_t>(height)};
         if(caps.currentExtent.width!=UINT32_MAX) require(caps.currentExtent.width==extent.width && caps.currentExtent.height==extent.height,"Encoder surface dimensions differ from requested dimensions");
         require(extent.width>=caps.minImageExtent.width && extent.width<=caps.maxImageExtent.width && extent.height>=caps.minImageExtent.height && extent.height<=caps.maxImageExtent.height,"Encoder surface size unsupported");
@@ -107,22 +111,28 @@ public:
         uint32_t n=0; check(vkGetPhysicalDeviceSurfaceFormatsKHR(physical,surface,&n,nullptr),"encoder formats"); std::vector<VkSurfaceFormatKHR> formats(n); check(vkGetPhysicalDeviceSurfaceFormatsKHR(physical,surface,&n,formats.data()),"encoder formats");
         VkSurfaceFormatKHR format{}; bool found=false;
         for(auto f:formats) {
+            if(hs) {
+                if((f.format==VK_FORMAT_A2B10G10R10_UNORM_PACK32||f.format==VK_FORMAT_A2R10G10B10_UNORM_PACK32)
+                        && f.colorSpace==VK_COLOR_SPACE_HDR10_ST2084_EXT){format=f;found=true;break;}
+                continue;
+            }
             if(f.format!=VK_FORMAT_R8G8B8A8_UNORM && f.format!=VK_FORMAT_B8G8R8A8_UNORM) continue;
             if(f.colorSpace!=VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) continue;
             VkFormatProperties p{}; vkGetPhysicalDeviceFormatProperties(physical,f.format,&p);
             if(p.optimalTilingFeatures&VK_FORMAT_FEATURE_BLIT_DST_BIT) { format=f; found=true; break; }
         }
-        require(found,"No SDR RGBA Vulkan encoder surface format");
+        require(found,hs?"No Vulkan HDR10 encoder surface":"No SDR RGBA Vulkan encoder surface format");
         uint32_t images=std::max(3u,caps.minImageCount); if(caps.maxImageCount) images=std::min(images,caps.maxImageCount);
         VkSwapchainCreateInfoKHR sc{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR}; sc.surface=surface; sc.minImageCount=images;
         encoderFormat=format.format; sc.imageFormat=format.format; sc.imageColorSpace=format.colorSpace; sc.imageExtent=extent; sc.imageArrayLayers=1;
-        sc.imageUsage=VK_IMAGE_USAGE_TRANSFER_DST_BIT; sc.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE; sc.preTransform=VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+        sc.imageUsage=usage; sc.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE; sc.preTransform=VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
         sc.compositeAlpha=(caps.supportedCompositeAlpha&VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR)?VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR:VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
         require(caps.supportedCompositeAlpha&sc.compositeAlpha,"Encoder surface alpha mode unsupported");
         sc.presentMode=VK_PRESENT_MODE_FIFO_KHR; sc.clipped=VK_TRUE;
         check(vkCreateSwapchainKHR(device,&sc,nullptr,&swapchain),"encoder swapchain");
         check(vkGetSwapchainImagesKHR(device,swapchain,&n,nullptr),"swapchain images"); outputs.resize(n); complete.resize(n,VK_NULL_HANDLE);
         check(vkGetSwapchainImagesKHR(device,swapchain,&n,outputs.data()),"swapchain images");
+        if(hs)hdr.init(device,encoderFormat,extent,outputs);
         VkCommandPoolCreateInfo pc{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO}; pc.queueFamilyIndex=family; pc.flags=VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
         check(vkCreateCommandPool(device,&pc,nullptr,&pool),"command pool");
         VkSemaphoreCreateInfo sem{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
@@ -154,6 +164,15 @@ public:
         check(vkBeginCommandBuffer(f.command,&begin),"begin frame");
         // Synchronous AImage acquisition has waited the producer fence. Import its
         // preserved pixels from the foreign queue, then return ownership after the copy.
+        if(hs) {
+            auto acquire=barrier(source.image,VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                0,VK_ACCESS_SHADER_READ_BIT,VK_QUEUE_FAMILY_FOREIGN_EXT,family);
+            vkCmdPipelineBarrier(f.command,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,0,0,nullptr,0,nullptr,1,&acquire);
+            hdr.draw(f.command,index,source.set,buffer,crop,hs,colorSource(f.input.get()));
+            auto release=barrier(source.image,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,
+                VK_ACCESS_SHADER_READ_BIT,0,family,VK_QUEUE_FAMILY_FOREIGN_EXT);
+            vkCmdPipelineBarrier(f.command,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,1,&release);
+        } else {
         VkImageMemoryBarrier before[]={barrier(source.image,VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,0,VK_ACCESS_TRANSFER_READ_BIT,VK_QUEUE_FAMILY_FOREIGN_EXT,family),
             barrier(outputs[index],VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,0,VK_ACCESS_TRANSFER_WRITE_BIT)};
         vkCmdPipelineBarrier(f.command,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,2,before);
@@ -175,8 +194,9 @@ public:
         VkImageMemoryBarrier after[]={barrier(source.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,VK_ACCESS_TRANSFER_READ_BIT,0,family,VK_QUEUE_FAMILY_FOREIGN_EXT),
             barrier(outputs[index],VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,VK_ACCESS_TRANSFER_WRITE_BIT,0)};
         vkCmdPipelineBarrier(f.command,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,2,after);
+        }
         check(vkEndCommandBuffer(f.command),"end frame"); check(vkResetFences(device,1,&f.fence),"reset frame fence");
-        VkPipelineStageFlags stage=VK_PIPELINE_STAGE_TRANSFER_BIT;
+        VkPipelineStageFlags stage=hs?VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT:VK_PIPELINE_STAGE_TRANSFER_BIT;
         VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO}; submit.waitSemaphoreCount=1; submit.pWaitSemaphores=&f.available; submit.pWaitDstStageMask=&stage;
         submit.commandBufferCount=1; submit.pCommandBuffers=&f.command; submit.signalSemaphoreCount=1; submit.pSignalSemaphores=&complete[index];
         check(vkQueueSubmit(queue,1,&submit,f.fence),"submit GPU copy"); f.submitted=true;
@@ -189,7 +209,7 @@ public:
     void finish() override { for(auto& f:frames) wait(f); }
     ~Vulkan() override {
         if(device) {
-            vkDeviceWaitIdle(device);
+            vkDeviceWaitIdle(device);hdr.destroy();
             for(auto& f:frames) { f.input.reset(); if(f.fence) vkDestroyFence(device,f.fence,nullptr); if(f.available) vkDestroySemaphore(device,f.available,nullptr); }
             for(auto& [key,e]:cache) { if(e.image) vkDestroyImage(device,e.image,nullptr); if(e.memory) vkFreeMemory(device,e.memory,nullptr); if(e.buffer) AHardwareBuffer_release(e.buffer); }
             for(auto s:complete) if(s) vkDestroySemaphore(device,s,nullptr);

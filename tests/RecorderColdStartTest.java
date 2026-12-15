@@ -38,9 +38,12 @@ public class RecorderColdStartTest {
   require(a.getBoolean("settings_cached")&&"vulkan".equals(a.getString("backend"))&&a.getInt("timeout_ms")==5000&&a.getBoolean("timeout_fatal"),"offline snapshot");
   require(a.getBoolean("audio_sync")&&a.getBoolean("efficient_video"),"migrate old confirmed settings");
   require(!a.getBoolean("extreme_sync",true)&&!a.getBoolean("advanced_sync",true),"never enable extra modes on upgrade");
-  c.failure=null;c.reply=values("gles",1000,false,2);c.reply.putBoolean("audio_sync",false);c.reply.putBoolean("efficient_video",true);a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&c.current().writes==2,"latest authoritative selection");
+  require(!a.getBoolean("keep_hdr",true)&&a.getInt(RecorderOptions.HS)==20,"HDR off on upgrade");
+  require(RecorderOptions.ratio(9)==20&&RecorderOptions.ratio(81)==20&&RecorderOptions.ratio(10)==10&&RecorderOptions.ratio(80)==80,"HS bounds");
+  c.failure=null;c.reply=values("gles",1000,false,2);c.reply.putBoolean("keep_hdr",true);c.reply.putInt(RecorderOptions.HS,37);c.reply.putString(RecorderOptions.CODEC,"av1");c.reply.putBoolean("audio_sync",false);c.reply.putBoolean("efficient_video",true);a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&c.current().writes==2,"latest authoritative selection");
   c.failure=new SecurityException("provider blocked");a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&a.getInt("timeout_ms")==1000,"never invent vk");
   require(!a.getBoolean("audio_sync",true)&&a.getBoolean("efficient_video"),"explicit audio opt-out survives cold start");
+  require("av1".equals(a.getString(RecorderOptions.CODEC))&&a.getBoolean("keep_hdr")&&a.getInt(RecorderOptions.HS)==37,"offline HDR selection");
   c.current().m.put("wait_ms",42);require(RecorderCommunication.recordingOptions(c)==null,"corrupt cache");
   c.current().m.clear();require(RecorderCommunication.recordingOptions(c)==null,"missing cache");
   Application.process="com.miui.screenrecorder:other";require(RecorderCommunication.recordingOptions(c)==null,"other process");

@@ -1,13 +1,14 @@
 # 小米截屏HDR增强
 
-**MI Screen HDR Enhanced · 1.6.2**
+**MI Screen HDR Enhanced · 1.6.4（测试版）**
 
 为小米系统截屏保留 HDR，从截图预览、裁切编辑到带壳保存，让高光与亮度信息随图片一起保留。
 
-[下载 1.6.2 APK](https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/releases/download/v1.6.2/MI-Screen-HDR-Enhanced-1.6.2.apk) · [正式版说明](https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/releases/tag/v1.6.2) · [反馈问题](https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/issues)
+[下载 1.6.2 正式版 APK](https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/releases/download/v1.6.2/MI-Screen-HDR-Enhanced-1.6.2.apk) · [正式版说明](https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/releases/tag/v1.6.2) · [反馈问题](https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/issues)
 
 ## 本次更新
 
+- 1.6.4 在「录屏」页新增 HDR 开关和 HS 比例设置。开启后尝试使用 10 位 BT.2020 PQ 编码，默认优先 HEVC 硬编。系统只提供 SDR 画面时无法还原高光。
 - 「录屏」移到了底部菜单。可选择小米原生或 Vulkan 模式，分别开关「音画同步」和「降低 CPU 占用」。
 - 录制系统声音时，按内录采样时间对齐首帧，减少开头静音和结尾声音提前中断。麦克风和混录沿用系统设置。
 - 根据手机上实际安装的截屏和录屏版本查找功能位置，适配新版截屏预览、编辑和背屏边框。

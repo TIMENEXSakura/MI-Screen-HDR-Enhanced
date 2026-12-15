@@ -15,7 +15,7 @@ final class RecorderModuleBridge {
     private static long lastRoot, lastAttempt=-10000;
     private static boolean reading,saving;
     private static String pendingMode="",selectionError="";
-    private record Child(int pid,String phase,String backend,String detail,String audio,long time){}
+    private record Child(int pid,String phase,String backend,String detail,String audio,String hdr,long time){}
     private static Child currentChild(long now) {
         return children.values().stream().filter(c->now-c.time<30000)
             .max(Comparator.<Child>comparingInt(c->switch(c.phase){
@@ -38,6 +38,7 @@ final class RecorderModuleBridge {
         response.putString("recorder_phase",child==null?"unknown":child.phase);
         response.putString("recorder_backend",child==null?"idle":child.backend);
         response.putString("recorder_detail",child==null?"":child.detail);
+        response.putString("hdr_status",child==null?"":child.hdr);
         response.putString("audio_status",child==null?"":child.audio);
         response.putBoolean("recording",recording());
         response.putString("root_status",lastRoot>0&&!fresh?"底层状态已过期，正在重新确认":rootStatus);
@@ -59,7 +60,9 @@ final class RecorderModuleBridge {
         String detail=request.getString("detail","");if(detail.length()>2048)detail=detail.substring(0,2048);
         String audio=request.getString("audio_status","");
         if(audio.length()>512)audio=audio.substring(0,512);
-        children.put(pid,new Child(pid,phase,backend,detail,audio,SystemClock.elapsedRealtime()));
+        String hdr=request.getString("hdr_status","");
+        if(hdr.length()>256)hdr=hdr.substring(0,256);
+        children.put(pid,new Child(pid,phase,backend,detail,audio,hdr,SystemClock.elapsedRealtime()));
         children.values().removeIf(c->SystemClock.elapsedRealtime()-c.time>30000);
         Child child=currentChild(SystemClock.elapsedRealtime());
         if(!reading&&!saving){reading=true;lastAttempt=SystemClock.elapsedRealtime();io.execute(()->update("report",child.phase+" "+child.backend+" "+child.pid));}
@@ -123,7 +126,7 @@ final class RecorderModuleBridge {
         try {
             if(!process.waitFor(15,TimeUnit.SECONDS))throw new IOException("底层读取超时，请检查 HDR 增强的 Root 授权");
             String response=output.get(2,TimeUnit.SECONDS);
-            if(process.exitValue()==11)throw new IOException("请从 HDR 增强主页安装或更新 1.6.2 底层模块");
+            if(process.exitValue()==11)throw new IOException("请从 HDR 增强主页安装或更新 1.6.4 底层模块");
             if(process.exitValue()!=0&&response.contains("error=mode_save"))throw new IOException("系统合成设置未保存，请检查待更新模块");
             if(process.exitValue()!=0)throw new IOException(response.contains("error=unsupported")?"未检测到所需系统后端":response.contains("error=conflict")?"其他模块正在设置系统后端":response.contains("error=boot_busy")?"启动校验尚未完成":response.contains("error=disabled")?"底层模块已停用":"操作未完成，请检查 Root 授权与模块状态");
             Map<String,String> values=new HashMap<>();

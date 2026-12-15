@@ -1,4 +1,5 @@
 #include "graphics.h"
+#include "mapping.h"
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl3.h>
@@ -14,7 +15,7 @@ class Gles final : public Renderer {
     EGLContext context = EGL_NO_CONTEXT;
     EGLSurface surface = EGL_NO_SURFACE;
     GLuint program = 0, vao = 0;
-    GLint cropUniform = -1;
+    GLint cropUniform = -1, sourceUniform=-1;
     int width = 0, height = 0, frame = 0;
     Frame frames[2];
     std::unordered_map<AHardwareBuffer*, Imported> cache;
@@ -43,13 +44,14 @@ public:
         display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
         require(display != EGL_NO_DISPLAY && eglInitialize(display, nullptr, nullptr), "EGL initialization failed");
         const EGLint configAttrs[] = {EGL_SURFACE_TYPE,EGL_WINDOW_BIT,EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT,
-            EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_ALPHA_SIZE,8,EGL_RECORDABLE_ANDROID,EGL_TRUE,EGL_NONE};
+            EGL_RED_SIZE,hs?10:8,EGL_GREEN_SIZE,hs?10:8,EGL_BLUE_SIZE,hs?10:8,EGL_ALPHA_SIZE,hs?2:8,EGL_RECORDABLE_ANDROID,EGL_TRUE,EGL_NONE};
         EGLConfig config; EGLint count;
         require(eglChooseConfig(display, configAttrs, &config, 1, &count) && count, "No recordable GLES 3 config");
         const EGLint contextAttrs[] = {EGL_CONTEXT_CLIENT_VERSION,3,EGL_NONE};
         context = eglCreateContext(display,config,EGL_NO_CONTEXT,contextAttrs);
         require(context != EGL_NO_CONTEXT, "GLES 3 context unavailable");
-        surface = eglCreateWindowSurface(display,config,window,nullptr);
+        const EGLint pq[]={EGL_GL_COLORSPACE_KHR,EGL_GL_COLORSPACE_BT2020_PQ_EXT,EGL_NONE};
+        surface = eglCreateWindowSurface(display,config,window,hs?pq:nullptr);
         require(surface != EGL_NO_SURFACE && eglMakeCurrent(display,surface,surface,context), "Encoder EGL surface unavailable");
         eglSwapInterval(display,0);
         nativeBuffer = reinterpret_cast<PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC>(eglGetProcAddress("eglGetNativeClientBufferANDROID"));
@@ -61,11 +63,18 @@ public:
         description = std::string(reinterpret_cast<const char*>(glGetString(GL_VERSION))) + " / " + reinterpret_cast<const char*>(glGetString(GL_RENDERER));
         const char* vert = "#version 300 es\nprecision highp float; uniform vec4 crop; out vec2 uv; void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Position=vec4(p*2.0-1.0,0,1); uv=crop.xy+vec2(p.x,1.0-p.y)*crop.zw;}";
         const char* frag = "#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D frame; out vec4 color; void main(){color=vec4(texture(frame,uv).rgb,1.0);}";
+        std::string hdrFrag;
+        if(hs){
+            hdrFrag=std::string("#version 300 es\nprecision highp float; precision highp int; in vec2 uv; uniform highp sampler2D frame; uniform int source; uniform float ratio; out vec4 color;\n")
+                +mapping+"void main(){color=vec4(toPq(texture(frame,uv).rgb,ratio,source),1.);}";
+            frag=hdrFrag.c_str();
+        }
         GLuint vs=shader(GL_VERTEX_SHADER,vert), fs=shader(GL_FRAGMENT_SHADER,frag);
         program=glCreateProgram(); glAttachShader(program,vs); glAttachShader(program,fs); glLinkProgram(program);
         glDeleteShader(vs); glDeleteShader(fs); GLint linked; glGetProgramiv(program,GL_LINK_STATUS,&linked);
         require(linked,"GLES shader link failed");
         glUseProgram(program); glUniform1i(glGetUniformLocation(program,"frame"),0); cropUniform=glGetUniformLocation(program,"crop");
+        if(hs){glUniform1f(glGetUniformLocation(program,"ratio"),hs);sourceUniform=glGetUniformLocation(program,"source");}
         glGenVertexArrays(1,&vao); glBindVertexArray(vao); glViewport(0,0,width,height); glDisable(GL_BLEND);
     }
     void render(ImagePtr image, int64_t timestamp) override {
@@ -90,6 +99,7 @@ public:
         glBindTexture(GL_TEXTURE_2D,found->second.texture);
         glUniform4f(cropUniform,float(crop.left)/desc.width,float(crop.top)/desc.height,
             float(crop.right-crop.left)/desc.width,float(crop.bottom-crop.top)/desc.height);
+        if(hs)glUniform1i(sourceUniform,colorSource(slot.image.get()));
         glDrawArrays(GL_TRIANGLES,0,3);
         require(glGetError()==GL_NO_ERROR,"GLES render failed");
         slot.fence=glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE,0);

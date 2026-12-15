@@ -49,7 +49,7 @@ final class RecorderDex extends ScreenshotDex {
         boolean full=candidates.contains(owner)||owner.equals(PREF)||owner.equals(GROUP)
                 ||owner.endsWith("/DropDownPreference;")||owner.endsWith("/ScreenRecorderApplication;");
         boolean thread=sig.equals("()V")&&r.str(r.i(m+4)).equals("run");
-        if(!full&&!thread&&!sig.equals("(J)V"))return;
+        if(!full&&!thread&&!sig.equals("(J)V")&&!sig.equals("(Z)V"))return;
         Node n=new Node(new Hit(owner,r.str(r.i(m+4)),sig));
         Hit last=null;int built=-1;boolean playback=false;
         for(int p=code+16,end=p+2*r.i(code+12);p<end;){
@@ -79,7 +79,8 @@ final class RecorderDex extends ScreenshotDex {
             }
             p+=2*r.width(op);
         }
-        if(full||n.strings.contains("TimeSyncer")||(thread&&(n.calls(RECORD,"read")||
+        if(full||n.calls("Landroid/view/SurfaceControl;","setGlobalHdrEnabled")||(sig.equals("(Z)V")&&n.strings.contains("setGlobalHdrEnabled")
+                &&n.calls("Ljava/lang/reflect/Method;","invoke"))||n.strings.contains("TimeSyncer")||(thread&&(n.calls(RECORD,"read")||
                 n.strings.contains("VideoThread start running..."))))nodes.add(n);
     }
     private void fieldsOf(String key,List<Hit> fields,String type,String owner){
@@ -196,6 +197,8 @@ final class RecorderDex extends ScreenshotDex {
         String video=prepare.owner(),surface=ctor.owner(),params=ctor.proto().substring(1+SURFACE.length());
         String config=params.substring(0,params.indexOf(';')+1),callback=params.substring(config.length()+2,params.length()-2);
         for(Node n:nodes)if(n.h.equals(prepare)){
+            if(n.calls(CODEC,"createEncoderByType")&&n.calls.contains(new Hit(CODEC,"configure",
+                    "(Landroid/media/MediaFormat;Landroid/view/Surface;Landroid/media/MediaCrypto;I)V")))add("hdrFactory",prepare);
             List<Hit> dimensions=n.matching(config,"()I");
             if(dimensions.size()<3)return;
             for(Node init:nodes)if(init.h.equals(ctor)){
@@ -243,6 +246,17 @@ final class RecorderDex extends ScreenshotDex {
         for(Node n:nodes){
             if(n.h.equals(start)&&!n.calls.contains(unique("run",surface)))throw new NoSuchMethodException("unlinked run");
             if(n.h.equals(stop)&&(!n.calls.contains(unique("halt",surface))||!n.calls.contains(unique("finish",surface))))throw new NoSuchMethodException("unlinked stop");
+        }
+        // Optional. Match only a recorder helper called by both lifecycle methods.
+        Node begin=null,end=null;
+        for(Node n:nodes){
+            if(n.h.equals(start))begin=n;
+            if(n.h.equals(stop))end=n;
+        }
+        if(begin!=null&&end!=null)for(Node n:nodes){
+            if(n.h.proto().equals("(Z)V")&&begin.calls.contains(n.h)&&end.calls.contains(n.h)
+                    &&((n.strings.contains("setGlobalHdrEnabled")&&n.calls("Ljava/lang/reflect/Method;","invoke"))
+                        ||n.calls("Landroid/view/SurfaceControl;","setGlobalHdrEnabled")))add("globalHdr",n.h);
         }
         add("validated",ctor);
     }

@@ -11,6 +11,14 @@ int main() {
     FrameGate jitter(60); frames=0;
     for(int i=0;i<600;i++) if(jitter.accept(1'000'000'000LL+i*16'666'667LL+(i%2)*100'000)==FrameGate::Accepted) frames++;
     assert(frames==600);
+    // A measured 120.58 Hz panel with alternating delivery jitter.
+    // Keep the 120 Hz limit without repeatedly dropping the early slot.
+    FrameGate high(120); frames=0;
+    for(int i=0;i<1206;i++){
+        int64_t stamp=1'000'000'000LL+i*100'000'000'000LL/12058+(i%2?1'500'000:-1'500'000);
+        if(high.accept(stamp)==FrameGate::Accepted) frames++;
+    }
+    assert(frames>=1199 && frames<=1201);
     FrameGate gap(60);
     assert(gap.accept(1'000'000'000)==FrameGate::Accepted);
     assert(gap.accept(1'000'000'000)==FrameGate::Invalid);

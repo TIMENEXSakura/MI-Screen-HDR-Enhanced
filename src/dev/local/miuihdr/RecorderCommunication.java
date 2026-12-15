@@ -139,14 +139,14 @@ final class RecorderCommunication {
     }
     static String timeoutSummary(Bundle s) {
         try {long count=new JSONObject(s.getString("recorder_detail","")).optLong("fence_timeouts");
-            return count>0?"本次录制遇到 "+count+" 次输入帧等待超时":"";
+            return count>0?"本次录屏有 "+count+" 帧等待超时":"";
         }catch(Exception ignored){return "";}
     }
     static String summary() {
         Bundle s=current();String timeouts=timeoutSummary(s);
-        return recordingLabel(s)+"\n"+s.getString("root_status","等待底层通讯")+
-            "\n系统实际后端："+RecorderOptions.label(s.getString("actual","unknown"))+
-            (s.getBoolean("system_saving")?"\n正在保存系统后端…":"\n"+s.getString("message",""))+
+        return recordingLabel(s)+"\n"+s.getString("root_status","等待底层模块连接")+
+            "\n当前系统合成方式为 "+RecorderOptions.label(s.getString("actual","unknown"))+
+            (s.getBoolean("system_saving")?"\n正在保存系统合成方式…":"\n"+s.getString("message",""))+
             (s.getString("selection_error","").isEmpty()?"":"\n"+s.getString("selection_error"))+
             (timeouts.isEmpty()?"":"\n"+timeouts);
     }

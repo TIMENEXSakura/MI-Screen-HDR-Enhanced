@@ -11,7 +11,7 @@ final class RecorderModuleBridge {
     private static final ExecutorService io=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"hdr-module-channel");t.setDaemon(true);return t;});
     private static final Map<Integer,Child> children=new HashMap<>();
     private static Map<String,String> root=Map.of();
-    private static String message="", rootStatus="等待底层模块回报";
+    private static String message="", rootStatus="等待底层模块连接";
     private static long lastRoot, lastAttempt=-10000;
     private static boolean reading,saving;
     private static String pendingMode="",selectionError="";
@@ -81,21 +81,21 @@ final class RecorderModuleBridge {
             synchronized(RecorderModuleBridge.class){
                 root=result;lastRoot=SystemClock.elapsedRealtime();
                 rootStatus=switch(result.get("stage")){
-                    case "ready"->"底层模块已安装，本次开机通讯成功";
+                    case "ready"->"底层模块已连接";
                     case "prepared"->"底层模块已安装，正在校验启动";
                     case "disabled"->"底层模块已停用";
                     case "removing"->"底层模块等待卸载";
                     case "stale"->"底层进程已变化，请重启后重新校验";
-                    default->"底层模块已安装，等待本次开机回报";
+                    default->"正在连接底层模块";
                 };
                 message=switch(result.getOrDefault("result","")){
                     case "queued"->"系统合成设置已保存，重启手机后生效。";
-                    case "verified"->"所选系统后端已通过运行校验。";
-                    case "pending"->"系统后端正在启动校验中。";
-                    case "not_verified","previous_boot_failed","failed","property_error"->"后端切换未通过校验，已撤销选择，请重启确认。";
+                    case "verified"->"系统合成方式已生效。";
+                    case "pending"->"正在检查系统合成方式。";
+                    case "not_verified","previous_boot_failed","failed","property_error"->"切换失败，已撤销更改。请重启手机。";
                     case "unsupported"->"系统未检测到所需后端，保留默认。";
-                    case "conflict"->"其他模块也配置了系统后端，本模块未覆盖。";
-                    default->"系统默认模式不覆盖原有后端配置。";
+                    case "conflict"->"其他模块已设置系统合成方式。";
+                    default->"跟随系统设置。";
                 };
             }
         }catch(Exception e){synchronized(RecorderModuleBridge.class){

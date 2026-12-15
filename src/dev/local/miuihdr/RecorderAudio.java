@@ -68,7 +68,9 @@ final class RecorderAudio {
         });
         HookRuntime.add(videoClock,new HookRuntime.Callback(){
             protected void after(HookRuntime.Call c){
-                Session s=current;if(s==null||s.videoStart!=0||c.hasThrowable())return;
+                Session s=current;if(s==null||c.hasThrowable())return;
+                s.frame((Long)c.getResult());
+                if(s.videoStart!=0)return;
                 long raw=(Long)c.args[0],base=s.videoBase,stamp=s.surface,t=now();
                 if(stamp==0)stamp=RecorderHook.firstCaptureUs();
                 if(base==0||base>t||t-base>3000000)base=raw>t-3000000&&raw<=t?raw:t;
@@ -89,6 +91,10 @@ final class RecorderAudio {
                 if(s==null||!s.owned||s.owner!=c.thisObject||Thread.currentThread()!=s.thread)return;
                 s.packet(c);
             }
+            protected void after(HookRuntime.Call c){
+                Session s=current;
+                if(s!=null&&s.owner==c.thisObject&&s.outputFrames>=s.endFrame)s.complete.countDown();
+            }
         });
         HookRuntime.add(pcm,new HookRuntime.Callback(){
             protected void before(HookRuntime.Call c){
@@ -106,6 +112,10 @@ final class RecorderAudio {
             }
         });
         HookRuntime.add(end,new HookRuntime.Callback(){
+            protected void before(HookRuntime.Call c){
+                Session s=current;
+                if(s!=null&&s.owner==c.thisObject)s.finish();
+            }
             protected void after(HookRuntime.Call c){
                 Session s=current;if(s==null||s.owner!=c.thisObject)return;
                 try{s.report();}finally{current=null;RecorderCommunication.ping();}
@@ -113,8 +123,8 @@ final class RecorderAudio {
         });
         HookRuntime.add(begin,new HookRuntime.Callback(){
             protected void before(HookRuntime.Call c)throws Exception{
-                if(!installed||!RecorderHook.audioSync){RecorderHook.audioStatus="采用系统音频时序";return;}
-                current=null;RecorderHook.audioStatus="采用系统音频时序";
+                if(!installed||!RecorderHook.audioSync){RecorderHook.audioStatus="沿用系统录音设置";return;}
+                current=null;RecorderHook.audioStatus="沿用系统录音设置";
                 AudioRecord tap=(AudioRecord)playback.get(c.thisObject);
                 MediaCodec codec=(MediaCodec)codecField.get(c.thisObject);
                 if(tap==null||other.get(c.thisObject)!=null||codec==null||tap.getState()!=AudioRecord.STATE_INITIALIZED||
@@ -124,6 +134,7 @@ final class RecorderAudio {
                 // marker. Other encoders have different priming and must be profiled.
                 if(!"c2.android.aac.encoder".equals(codec.getName()))return;
                 current=new Session(c.thisObject,tap,codec);
+                RecorderHook.audioStatus="正在同步系统声音";
             }
             protected void after(HookRuntime.Call c)throws Exception{
                 Session s=current;if(s==null||s.owner!=c.thisObject)return;
@@ -147,15 +158,58 @@ final class RecorderAudio {
         volatile Thread thread;
         volatile boolean owned;
         volatile long videoBase,surface,videoStart,headUs;
-        long readFrames,submitted,outputFrames,discarded,previous=-1;
+        final CountDownLatch complete=new CountDownLatch(1);
+        final byte[] silence=new byte[AAC*BYTES];
+        volatile long outputFrames,videoEndUs,endFrame=Long.MAX_VALUE;
+        volatile long previous=-1;
+        long lastFrame=-1,intervalUs,readFrames,submitted,discarded,stopWait;
+        int padding;
         int packets,reads,retries,peak,priming;
         Session(Object o,AudioRecord a,MediaCodec c) {
             owner=o;tap=a;codec=c;
             clock=new CaptureClock(a.getSampleRate(),a.getBufferSizeInFrames());
             fifo=new PcmFifo(a.getSampleRate()*BYTES*2);
         }
+        void frame(long normalized){
+            if(normalized<0||normalized<lastFrame)return;
+            long diff=normalized-lastFrame;
+            if(lastFrame>=0&&diff>=3000&&diff<=50000)
+                intervalUs=intervalUs==0?diff:(intervalUs*7+diff)/8;
+            lastFrame=normalized;
+            videoEndUs=normalized+intervalUs;
+        }
+        // Xiaomi releases its display and stops the video and audio tracks
+        // on separate workers. Keep the *existing* reader alive just long
+        // enough for the last captured samples and delayed AAC units. Never
+        // call MediaCodec or the muxer from this stop worker.
+        void finish(){
+            if(!owned||outputFrames==0||thread==null||!thread.isAlive()||Thread.currentThread()==thread||
+                    videoEndUs<=0||!muxReady())return;
+            long t=now();
+            updateLimit();
+            try{
+                if(endFrame>outputFrames)complete.await(290,TimeUnit.MILLISECONDS);
+            }catch(InterruptedException e){Thread.currentThread().interrupt();}
+            finally{stopWait=now()-t;}
+        }
+        boolean muxReady(){
+            try{return mux.getBoolean(owner)&&running.getBoolean(owner);}
+            catch(IllegalAccessException ignored){return false;}
+        }
+        void updateLimit(){
+            // Include any final video buffer released concurrently. Round the
+            // end to the nearest complete AAC unit, not to a new wall-clock tick.
+            long delivered=outputFrames,adjusted=previous-clock.micros(Math.max(0,delivered-AAC));
+            long target=clock.limit(videoEndUs,adjusted,delivered);
+            endFrame=endFrame==Long.MAX_VALUE?target:Math.max(endFrame,target);
+            if(endFrame<=delivered)complete.countDown();
+        }
         void read(byte[] input,int bytes)throws Exception{
             if(bytes<=0||!running.getBoolean(owner))return;
+            if(endFrame!=Long.MAX_VALUE){
+                updateLimit();
+                if(outputFrames>=endFrame)return;
+            }
             if(bytes>input.length||bytes%BYTES!=0)throw new IllegalArgumentException("PCM alignment");
             long t=now();
             readFrames+=bytes/BYTES;reads++;
@@ -176,9 +230,12 @@ final class RecorderAudio {
             // not scan for nonzero PCM: a deliberately silent opening is valid.
             long skip=Math.min(fifo.size()/BYTES,Math.max(0L,clock.start-discarded));
             if(skip>0){fifo.discard((int)skip*BYTES);discarded+=skip;}
-            if(fifo.size()<AAC*BYTES){drain.invoke(owner);return;}
             long deadline=now()+14000;
-            while(fifo.size()>=AAC*BYTES&&running.getBoolean(owner)&&now()<deadline){
+            while(running.getBoolean(owner)&&now()<deadline){
+                long limit=endFrame;
+                boolean flush=submitted>=limit;
+                if(outputFrames>=limit)break;
+                if(flush?padding>=4:fifo.size()<AAC*BYTES){drain.invoke(owner);break;}
                 int index=codec.dequeueInputBuffer(2200);
                 if(index<0){
                     retries++;drain.invoke(owner);
@@ -186,14 +243,19 @@ final class RecorderAudio {
                 }
                 ByteBuffer in=codec.getInputBuffer(index);
                 if(in==null||in.capacity()<AAC*BYTES)throw new IllegalStateException("AAC input capacity");
-                in.clear();fifo.copy(in,AAC*BYTES);
-                long time=clock.micros(submitted);
+                in.clear();
+                if(flush)in.put(silence);else fifo.copy(in,AAC*BYTES);
+                long time=clock.micros(submitted+(long)padding*AAC);
                 codec.queueInputBuffer(index,0,AAC*BYTES,time,0);
-                submitted+=AAC;fifo.discard(AAC*BYTES);
+                // Zero input pushes delayed output out of the encoder, but
+                // no extra access unit past the video boundary is muxed.
+                if(flush)padding++;
+                else{submitted+=AAC;fifo.discard(AAC*BYTES);}
                 pts.setLong(owner,time);
                 drain.invoke(owner);
             }
             if(reads%44==0||reads==12)report();
+            if(reads==12)RecorderCommunication.ping();
         }
         void packet(HookRuntime.Call c)throws Exception{
             MediaCodec.BufferInfo data=(MediaCodec.BufferInfo)info.get(owner);
@@ -203,16 +265,18 @@ final class RecorderAudio {
             if(priming<2*AAC){
                 priming+=AAC;c.setResult(null);return;
             }
+            if(outputFrames>=endFrame){c.setResult(null);return;}
             long time=Math.max(previous+1,clock.nextPacket(outputFrames));
             data.presentationTimeUs=time;pts.setLong(owner,time);
             outputFrames+=AAC;packets++;previous=time;
         }
         void report(){
-            RecorderHook.audioStatus=(packets==0?"采用系统音频时序":clock.timestamped?"系统声音已按采样时钟对齐":"系统声音已按读取时间对齐")+
+            RecorderHook.audioStatus=(packets==0?"沿用系统录音设置":clock.timestamped?"系统声音已按采样时钟对齐":"系统声音已按读取时间对齐")+
                 "|pcm="+readFrames+" start="+clock.start+" lag="+clock.transport+" submitted="+submitted+
                 " packets="+packets+" retries="+retries+" skips="+clock.rejected+" gaps="+clock.losses+
                 " adjust="+clock.correction+" peak="+peak+" base="+(videoBase-begin)+" first="+(videoStart-begin)+
-                " warm="+priming+" frames="+fifo.size()/BYTES;
+                " warm="+priming+" frames="+fifo.size()/BYTES+" stop="+stopWait+" last="+videoEndUs+
+                " limit="+(endFrame==Long.MAX_VALUE?-1:endFrame)+" flush="+padding;
         }
     }
 }

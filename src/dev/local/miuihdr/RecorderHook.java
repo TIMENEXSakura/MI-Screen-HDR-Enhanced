@@ -128,7 +128,7 @@ final class RecorderHook {
                     sessions.put(c.thisObject,session); input.set(c.thisObject,session.input);
                 }catch(Throwable e){NativeBridge.stop(handle);throw e;}
                 c.setResult(null);phase="prepared";actual="vulkan";detail=options.getBoolean("settings_cached",false)
-                    ?"Vulkan 已初始化；主应用设置暂不可达，使用上次同步配置":"Vulkan 后端已初始化，等待开始录制";
+                    ?"Vulkan 已初始化；主应用设置暂不可达，使用上次同步配置":"Vulkan 已就绪";
             }catch(Throwable e){
                 phase="error";actual="idle";detail=e.toString();HookRuntime.log("Vulkan initialization failed: "+e);
                 c.setThrowable(new IllegalStateException("无法启用所选录屏后端；未静默切换后端",e));notifyError(detail);
@@ -169,5 +169,5 @@ final class RecorderHook {
             if(recorder!=null){Object listener=codecListener.get(recorder);if(listener!=null)callbackError.invoke(listener,new IllegalStateException("Vulkan: "+error));}
         }catch(Throwable e){HookRuntime.log("Recorder monitor: "+e);}
     }
-    static void notifyError(String error){Context app=context;if(app!=null)main.post(() -> Toast.makeText(app,"HDR 录屏测试："+error,Toast.LENGTH_LONG).show());}
+    static void notifyError(String error){Context app=context;if(app!=null)main.post(() -> Toast.makeText(app,"录屏："+error,Toast.LENGTH_LONG).show());}
 }

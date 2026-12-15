@@ -81,12 +81,15 @@ class SettingsActivity : ComponentActivity() {
 
     @Composable private fun ModuleUi() {
         var full by rememberSaveable { mutableStateOf(false) }
-        fun back() { if (full) full = false else page = when (page) { 5 -> aboutReturn; 6 -> 2; else -> 0 } }
+        fun back() { if (full) full = false else page = when (page) { 5 -> aboutReturn; else -> 0 } }
         BackHandler(page != 0 || full) { back() }
         Surface(Modifier.fillMaxSize(), color = if (full) Color.Black else MaterialTheme.colorScheme.surfaceContainer) {
             Box(Modifier.fillMaxSize()) {
                 AnimatedContent(targetState = page, transitionSpec = {
-                    val direction = if (targetState > initialState) 1 else -1
+                    val from = mainTabs.indexOfFirst { it.page == initialState }
+                    val to = mainTabs.indexOfFirst { it.page == targetState }
+                    val forward = if (from >= 0 && to >= 0) to > from else targetState > initialState
+                    val direction = if (forward) 1 else -1
                     (slideInHorizontally { direction * it / 5 } + fadeIn()) togetherWith
                         (slideOutHorizontally { -direction * it / 5 } + fadeOut())
                 }, label = "manager_page") { destination ->
@@ -96,12 +99,12 @@ class SettingsActivity : ComponentActivity() {
                         3 -> ManagerInstall(onBack = { back() }, onInstall = { uri -> MountJob.start(applicationContext,uri); page = 4 })
                         4 -> ManagerFlash(onBack = { back() })
                         5 -> ManagerAbout(onBack = { back() })
-                        6 -> RecorderSettingsPage(onBack = { back() })
+                        6 -> RecorderSettingsPage()
                         else -> ManagerHome(onInstall = { page = if(MountJob.busy) 4 else 3 }, onTest = { page = 1 },
                             onSettings = { page = 2 }, onAbout = { aboutReturn = 0; page = 5 }, onLog = { page = 4 })
                     }
                 }
-                if (!full && page <= 2) FloatingNavigation(page, { page = it }, Modifier.align(Alignment.BottomCenter))
+                if (!full && mainTabs.any { it.page == page }) FloatingNavigation(page, { page = it }, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -138,20 +141,7 @@ class SettingsActivity : ComponentActivity() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
             SectionTitle("HDR 兼容测试")
             HdrCaptureSettingsCard()
-            SectionTitle("录屏")
-            Card(onClick = { page = 6 }, shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
-                Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Videocam, null, tint = MaterialTheme.colorScheme.primary)
-                    Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                        Text("录屏设置", style = MaterialTheme.typography.titleMedium)
-                        Text("录制后端、系统合成与特殊设置", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(Icons.Default.ChevronRight, "进入录屏设置")
-                }
-            }
-            TextButton(onClick = { aboutReturn = 2; page = 5 }) { Icon(Icons.Default.Info, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("关于小米截屏HDR增强") }
+            TextButton(onClick = { aboutReturn = 2; page = 5 }) { Icon(Icons.Default.Info, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("关于小米截屏 HDR 增强") }
         }
     }
     @Composable private fun SectionTitle(title: String) { Text(title, style = MaterialTheme.typography.titleSmall,
@@ -262,19 +252,36 @@ private class HdrPreview(context: android.content.Context) : View(context) {
     }
 }
 
+// Keep existing intent IDs for shortcuts and restored activity state.
+private data class MainTab(val page: Int, val name: String, val icon: ImageVector)
+private val mainTabs = listOf(
+    MainTab(0, "首页", Icons.Default.Home),
+    MainTab(1, "测试", Icons.Default.Image),
+    MainTab(6, "录屏", Icons.Default.Videocam),
+    MainTab(2, "设置", Icons.Default.Settings)
+)
+
 /** Adapted from SukiSU-Ultra BottomBarMaterial.kt, GPL-3.0, df84920b. */
 @Composable private fun FloatingNavigation(selected: Int, select: (Int) -> Unit, modifier: Modifier) {
-    val items = listOf("首页" to Icons.Default.Home, "测试" to Icons.Default.Image, "设置" to Icons.Default.Settings)
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-        Surface(Modifier.widthIn(max = 480.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 6.dp) {
-            Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp).selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                items.forEachIndexed { index, item ->
-                    val active = selected == index
-                    val bg by animateColorAsState(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest, label = "nav_bg")
-                    val fg by animateColorAsState(if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, label = "nav_fg")
-                    Row(Modifier.height(48.dp).clip(CircleShape).background(bg).selectable(active, role = Role.Tab, onClick = { select(index) }).animateContentSize().padding(horizontal = if (active) 18.dp else 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(item.second, if (active) null else item.first, tint = fg)
-                        AnimatedVisibility(active, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) { Text(item.first, color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold) }
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center) {
+        Surface(Modifier.widthIn(max = 480.dp), shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 6.dp) {
+            Row(Modifier.fillMaxWidth().padding(6.dp).selectableGroup(),
+                verticalAlignment = Alignment.CenterVertically) {
+                mainTabs.forEach { tab ->
+                    val active = selected == tab.page
+                    val bg by animateColorAsState(if (active) MaterialTheme.colorScheme.primary
+                        else Color.Transparent, label = "nav_bg")
+                    val fg by animateColorAsState(if (active) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurfaceVariant, label = "nav_fg")
+                    Column(Modifier.weight(1f).heightIn(min = 56.dp).clip(CircleShape).background(bg)
+                        .selectable(selected = active, role = Role.Tab, onClick = { select(tab.page) })
+                        .padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+                        Icon(tab.icon, null, Modifier.size(22.dp), tint = fg)
+                        Text(tab.name, color = fg, style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                     }
                 }
             }

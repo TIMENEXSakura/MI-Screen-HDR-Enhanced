@@ -32,3 +32,5 @@ javac -d build/cold $(find tests/recorder-cache-stubs -name '*.java') src/dev/lo
 java -cp build/cold dev.local.miuihdr.RecorderColdStartTest
 javac -d build/host-tests src/dev/local/miuihdr/PatchChoice.java tests/PatchChoiceTest.java
 java -cp build/host-tests dev.local.miuihdr.PatchChoiceTest
+javac -d build/host-tests src/dev/local/miuihdr/{CaptureClock,PcmFifo}.java tests/CaptureClockTest.java
+java -cp build/host-tests dev.local.miuihdr.CaptureClockTest

@@ -70,6 +70,10 @@ final class CaptureClock {
         start=frames(Math.max(0,videoUs-base+transport));
         return true;
     }
+    long limit(long videoEndUs,long adjustment,long delivered){
+        long target=frames(Math.max(0,videoEndUs-adjustment));
+        return Math.max(delivered,((target+AAC/2)/AAC)*AAC);
+    }
     long nextPacket(long frame) {
         // At most 0.15 ms per packet for oscillator drift. The only discrete
         // correction allowed is a confirmed discontinuity of the capture clock.

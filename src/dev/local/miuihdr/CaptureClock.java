@@ -71,8 +71,11 @@ final class CaptureClock {
         return true;
     }
     long limit(long videoEndUs,long adjustment,long delivered){
-        long target=frames(Math.max(0,videoEndUs-adjustment));
-        return Math.max(delivered,((target+AAC/2)/AAC)*AAC);
+        // Round once, directly to access units. Rounding to a PCM frame
+        // first can put the final packet on the wrong side of the midpoint.
+        long durationUs=Math.max(0,videoEndUs-adjustment);
+        long units=(durationUs*rate+AAC*500_000L)/(AAC*1_000_000L);
+        return Math.max(delivered,units*AAC);
     }
     long nextPacket(long frame) {
         // At most 0.15 ms per packet for oscillator drift. The only discrete

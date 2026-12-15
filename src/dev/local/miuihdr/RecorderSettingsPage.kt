@@ -82,7 +82,7 @@ internal fun RecorderSettingsPage() {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text("正在读取设置…", style = MaterialTheme.typography.bodyMedium)
         } else {
-            RecorderSection("录制") {
+            RecorderSection("常规") {
                 RecorderChoice("录屏模式", RecorderOptions.label(s.getString("backend", "gles")), enabled) {
                     open("backend", s.getString("backend", "gles"))
                 }
@@ -152,9 +152,9 @@ internal fun RecorderSettingsPage() {
                 val failure = s.getString("selection_error", "")
                 if (failure.isNotBlank()) Text(failure, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            RecorderSection("HDR 录屏（实验）") {
+            RecorderSection("录屏") {
                 val keep = s.getBoolean("keep_hdr")
-                RecorderSwitch("录屏时保留 HDR", "使用 10 位编码录制 HDR，关闭后恢复系统录屏设置。", keep, enabled) {
+                RecorderSwitch("保留 HDR（实验）", "尝试保留屏幕高光，并用 10 位编码录制。关闭后按系统设置录屏。", keep, enabled, divider = false) {
                     save("keep_hdr", if (it) "on" else "off")
                 }
                 if (keep) {
@@ -163,16 +163,18 @@ internal fun RecorderSettingsPage() {
                         open(RecorderOptions.CODEC, codec)
                     }
                     val hs = s.getInt(RecorderOptions.HS, RecorderOptions.DEFAULT_HS)
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     var value by remember(hs, saving, enabled) { mutableIntStateOf(hs) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("默认 HS 比例  ${value / 10}.${value % 10}×", Modifier.weight(1f))
+                        Text("HDR/SDR比例", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Text("${value / 10}.${value % 10}×", style = MaterialTheme.typography.titleMedium)
                         TextButton(enabled = enabled && hs != RecorderOptions.DEFAULT_HS,
                             onClick = { save(RecorderOptions.HS, RecorderOptions.DEFAULT_HS.toString()) }) { Text("恢复默认") }
                     }
                     Slider(value = value.toFloat(), valueRange = 10f..80f, steps = 69, enabled = enabled,
                         onValueChange = { value = it.roundToInt() },
                         onValueChangeFinished = { if (value != hs && enabled) save(RecorderOptions.HS, value.toString()) })
-                    Text("控制 HDR 高光相对 SDR 白色的亮度上限。默认 2.0 倍。", style = MaterialTheme.typography.bodySmall)
+                    Text("调整高光亮度上限，默认是 SDR 白色亮度的 2 倍。", style = MaterialTheme.typography.bodySmall)
                     val hdr = s.getString("hdr_status", "")
                     if (hdr.isNotBlank()) Text(hdr, style = MaterialTheme.typography.bodySmall)
                 }
@@ -216,8 +218,8 @@ internal fun RecorderSettingsPage() {
 }
 
 @Composable
-private fun RecorderSwitch(name: String, description: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+private fun RecorderSwitch(name: String, description: String, checked: Boolean, enabled: Boolean, divider: Boolean = true, change: (Boolean) -> Unit) {
+    if (divider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(name, style = MaterialTheme.typography.titleMedium)

@@ -40,7 +40,7 @@ final class RecorderSettings {
             }
             if(request.containsKey(RecorderOptions.HS)){
                 int hs=request.getInt(RecorderOptions.HS,-1);
-                if(hs!=RecorderOptions.ratio(hs))throw new IllegalArgumentException("HS 比例应为 1.0 到 8.0 倍");
+                if(hs!=RecorderOptions.ratio(hs))throw new IllegalArgumentException("HDR/SDR比例应为 1.0 到 8.0 倍");
                 edit.putInt(RecorderOptions.HS,hs);
             }
             if(request.containsKey("timeout_ms")) {

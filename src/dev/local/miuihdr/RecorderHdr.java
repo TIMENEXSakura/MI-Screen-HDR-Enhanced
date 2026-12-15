@@ -33,6 +33,8 @@ final class RecorderHdr {
     }
     static void begin(Object owner,Bundle settings){
         RecorderHook.hdrStatus="";
+        owners.remove(owner);
+        preparing.remove();
         if(settings==null||!settings.getBoolean("keep_hdr"))return;
         RecorderHdr state=new RecorderHdr(settings);
         owners.put(owner,state);preparing.set(state);state.status();

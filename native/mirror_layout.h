@@ -8,7 +8,7 @@ typedef struct {
  size_t size;
  const Elf64_Ehdr *eh;
  Elf64_Shdr tables;
- FunctionSymbol get_name,brightness,update;
+ FunctionSymbol get_name,brightness,update,kind,get_id;
 } MirrorElf;
 
 static int64_t mirror_i64(const unsigned char *p){
@@ -43,6 +43,8 @@ static int mirror_symbols(MirrorElf *m){
    else if(!strcmp(name,"_ZN7android17compositionengine4impl6Output20setDisplayBrightnessEff"))slot=&m->brightness;
    else if(strstr(name,"_ZN7android14SurfaceFlinger14updateHdrInfosE")==name)slot=&m->update;
    else if(!strcmp(name,"_ZTv0_n32_NK7android17compositionengine4impl7Display5getIdEv"))display=1;
+   else if(!strcmp(name,"_ZNK7android17compositionengine4impl7Display9isVirtualEv"))slot=&m->kind;
+   else if(!strcmp(name,"_ZNK7android17compositionengine4impl7Display5getIdEv"))slot=&m->get_id;
    if(!slot)continue;
    size_t off;
    if(slot->length||!code_range(m->data,m->size,eh,sym.st_value,sym.st_size,&off))return 0;
@@ -80,7 +82,22 @@ static int mirror_callback(const MirrorElf *m,size_t pos){
  }
  return 0;
 }
-static int mirror_name_delta(const MirrorElf *m,unsigned state_slot,int *delta){
+static int mirror_virtual_kind(const MirrorElf *m,int state){
+ if(m->kind.length<16||m->get_id.length<20)return 0;
+ const unsigned char *k=m->data+m->kind.offset,*id=m->data+m->get_id.offset;
+ if(insn(k)==0xd503245f){if(m->kind.length<20)return 0;k+=4;}
+ if(insn(id)==0xd503245f){if(m->get_id.length<24)return 0;id+=4;}
+ if((insn(k)&0xffc003ffu)!=0xb9400008||insn(k+4)!=0x7100011f||
+     insn(k+8)!=0x1a9f07e0||insn(k+12)!=0xd65f03c0||
+     insn(k)!=insn(id)||insn(id+4)!=0x71000d1f||
+     (insn(id+8)&0xff00001f)!=0x54000002||(insn(id+12)&0xffc003ff)!=0xf9400000||
+     insn(id+16)!=0xd65f03c0)return 0;
+ int field=(int)((insn(k)>>10)&4095)*4;
+ if((int)((insn(id+12)>>10)&4095)*8+8!=field)return 0;
+ int diff=field-state;
+ return diff>=-256&&diff<=-4?diff:0;
+}
+static int mirror_name_delta(const MirrorElf *m,unsigned state_slot,int *delta,int *kind){
  const unsigned char *name=m->data+m->get_name.offset;
  size_t n=m->get_name.length;
  if(n==12&&insn(name)==0xd503245f){name+=4;n-=4;}
@@ -107,6 +124,7 @@ static int mirror_name_delta(const MirrorElf *m,unsigned state_slot,int *delta){
       mirror_i64(t+h-24)!=-24||mirror_i64(t+h-16)!=top-24||mirror_i64(t+h-8)!=0)continue;
    if(distance< -256||distance> -24||distance%8||++found!=1)return 0;
    *delta=distance;
+   *kind=mirror_virtual_kind(m,member-distance);
   }
  }
  return found==1;

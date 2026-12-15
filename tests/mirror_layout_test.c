@@ -21,6 +21,9 @@ static void roundtrip(unsigned nits,unsigned slot,unsigned d,unsigned map,unsign
  memcpy(b,a,sizeof(b));memcpy(b,r.hdr,64);
  assert(mirror_shape(b,&restored)&&restored.state==2&&restored.delta==-240);
  assert(!memcmp(a,restored.stock,64));
+ memcpy(b,r.all,64);
+ assert(mirror_shape(b,&restored)&&restored.state==3&&restored.kind==-40);
+ assert(!memcmp(a,restored.stock,64));
  a[9]^=32;
  assert(!mirror_shape((unsigned char*)a,&r));
  b[68]^=1;

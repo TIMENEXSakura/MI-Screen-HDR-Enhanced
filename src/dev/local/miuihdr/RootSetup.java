@@ -18,7 +18,7 @@ public final class RootSetup {
   private int percent=-1;
   private String detail="";
   private String stageLabel="开始阶段";
-  boolean exportOnly;
+  boolean exportOnly,globalHdr;
   String answer,site;
   void attach(Path path)throws IOException{
    report=path;writer=Files.newBufferedWriter(path,StandardCharsets.UTF_8);
@@ -121,6 +121,10 @@ public final class RootSetup {
    args=Arrays.copyOf(args,args.length+1);
    args[args.length-1]="--site="+log.site;
   }
+  if(log.globalHdr&&args.length>1&&args[0].endsWith("/bin/hdrpatch")&&
+     Set.of("scan","probe","patch").contains(args[1])){
+   args=Arrays.copyOf(args,args.length+1);args[args.length-1]="--virtual-hdr";
+  }
   log.line("COMMAND operation="+label+" argv="+Arrays.toString(args));
   Process p=new ProcessBuilder(args).redirectErrorStream(true).start();StringBuilder output=new StringBuilder();
   try(BufferedReader reader=new BufferedReader(new InputStreamReader(p.getInputStream(),StandardCharsets.UTF_8))){
@@ -166,7 +170,7 @@ public final class RootSetup {
  }
  private static String valueOrUnavailable(String value){return value==null||value.equals("unavailable")?"不可用":value;}
  private static final class ProbeDetails {
-  String elf,build,match,patch,rgb,sha,scan,mirror;
+  String elf,build,match,patch,rgb,sha,scan,mirror,mirrorScope;
   final List<String> hits=new ArrayList<>();
   void collect(List<PatchChoice.Site> out,String path,boolean loaded)throws IOException{
    if(sha==null||!sha.matches("[0-9a-f]{64}")||hits.isEmpty()||
@@ -187,6 +191,7 @@ public final class RootSetup {
    else if(line.startsWith("PATCH_DETAIL "))patch=line;
    else if(line.startsWith("RGB_PATCH_DETAIL "))rgb=line;
    else if(line.startsWith("MIRROR_PROFILE "))mirror=line;
+   else if(line.startsWith("MIRROR_SCOPE "))mirrorScope=line;
   }
   void describeLibrary(Log log){
    String bits=field(elf,"class");
@@ -197,7 +202,11 @@ public final class RootSetup {
    String description="symbol-dataflow".equals(method)?"函数符号与指令数据流":"legacy-exact".equals(method)?"精确特征码":valueOrUnavailable(method);
    log.user("匹配方式："+description+(method==null?"":"（"+method+"）")+"。");
    log.user("true".equals(field(rgb,"supported"))?"RGB 算法：库指纹已验证，将启用同帧红、绿、蓝独立增益，并备份原始算法。":"未匹配到已验证的 RGB 增益图算法。");
-   if("true".equals(field(mirror,"supported")))log.user("已匹配 HDR 录屏修复，安装并重启后生效。");
+   if("true".equals(field(mirror,"supported"))){
+    if("global".equals(field(mirrorScope,"effective")))log.user("已匹配全局捕获 HDR，安装并重启后生效。");
+    else if(log.globalHdr)log.user("未能核对虚拟屏类型，本次仅为小米录屏保留 HDR。");
+    else log.user("已匹配小米录屏 HDR 修复，安装并重启后生效。");
+   }
    else log.user(switch(String.valueOf(field(mirror,"reason"))){
     case "missing_layout_evidence"->"系统库缺少核对录屏实现所需的信息，本次跳过录屏修复。";
     case "ambiguous_layout"->"找到多处录屏增益判断，无法确认生效位置。本次跳过录屏修复。";
@@ -514,6 +523,9 @@ public final class RootSetup {
    log.answer=args[args.length-1].substring("--confirm=".length());
    if(!log.answer.matches("[0-9a-f]{64}"))throw new IOException("选择无效，请重新扫描。");
    args=Arrays.copyOf(args,args.length-1);
+  }
+  if(args.length>2&&"--global-hdr".equals(args[args.length-1])){
+   log.globalHdr=true;args=Arrays.copyOf(args,args.length-1);
   }
   if(args.length<1||args.length>3)throw new IOException("安装包参数错误");
   String action=args.length>=2?args[1]:"generate";

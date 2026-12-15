@@ -213,7 +213,7 @@ final class RecorderHook {
                     if(!session.accepts(c.args[0],c.args[5])||!RecorderMirror.available())continue;
                     synchronized(session){
                         if(!session.accepts(c.args[0],c.args[5]))return;
-                        c.args[0]=RecorderMirror.NAME;
+                        if(!RecorderMirror.global())c.args[0]=RecorderMirror.NAME;
                         c.setObjectExtra("mirror",session);
                     }
                     return;

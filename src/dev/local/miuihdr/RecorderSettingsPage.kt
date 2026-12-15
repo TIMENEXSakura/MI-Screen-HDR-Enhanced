@@ -26,6 +26,21 @@ import kotlin.math.roundToInt
 @Composable
 internal fun RecorderSettingsPage() {
     val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("local_status", android.content.Context.MODE_PRIVATE) }
+    var requestedGlobal by remember { mutableStateOf(prefs.getBoolean("capture_hdr_global", false)) }
+    val activeScope by produceState<String?>(null) {
+        value = withContext(Dispatchers.IO) {
+            when {
+                !RecorderMirror.available() -> "none"
+                RecorderMirror.global() -> "global"
+                else -> "xiaomi"
+            }
+        }
+    }
+    fun setScope(all: Boolean) {
+        requestedGlobal = all
+        prefs.edit().putBoolean("capture_hdr_global", all).apply()
+    }
     val lifecycle = (context as? ComponentActivity)?.lifecycle
     var resumed by remember { mutableStateOf(lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != false) }
     DisposableEffect(lifecycle) {
@@ -161,6 +176,20 @@ internal fun RecorderSettingsPage() {
                 val failure = s.getString("selection_error", "")
                 if (failure.isNotBlank()) Text(failure, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            RecorderSection("捕获范围") {
+                RecorderSwitch("全局捕获 HDR", "开启后，其他应用录屏、共享屏幕或投屏时也会尝试保留屏幕 HDR。", requestedGlobal, enabled, divider = false) {
+                    if (it) dialog = "global_hdr" else setScope(false)
+                }
+                val active = when (activeScope) {
+                    "global" -> "当前范围为所有应用"
+                    "xiaomi" -> "当前仅对小米录屏生效"
+                    "none" -> "未检测到录屏增益修复"
+                    else -> "正在检查底层模块…"
+                }
+                val pending = activeScope != null && (activeScope == "global") != requestedGlobal
+                Text(if (pending) "$active。请重新安装底层模块并重启手机，以应用新范围。" else active,
+                    style = MaterialTheme.typography.bodySmall)
+            }
             RecorderSection("录屏") {
                 val keep = s.getBoolean("keep_hdr")
                 RecorderSwitch("保留 HDR（实验）", "录屏时尽量保留 HDR 画面的亮部细节。关闭后以 SDR 录制。", keep, enabled, divider = false) {
@@ -171,10 +200,6 @@ internal fun RecorderSettingsPage() {
                 RecorderChoice("录屏编码器", if (inventory == null) "正在读取…" else RecorderCodecs.description(codec, keep),
                     enabled && inventory != null) { open(codecKey, codec) }
                 if (keep) {
-                    val mirror by produceState<Boolean?>(null) {
-                        value = withContext(Dispatchers.IO) { RecorderMirror.available() }
-                    }
-                    if (mirror == false) Text("未检测到屏幕增益修复。录屏时屏幕可能变暗。请在首页检查底层模块。", style = MaterialTheme.typography.bodySmall)
                     val transfer = s.getString(RecorderOptions.TRANSFER, "auto")
                     RecorderChoice("HDR 格式", RecorderCodecs.transferLabel(transfer), enabled) {
                         open(RecorderOptions.TRANSFER, transfer)
@@ -240,6 +265,11 @@ internal fun RecorderSettingsPage() {
                     }
                 }, confirmButton = { TextButton(onClick = { dialog = "" }) { Text("取消") } })
         }
+    } else if (dialog == "global_hdr") {
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("开启全局捕获 HDR？") },
+            text = { Text("共享屏幕或投屏时，部分应用可能出现画面偏暗或颜色异常。视频能否保留 HDR 取决于应用本身。更改范围后需重新安装底层模块并重启手机。") },
+            confirmButton = { TextButton(enabled = enabled, onClick = { dialog = ""; setScope(true) }) { Text("开启") } },
+            dismissButton = { TextButton(onClick = { dialog = "" }) { Text("取消") } })
     } else if (dialog == "clear") {
         AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("清除全部校准数据？") },
             text = { Text("将清除小米原生和 Vulkan 模式下所有帧率的校准记录。") },

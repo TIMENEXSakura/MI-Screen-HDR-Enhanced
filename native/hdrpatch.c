@@ -106,6 +106,8 @@ static void log_symbol(const unsigned char *data,size_t size,const Elf64_Ehdr *e
 }
 int main(int argc,char **argv){
  setvbuf(stdout,NULL,_IOLBF,0);
+ int global=argc>=4&&!strcmp(argv[argc-1],"--virtual-hdr")&&(!strcmp(argv[1],"patch")||!strcmp(argv[1],"probe")||!strcmp(argv[1],"scan"));
+ if(global)argc--;
  int scan=argc==3&&!strcmp(argv[1],"scan");
  int probe=argc>1&&(scan||!strcmp(argv[1],"probe"));
  int chosen=0;
@@ -226,14 +228,15 @@ int main(int argc,char **argv){
  }
  HdrMirror recording={0};
  int mirror=hdr_mirror_inspect(data,size,&eh,&recording);
- printf("MIRROR_PROFILE supported=%s state=%s reason=%s matches=%d\n",mirror?"true":"false",mirror==2?"patched":mirror?"original":"unmatched",recording.reason,!!mirror);
+ printf("MIRROR_PROFILE supported=%s state=%s reason=%s matches=%d\n",mirror?"true":"false",mirror>=2?"patched":mirror?"original":"unmatched",recording.reason,!!mirror);
+ printf("MIRROR_SCOPE requested=%s effective=%s\n",global?"global":"xiaomi",!mirror||!strcmp(argv[1],"restore")?"none":global&&recording.kind?"global":"xiaomi");
  if(mirror)printf("MIRROR_LAYOUT file_offset=0x%zx brightness=%u white=%u name_delta=%d state_slot=%u\n",recording.pos,recording.nits*4,(recording.nits+1)*4,recording.delta,recording.slot);
  if(probe){printf("PATCH_MATCH offset=0x%zx architecture=ELF64_AARCH64 method=%s state=%s\n",match,method,insn(data+match)==patch_word?"patched":"original");free(data);return 0;}
  int wasPatched=insn(data+match)==patch_word;uint32_t output_word=!strcmp(argv[1],"patch")?patch_word:restore_word;
  printf("准备%s：目标机器码为 0x%08" PRIx32 "，在输出副本中替换已校验的指令及受支持的 RGB 算法。\n",!strcmp(argv[1],"patch")?"修补":"还原",output_word);
  printf("PATCH_STAGE operation=%s phase=prepare status=started target_word=0x%08" PRIx32 " effect=%s\n",argv[1],output_word,!strcmp(argv[1],"patch")?"skip_capture_brightness_clamp":"restore_capture_brightness_clamp");
  memcpy(data+match,&output_word,4);
- if(mirror)memcpy(data+recording.pos,!strcmp(argv[1],"patch")?recording.hdr:recording.stock,sizeof(recording.stock));
+ if(mirror)memcpy(data+recording.pos,!strcmp(argv[1],"patch")?(global&&recording.kind?recording.all:recording.hdr):recording.stock,sizeof(recording.stock));
  if(rgb){
   if(!strcmp(argv[1],"patch"))hdr_rgb_bytes(data+hdr_rgb_profile.offset,hdr_rgb_profile.length);
   else memcpy(data+hdr_rgb_profile.offset,hdr_rgb_original,hdr_rgb_profile.length);

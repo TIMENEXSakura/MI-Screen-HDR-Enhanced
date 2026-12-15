@@ -10,7 +10,10 @@ extern uintptr_t test_mirror(void *, uintptr_t *, void *);
 static void *state(struct Output *o){return o->state;}
 int main(void){
     void *vt[36]={0};vt[35]=state;
+    struct {intptr_t offset,unused[2];} group={-24,{0,0}};
+    void *vptr=&group+1;
     struct Output o={.vtable=vt};
+    memcpy((char*)&o+24,&vptr,sizeof(vptr));
     uintptr_t layer=101, lists[]={0,0,55,88};
     const char *names[]={"HDR8888","HDR888","HDR88888","HDR0000","HDR8887","", "StableScreenRecorderCore-display","Display 0"};
     for(size_t i=0;i<sizeof(names)/sizeof(names[0]);i++){
@@ -21,8 +24,14 @@ int main(void){
         for(unsigned m=0;m<4;m++){
             o.brightness=(m&1)?-1.f:812.f;
             o.white=(m&2)?-1.f:203.f;
+            uint32_t kind=i%3;
+            memcpy((char*)&o+984,&kind,sizeof(kind));
             uintptr_t result=test_mirror(&layer,lists,(char*)&o+24);
+#ifdef TEST_VIRTUAL
+            assert(result==((kind||!m)?88:55));
+#else
             assert(result==((i==0||!m)?88:55));
+#endif
         }
     }
     puts("PASS 32 HDR / SDR / missing nits / unrelated output cases");

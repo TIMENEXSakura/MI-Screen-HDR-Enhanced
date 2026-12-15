@@ -198,7 +198,8 @@ internal object MountJob {
                         emit(writer, prefs, started, "USER_LOG=请求 Root 权限，准备${actionName}。")
                         flushUi(writer, prefs, true)
                         val apk = app.applicationInfo.sourceDir
-                        val command = "export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk; CLASSPATH=${quote(apk)} /system/bin/app_process /system/bin dev.local.miuihdr.RootSetup ${quote(apk)} $mode${imported?.let { " " + quote(it.absolutePath) } ?: ""}"
+                        val hdrScope = if (prefs.getBoolean("capture_hdr_global", false)) " --global-hdr" else ""
+                        val command = "export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk; CLASSPATH=${quote(apk)} /system/bin/app_process /system/bin dev.local.miuihdr.RootSetup ${quote(apk)} $mode${imported?.let { " " + quote(it.absolutePath) } ?: ""}$hdrScope"
                         var answer: String? = null
                         var code: Int
                         while (true) {

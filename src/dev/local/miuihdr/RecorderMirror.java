@@ -11,6 +11,8 @@ import java.nio.channels.FileChannel;
 final class RecorderMirror {
     static final String NAME="HDR8888";
     private static volatile Boolean available;
+    private static boolean global;
+    static boolean global(){return available()&&global;}
     static boolean available(){
         Boolean known=available;
         return known!=null?known:verify();
@@ -34,18 +36,29 @@ final class RecorderMirror {
             long base=b.getLong(32);
             int count=Short.toUnsignedInt(b.getShort(56));
             if(base<64||base>b.limit()-56L*count)return false;
-            int hits=0;
+            int hits=0;boolean broad=false;
             for(int i=0;i<count;i++){
                 int p=(int)base+56*i;
                 if(b.getInt(p)!=1||(b.getInt(p+4)&3)!=1)continue;
                 long off=b.getLong(p+8),bytes=b.getLong(p+32);
                 if(off<0||bytes<0||bytes>b.limit()||off>b.limit()-bytes)return false;
                 for(int j=((int)off+3)&~3;j<=off+bytes-64;j+=4){
-                    if(b.getInt(j+44)==0x1e282000&&profile(b,j))hits++;
+                    int test=b.getInt(j+44);
+                    if(test==0x1e282000&&profile(b,j))hits++;
+                    if(test==0x1e281424&&globalProfile(b,j)){hits++;broad=true;}
                 }
             }
+            if(hits==1)global=broad;
             return hits==1;
         }
+    }
+    private static boolean globalProfile(ByteBuffer b,int p){
+        int map=b.getInt(p+56)&31;
+        return map>=19&&map<=28&&(b.getInt(p)&~0x3e0)==0xf9400008&&
+            b.getInt(p+4)==0xf85e8108&&b.getInt(p+20)==0xd63f0120&&
+            (b.getInt(p+36)&~0x1ff000)==0xb8400009&&b.getInt(p+40)==0x1e282000&&
+            b.getInt(p+48)==0x7a400920&&b.getInt(p+56)==(0x9a800100|(map<<16)|map)&&
+            b.getInt(p+60)==0xd503201f;
     }
     private static boolean profile(ByteBuffer b,int p){
         int map=b.getInt(p+16)&31,display=(b.getInt(p)>>>5)&31;

@@ -11,7 +11,11 @@ test_mirror:
     mov x20, x1
     mov x26, x2
     fmov s8, #-1.0
+#ifdef TEST_VIRTUAL
+#include "../native/hdr_virtual.S"
+#else
 #include "../native/hdr_mirror.S"
+#endif
     ldr x8, [x19]
     cmp x26, x8
     csel x0, x22, xzr, eq

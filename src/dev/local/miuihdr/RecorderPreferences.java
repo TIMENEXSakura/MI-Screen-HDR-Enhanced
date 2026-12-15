@@ -28,7 +28,7 @@ final class RecorderPreferences {
             if(call.hasThrowable()||rows.containsKey(call.thisObject))return;
             Object root=screen.invoke(call.thisObject);
             Context context=(Context)preference.getMethod("n").invoke(root);
-            RecorderCommunication.settings(context,true);
+            RecorderCommunication.ping();
             Object group=categoryConstructor.newInstance(context,null);key.set(group,"mi_hdr_recorder_group");title.invoke(group,"录屏增强");add.invoke(root,group);
             Object renderer=newList(context,"backend","录屏后端",new String[]{"OpenGL ES（小米原生）","Vulkan（实验）"},new String[]{"gles","vulkan"});
             bind(loader,context,renderer,"backend");add.invoke(group,renderer);

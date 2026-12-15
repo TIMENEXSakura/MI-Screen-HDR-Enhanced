@@ -22,8 +22,16 @@ public class RecorderColdStartTest {
  }
  static void require(boolean b,String why){if(!b)throw new AssertionError(why);}
  static Bundle values(String backend,int wait,boolean fatal,long rev){Bundle b=new Bundle();b.putString("backend",backend);b.putInt("timeout_ms",wait);b.putBoolean("timeout_fatal",fatal);b.putLong("settings_revision",rev);return b;}
- public static void main(String[] args){
+ static class App {static Context instance;private static Context h(){return instance;}static void g(Object a,Object b){}}
+ static class Ambiguous {static Context x(){return App.instance;}static Context y(){return App.instance;}}
+ static class Owner {private Context c;Owner(Context value){c=value;}}
+ public static void main(String[] args)throws Exception{
   MockContext c=new MockContext();c.reply=values("vulkan",5000,true,1);
+  App.instance=c;
+  require(RecorderContext.current(App.class)==c,"renamed getter");
+  require(RecorderContext.current(Ambiguous.class)==null,"ambiguous getter");
+  require(RecorderContext.owner(new Owner(c))==c,"encoder owner");
+  c.pkg="other";require(RecorderContext.current(App.class)==null,"wrong package");c.pkg="com.miui.screenrecorder";
   Bundle a=RecorderCommunication.recordingOptions(c);require("vulkan".equals(a.getString("backend")),"live backend");require(c.current().writes==1,"snapshot written once");
   RecorderCommunication.recordingOptions(c);require(c.current().writes==1,"no repeat disk write");
   c.failure=new IllegalStateException("provider unavailable");a=RecorderCommunication.recordingOptions(c);

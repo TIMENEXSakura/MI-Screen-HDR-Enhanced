@@ -63,15 +63,18 @@ final class RecorderHook {
                 context=((Application)c.thisObject).getApplicationContext();
                 RecorderCommunication.start(context,process);
             }});
-            try {context=(Context)application.getDeclaredMethod("g").invoke(null);if(context!=null)RecorderCommunication.start(context,process);}catch(Throwable ignored){}
-            installGraph(loader);
+            try {Context current=RecorderContext.current(application);
+                if(current!=null){context=current;RecorderCommunication.start(current,process);}
+            }catch(Throwable unavailable){HookRuntime.log("Recorder context deferred to startup: "+unavailable);}
+            installGraph(loader,process);
             compatible=true;
+            try {RecorderTiming.install(loader);} catch(Throwable e){HookRuntime.log("Recorder timing unavailable: "+e);}
             try { RecorderPreferences.install(loader); } catch(Throwable e) {detail="小米设置页接入失败："+e;HookRuntime.log(detail);}
             monitor.scheduleWithFixedDelay(RecorderHook::check,1,2,TimeUnit.SECONDS);
             HookRuntime.log("Xiaomi recorder graph adapter installed; shared backend settings connected");
         }catch(Throwable e){compatible=false;detail="录屏接口未适配："+e;phase="unsupported";HookRuntime.log(detail);}
     }
-    private static void installGraph(ClassLoader loader)throws Exception {
+    private static void installGraph(ClassLoader loader,String process)throws Exception {
         Class<?> surface=Class.forName("g0.a",false,loader), video=Class.forName("i0.n",false,loader), config=Class.forName("i0.m",false,loader);
         Field width=field(surface,"c",int.class), height=field(surface,"d",int.class), input=field(surface,"p",Surface.class);
         Field settings=field(video,"o",config);
@@ -85,18 +88,25 @@ final class RecorderHook {
             throw new IllegalStateException("无法确认录屏调用链去优化，保留原生后端");
         // Resolve the whole adapter before installing interception points.
         HookRuntime.add(prepare,new HookRuntime.Callback(){
-            @Override protected void before(HookRuntime.Call c){configuring.set(c.thisObject);phase="prepared";detail="";RecorderCommunication.ping();}
+            @Override protected void before(HookRuntime.Call c){
+                if(context==null)try{
+                    Context owner=RecorderContext.owner(c.thisObject);
+                    if(owner!=null){context=owner;RecorderCommunication.start(owner,process);}
+                }catch(Throwable e){HookRuntime.log("Recorder owner context unavailable: "+e);}
+                configuring.set(c.thisObject);phase="prepared";detail="";RecorderCommunication.ping();}
             @Override protected void after(HookRuntime.Call c){configuring.remove();if(c.hasThrowable()){phase="error";detail="小米录屏准备失败："+detail;}RecorderCommunication.ping();}
         });
         HookRuntime.add(initialize,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){
             Context app=context;
-            if(!compatible || app==null)return;
+            if(!compatible)return;
+            if(app==null){HookRuntime.log("No recorder context at encoder initialization");return;}
             try {
                 Bundle options=RecorderCommunication.recordingOptions(app);
                 if(options==null){
                     detail="未能读取录屏设置，本次使用系统录屏";
                     notifyError(detail);return;
                 }
+                HookRuntime.log("Recorder startup backend="+options.getString("backend")+" cached="+options.getBoolean("settings_cached")+" revision="+options.getLong("settings_revision"));
                 if(!"vulkan".equals(options.getString("backend")))return;
                 Object recorder=configuring.get();if(recorder==null)throw new IllegalStateException("Unknown encoder construction path");
                 int rate=(Integer)fps.invoke(settings.get(recorder));
@@ -110,7 +120,7 @@ final class RecorderHook {
                 c.setResult(null);phase="prepared";actual="vulkan";detail=options.getBoolean("settings_cached",false)
                     ?"Vulkan 已初始化；主应用设置暂不可达，使用上次同步配置":"Vulkan 后端已初始化，等待开始录制";
             }catch(Throwable e){
-                phase="error";actual="idle";detail=e.toString();
+                phase="error";actual="idle";detail=e.toString();HookRuntime.log("Vulkan initialization failed: "+e);
                 c.setThrowable(new IllegalStateException("无法启用所选录屏后端；未静默切换后端",e));notifyError(detail);
             }
         }});

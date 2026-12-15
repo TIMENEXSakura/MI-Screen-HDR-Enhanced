@@ -15,7 +15,13 @@ final class RecorderCodecs {
             default -> "自动";
         };
     }
-    record Candidate(String id,String name,String mime,int profile,boolean hardware,MediaCodecInfo.CodecCapabilities caps){}
+    record Candidate(String id,String name,String mime,int profile,boolean hardware,MediaCodecInfo.CodecCapabilities caps){
+        String key(){return (hardware?"hw:":"sw:")+id+":"+name;}
+        String title(){return label(id)+" · "+RecorderOptions.vendor(name)+(hardware?" · 硬件编码":" · 软件编码");}
+    }
+    static String transferLabel(String value){
+        return switch(value){case "pq"->"BT.2020 PQ";case "hlg"->"BT.2020 HLG";default->"自动（优先 PQ）";};
+    }
     private static int[] accepted(String id){
         return switch(id){
             case "hevc" -> new int[]{HEVCProfileMain10HDR10,HEVCProfileMain10};
@@ -33,13 +39,19 @@ final class RecorderCodecs {
         return 0;
     }
     private static final class Registry {
+        static final List<String> details=new ArrayList<>();
         static final List<Candidate> all=scan();
         static List<Candidate> scan(){
             List<Candidate> list=new ArrayList<>();
             try {
                 for(var info:new MediaCodecList(MediaCodecList.ALL_CODECS).getCodecInfos()){
-                    if(!info.isEncoder()||info.isAlias())continue;
+                    if(info.isAlias())continue;
+                    boolean hard=info.isHardwareAccelerated()&&!info.isSoftwareOnly();
                     for(String mime:info.getSupportedTypes()){
+                        if(!mime.startsWith("video/"))continue;
+                        String kind=(hard?"硬件":"软件")+(info.isEncoder()?"编码":"解码");
+                        details.add(kind+" · "+RecorderOptions.vendor(info.getCanonicalName())+" · "+mime.substring(6)+"\n"+info.getName());
+                        if(!info.isEncoder())continue;
                         String id=switch(mime){
                             case "video/hevc" -> "hevc";
                             case "video/av01" -> "av1";
@@ -51,7 +63,7 @@ final class RecorderCodecs {
                         try{
                             var caps=info.getCapabilitiesForType(mime);
                             if(Arrays.stream(caps.colorFormats).noneMatch(x->x==MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface))continue;
-                            list.add(new Candidate(id,info.getName(),mime,profile(id,caps),info.isHardwareAccelerated(),caps));
+                            list.add(new Candidate(id,info.getName(),mime,profile(id,caps),hard,caps));
                         }catch(RuntimeException ignored){}
                     }
                 }
@@ -59,24 +71,40 @@ final class RecorderCodecs {
             return List.copyOf(list);
         }
     }
-    static List<Candidate> candidates(String selected){
+    static List<String> inventory(){
+        List<String> copy=new ArrayList<>(Registry.details);Collections.sort(copy);return copy;
+    }
+    private static int order(Candidate c){
+        if(!c.hardware)return 20;
+        if(c.name.equals("c2.qti.hevc.encoder.hdr"))return 0;
+        if(c.id.equals("hevc")&&c.name.endsWith(".hdr"))return 1;
+        return 2+RecorderOptions.CODECS.indexOf(c.id);
+    }
+    static List<Candidate> candidates(String selected,boolean hdr){
         List<Candidate> result=new ArrayList<>();
-        for(String key:"auto".equals(selected)?List.of("hevc","av1","avc"):List.of(selected)){
-            for(Candidate item:Registry.all)
-                if(item.id.equals(key)&&item.profile!=0&&(item.hardware||"av1".equals(selected)))result.add(item);
+        for(Candidate c:Registry.all){
+            if(hdr&&c.profile==0)continue;
+            if(selected.equals("auto")?c.hardware&&!c.id.equals("vvc"):c.key().equals(selected))result.add(c);
         }
-        result.sort(Comparator.comparingInt(c->c.name.equals("c2.qti.hevc.encoder.hdr")&&c.hardware?0:c.hardware?1:2));
-        return result;
+        result.sort(Comparator.comparingInt(RecorderCodecs::order));return result;
     }
-    static String reason(String id){
-        if(id.equals("auto"))return "";
-        if(!candidates(id).isEmpty())return "";
-        return Registry.all.stream().anyMatch(c->c.id.equals(id)&&c.hardware)?"无 10 位支持":"无硬件编码器";
+    static Map<String,String> options(boolean hdr){
+        Map<String,String> rows=new LinkedHashMap<>();
+        rows.put("auto",hdr?"自动 · 优先 HEVC 硬件编码":"跟随系统");
+        List<Candidate> list=new ArrayList<>(Registry.all);
+        list.sort(Comparator.comparingInt(RecorderCodecs::order));
+        for(Candidate c:list)if(!hdr||c.profile!=0)rows.put(c.key(),c.title()+"\n"+c.name);
+        for(String id:RecorderOptions.CODECS){
+            if(id.equals("auto"))continue;
+            boolean present=list.stream().anyMatch(c->c.id.equals(id));
+            if(!present||hdr&&list.stream().noneMatch(c->c.id.equals(id)&&c.profile!=0))
+                rows.put("none:"+id,label(id)+(present?" · 无 10 位支持":" · 无编码器"));
+        }
+        return rows;
     }
-    static String option(String id){
-        String reason=reason(id);
-        if(!reason.isEmpty())return label(id)+" · "+reason;
-        if(id.equals("av1")&&!candidates(id).get(0).hardware)return "AV1 · 软件编码，负载高";
-        return label(id);
+    static String description(String key,boolean hdr){
+        if(key.equals("auto"))return hdr?"自动 · 优先 HEVC 硬件编码":"跟随系统";
+        for(Candidate c:Registry.all)if(key.equals(c.key()))return c.title()+"\n"+c.name;
+        return "所选编码器不可用";
     }
 }

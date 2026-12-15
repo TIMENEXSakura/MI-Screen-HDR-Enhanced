@@ -14,7 +14,8 @@ final class RecorderHdr {
     private static final ThreadLocal<Object> lifecycle=new ThreadLocal<>();
     private static final Map<Object,RecorderHdr> owners=Collections.synchronizedMap(new WeakHashMap<>());
     private static boolean displayReady,encoderReady;
-    private final boolean vk;
+    private final boolean vk,hdr;
+    private final String transfer;
     private final int hs;
     private final String selected;
     private boolean skipped,attempted,configured,surfaceReturned;
@@ -26,18 +27,24 @@ final class RecorderHdr {
     private RecorderHdr(Bundle settings){
         vk="vulkan".equals(settings.getString("backend"));
         hs=RecorderOptions.ratio(settings.getInt(RecorderOptions.HS,20));
-        selected=RecorderOptions.codec(settings.getString(RecorderOptions.CODEC));
+        hdr=settings.getBoolean("keep_hdr");
+        String key=hdr?RecorderOptions.CODEC:RecorderOptions.SDR_CODEC;
+        selected=RecorderOptions.pick(key,settings.getString(key));
+        transfer=RecorderOptions.pick(RecorderOptions.TRANSFER,settings.getString(RecorderOptions.TRANSFER));
+        result="正在检查录屏编码器";
     }
     private void status(){
-        RecorderHook.hdrStatus=(displayReady?"":"未匹配到屏幕 HDR 开关。")+result;
+        RecorderHook.hdrStatus=(!hdr||displayReady?"":"未匹配到屏幕 HDR 开关。")+result;
     }
     static void begin(Object owner,Bundle settings){
         RecorderHook.hdrStatus="";
         owners.remove(owner);
         preparing.remove();
-        if(settings==null||!settings.getBoolean("keep_hdr"))return;
+        if(settings==null)return;
         RecorderHdr state=new RecorderHdr(settings);
-        owners.put(owner,state);preparing.set(state);state.status();
+        if(!state.hdr&&state.selected.equals("auto"))return;
+        if(state.hdr)owners.put(owner,state);
+        preparing.set(state);state.status();
     }
     static void finish(Object owner,boolean failed){
         RecorderHdr state=preparing.get();preparing.remove();
@@ -47,7 +54,7 @@ final class RecorderHdr {
             NativeBridge.stop(state.engine);
             if(!state.surfaceReturned)state.output.release();
         }
-        if(!failed&&!state.attempted)state.fallback("当前录屏版本不支持 HDR 编码");
+        if(!failed&&!state.attempted)state.fallback("当前录屏版本不支持指定编码器");
     }
     static long take(Surface output){
         RecorderHdr state=preparing.get();
@@ -107,7 +114,7 @@ final class RecorderHdr {
                     p.attempted=true;
                     try {p.prepare();}catch(Throwable e){HookRuntime.log("HDR setup unavailable: "+e);}
                     if(p.codec!=null)c.setResult(p.codec);
-                    else p.fallback("当前分辨率或帧率不支持所选 HDR 格式");
+                    else p.fallback("当前录屏参数不支持所选编码器或格式");
                 }
             });
             encoderReady=true;
@@ -116,13 +123,22 @@ final class RecorderHdr {
     // Prepare the entire HDR path before handing it to Xiaomi. Until then the
     // stock codec and its MediaFormat are untouched and available for fallback.
     private void prepare()throws Exception{
-        for(var candidate:RecorderCodecs.candidates(selected)){
+        List<String> transfers=!hdr?List.of("sdr"):transfer.equals("auto")?List.of("pq","hlg"):List.of(transfer);
+        var candidates=RecorderCodecs.candidates(selected,hdr);
+        for(String mode:transfers)for(var candidate:candidates){
+            boolean hlg=mode.equals("hlg");
+            int color=hlg?COLOR_TRANSFER_HLG:COLOR_TRANSFER_ST2084;
             MediaFormat request=new MediaFormat(format);
             request.setString(KEY_MIME,candidate.mime());
-            request.setInteger(KEY_PROFILE,candidate.profile());
-            request.setInteger(KEY_COLOR_STANDARD,COLOR_STANDARD_BT2020);
-            request.setInteger(KEY_COLOR_RANGE,COLOR_RANGE_LIMITED);
-            request.setInteger(KEY_COLOR_TRANSFER,COLOR_TRANSFER_ST2084);
+            if(hdr){
+                int profile=candidate.profile();
+                if(hlg&&candidate.id().equals("hevc"))profile=MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10;
+                if(hlg&&candidate.id().equals("av1"))profile=MediaCodecInfo.CodecProfileLevel.AV1ProfileMain10;
+                request.setInteger(KEY_PROFILE,profile);
+                request.setInteger(KEY_COLOR_STANDARD,COLOR_STANDARD_BT2020);
+                request.setInteger(KEY_COLOR_RANGE,COLOR_RANGE_LIMITED);
+                request.setInteger(KEY_COLOR_TRANSFER,color);
+            }
             if(!candidate.id().equals("hevc")){
                 request.removeKey("video-qp-min");request.removeKey("video-qp-max");
             }
@@ -132,14 +148,16 @@ final class RecorderHdr {
                 enc=MediaCodec.createByCodecName(candidate.name());
                 enc.configure(request,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);
                 surface=enc.createInputSurface();
-                MediaFormat actual=enc.getOutputFormat();
-                if(actual.getInteger(KEY_COLOR_STANDARD,-1)!=COLOR_STANDARD_BT2020||
-                        actual.getInteger(KEY_COLOR_TRANSFER,-1)!=COLOR_TRANSFER_ST2084||
-                        !RecorderCodecs.tenBit(candidate.id(),actual.getInteger(KEY_PROFILE,-1)))continue;
-                handle=NativeBridge.createHdr(surface,request.getInteger(KEY_WIDTH),request.getInteger(KEY_HEIGHT),
-                        request.getInteger(KEY_FRAME_RATE),vk,hs);
-                NativeBridge.configure(handle,false,0);
-                result=RecorderCodecs.label(candidate.id())+" · 10 位 BT.2020 PQ · "+candidate.name();status();
+                if(hdr){
+                    MediaFormat actual=enc.getOutputFormat();
+                    if(actual.getInteger(KEY_COLOR_STANDARD,-1)!=COLOR_STANDARD_BT2020||
+                            actual.getInteger(KEY_COLOR_TRANSFER,-1)!=color||
+                            !RecorderCodecs.tenBit(candidate.id(),actual.getInteger(KEY_PROFILE,-1)))continue;
+                    handle=NativeBridge.createHdr(surface,request.getInteger(KEY_WIDTH),request.getInteger(KEY_HEIGHT),
+                            request.getInteger(KEY_FRAME_RATE),vk,hs,hlg);
+                    NativeBridge.configure(handle,false,0);
+                }
+                result=candidate.title()+" · "+(hdr?"10 位 "+RecorderCodecs.transferLabel(mode):"SDR")+" · "+candidate.name();status();
                 HookRuntime.log("HDR recorder "+result+" HS="+hs);
                 output=surface;engine=handle;codec=enc;return;
             }catch(Throwable e){HookRuntime.log("HDR "+candidate.name()+" unavailable: "+e);}

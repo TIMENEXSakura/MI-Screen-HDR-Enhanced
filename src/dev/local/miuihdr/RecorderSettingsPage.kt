@@ -8,6 +8,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -35,6 +38,11 @@ internal fun RecorderSettingsPage() {
     var error by remember { mutableStateOf("") }
     var dialog by remember { mutableStateOf("") }
     var choice by remember { mutableStateOf("") }
+    var cpuChoice by remember { mutableStateOf("") }
+    var inventory by remember { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(Unit) {
+        inventory = withContext(Dispatchers.IO) { RecorderCodecs.inventory() }
+    }
     val scope = rememberCoroutineScope()
     LaunchedEffect(resumed, saving) {
         while (resumed && !saving) {
@@ -46,13 +54,14 @@ internal fun RecorderSettingsPage() {
             delay(2000)
         }
     }
-    fun save(option: String, selected: String) {
+    fun save(option: String, selected: String, cpuConfirmed: Boolean = false) {
         saving = true; error = ""
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     if (option == "system") RecorderCommunication.saveSystem(context, selected)
                     else RecorderCommunication.save(context, Bundle().apply {
+                        if (cpuConfirmed) putBoolean("confirm_cpu", true)
                         when (option) {
                             RecorderOptions.HS, "timeout_ms" -> putInt(option, selected.toInt())
                             "timeout_fatal" -> putBoolean(option, selected == "stop")
@@ -154,13 +163,17 @@ internal fun RecorderSettingsPage() {
             }
             RecorderSection("录屏") {
                 val keep = s.getBoolean("keep_hdr")
-                RecorderSwitch("保留 HDR（实验）", "尝试保留屏幕高光，并用 10 位编码录制。关闭后按系统设置录屏。", keep, enabled, divider = false) {
+                RecorderSwitch("保留 HDR（实验）", "尝试保留屏幕高光，并用 10 位编码录制。关闭后录制 SDR。", keep, enabled, divider = false) {
                     save("keep_hdr", if (it) "on" else "off")
                 }
+                val codecKey = if (keep) RecorderOptions.CODEC else RecorderOptions.SDR_CODEC
+                val codec = s.getString(codecKey, "auto")
+                RecorderChoice("录屏编码器", if (inventory == null) "正在读取…" else RecorderCodecs.description(codec, keep),
+                    enabled && inventory != null) { open(codecKey, codec) }
                 if (keep) {
-                    val codec = s.getString(RecorderOptions.CODEC, "auto")
-                    RecorderChoice("HDR 编码格式", RecorderCodecs.option(codec), enabled) {
-                        open(RecorderOptions.CODEC, codec)
+                    val transfer = s.getString(RecorderOptions.TRANSFER, "auto")
+                    RecorderChoice("HDR 格式", RecorderCodecs.transferLabel(transfer), enabled) {
+                        open(RecorderOptions.TRANSFER, transfer)
                     }
                     val hs = s.getInt(RecorderOptions.HS, RecorderOptions.DEFAULT_HS)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -175,14 +188,55 @@ internal fun RecorderSettingsPage() {
                         onValueChange = { value = it.roundToInt() },
                         onValueChangeFinished = { if (value != hs && enabled) save(RecorderOptions.HS, value.toString()) })
                     Text("调整高光亮度上限，默认是 SDR 白色亮度的 2 倍。", style = MaterialTheme.typography.bodySmall)
-                    val hdr = s.getString("hdr_status", "")
-                    if (hdr.isNotBlank()) Text(hdr, style = MaterialTheme.typography.bodySmall)
+                    if (transfer == "hlg") Text("HLG 按 1000 尼特映射，高光上限约为 4.9 倍。", style = MaterialTheme.typography.bodySmall)
                 }
+                RecorderChoice("本机编解码器", "查看视频编码、解码能力和组件来源", inventory != null) { dialog = "inventory" }
+                val hdr = s.getString("hdr_status", "")
+                if (hdr.isNotBlank()) Text(hdr, style = MaterialTheme.typography.bodySmall)
             }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
-    if (dialog == "clear") {
+    if (dialog == "inventory") {
+        WindowBlurDialog(title = "本机编解码器", text = "来源按组件名称识别，硬件和软件类型由系统提供。", confirmText = "关闭",
+            content = { inventory.orEmpty().forEach { Text(it, style = MaterialTheme.typography.bodySmall) } }) { dialog = "" }
+    } else if (dialog == RecorderOptions.CODEC || dialog == RecorderOptions.SDR_CODEC) {
+        val key = dialog
+        val rows = remember(key) { RecorderCodecs.options(key == RecorderOptions.CODEC) }
+        if (cpuChoice.isNotEmpty()) {
+            AlertDialog(onDismissRequest = { cpuChoice = "" },
+                icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                title = { Text("CPU软件编码") },
+                text = { Text("使用该编码格式，可以支持更多编码方法，但是会极大增加手机负载，仍要启用吗？") },
+                confirmButton = { TextButton(enabled = enabled, onClick = {
+                    val selected = cpuChoice
+                    cpuChoice = ""; dialog = ""
+                    save(key, selected, cpuConfirmed = true)
+                }) { Text("确认") } },
+                dismissButton = { TextButton(onClick = { cpuChoice = "" }) { Text("取消") } })
+        } else {
+            AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("录屏编码器") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                        rows.forEach { (code, label) ->
+                            val available = enabled && !code.startsWith("none:")
+                            Row(Modifier.fillMaxWidth().selectable(selected = choice == code, enabled = available,
+                                role = Role.RadioButton, onClick = {
+                                    if (code.startsWith("sw:")) cpuChoice = code
+                                    else { dialog = ""; save(key, code) }
+                                }).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(enabled = available, selected = choice == code, onClick = null)
+                                Column(Modifier.padding(start = 12.dp)) {
+                                    Text(label.substringBefore('\n'), style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (available) 1f else 0.45f))
+                                    if ('\n' in label) Text(label.substringAfter('\n'), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }, confirmButton = { TextButton(onClick = { dialog = "" }) { Text("取消") } })
+        }
+    } else if (dialog == "clear") {
         AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("清除全部校准数据？") },
             text = { Text("小米原生和 Vulkan 的校准结果都会清除。") },
             confirmButton = { TextButton(enabled = enabled, onClick = { dialog = ""; save("clear_sync", "on") }) { Text("清除") } },
@@ -190,19 +244,19 @@ internal fun RecorderSettingsPage() {
     } else if (dialog.isNotEmpty()) {
         val option = dialog
         val options = when (option) {
-            RecorderOptions.CODEC -> RecorderOptions.CODECS.map { it to RecorderCodecs.option(it) }
+            RecorderOptions.TRANSFER -> listOf("auto", "pq", "hlg").map { it to RecorderCodecs.transferLabel(it) }
             "sync_mode" -> listOf("normal" to "普通", "advanced" to "高级校准（固定偏移）", "extreme" to "极限模式（动态采集）")
             "backend" -> listOf("gles" to "OpenGL ES（小米原生）", "vulkan" to "Vulkan（实验）")
             "system" -> listOf("default" to "系统默认", "gles" to "OpenGL ES", "vulkan" to "Vulkan")
             else -> listOf("500" to "0.5 秒", "1000" to "1 秒", "2000" to "2 秒（默认）", "5000" to "5 秒", "10000" to "10 秒")
         }
-        WindowBlurDialog(title = when (option) { RecorderOptions.CODEC -> "HDR 编码格式"; "sync_mode" -> "同步方式"; "backend" -> "录屏模式"; "system" -> "合成方式"; else -> "画面等待上限" },
-            text = when (option) { RecorderOptions.CODEC -> "自动优先使用 HEVC 硬件编码。实际支持的分辨率和帧率取决于设备。"; "sync_mode" -> "高级校准只需录一次。极限模式在录制中自动调整，不使用校准值。"; "system" -> "此设置影响整个系统，重启手机后生效。"; "backend" -> "下次录屏生效。"; else -> "超过这个时间仍未收到新画面时，按超时设置处理。" },
-            confirmText = "保存", dismissText = "取消", confirmEnabled = if (option == "system") systemEnabled else enabled && (option != RecorderOptions.CODEC || RecorderCodecs.reason(choice).isEmpty()),
+        WindowBlurDialog(title = when (option) { RecorderOptions.TRANSFER -> "HDR 格式"; "sync_mode" -> "同步方式"; "backend" -> "录屏模式"; "system" -> "合成方式"; else -> "画面等待上限" },
+            text = when (option) { RecorderOptions.TRANSFER -> "自动模式先尝试 PQ，不支持时改用 HLG。"; "sync_mode" -> "高级校准只需录一次。极限模式在录制中自动调整，不使用校准值。"; "system" -> "此设置影响整个系统，重启手机后生效。"; "backend" -> "下次录屏生效。"; else -> "超过这个时间仍未收到新画面时，按超时设置处理。" },
+            confirmText = "保存", dismissText = "取消", confirmEnabled = if (option == "system") systemEnabled else enabled,
             content = {
                 Column(Modifier.selectableGroup()) {
                     options.forEach { (code, label) ->
-                        val available = option != RecorderOptions.CODEC || RecorderCodecs.reason(code).isEmpty()
+                        val available = if (option == "system") systemEnabled else enabled
                         Row(Modifier.fillMaxWidth().selectable(enabled = available, selected = choice == code, role = Role.RadioButton,
                             onClick = { choice = code }).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(enabled = available, selected = choice == code, onClick = null)

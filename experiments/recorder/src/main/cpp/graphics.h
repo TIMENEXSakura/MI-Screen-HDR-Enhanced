@@ -23,6 +23,7 @@ inline int colorSource(AImage* image) {
 class Renderer {
 public:
     float hs=0;
+    bool hlg=false;
     std::string description;
     virtual ~Renderer() = default;
     virtual void init(ANativeWindow*, int, int) = 0;

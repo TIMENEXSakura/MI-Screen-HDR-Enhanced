@@ -50,8 +50,9 @@ public:
         const EGLint contextAttrs[] = {EGL_CONTEXT_CLIENT_VERSION,3,EGL_NONE};
         context = eglCreateContext(display,config,EGL_NO_CONTEXT,contextAttrs);
         require(context != EGL_NO_CONTEXT, "GLES 3 context unavailable");
-        const EGLint pq[]={EGL_GL_COLORSPACE_KHR,EGL_GL_COLORSPACE_BT2020_PQ_EXT,EGL_NONE};
-        surface = eglCreateWindowSurface(display,config,window,hs?pq:nullptr);
+        constexpr EGLint hlgSpace=0x3540; // EGL_GL_COLORSPACE_BT2020_HLG_EXT
+        const EGLint colors[]={EGL_GL_COLORSPACE_KHR,hlg?hlgSpace:EGL_GL_COLORSPACE_BT2020_PQ_EXT,EGL_NONE};
+        surface = eglCreateWindowSurface(display,config,window,hs?colors:nullptr);
         require(surface != EGL_NO_SURFACE && eglMakeCurrent(display,surface,surface,context), "Encoder EGL surface unavailable");
         eglSwapInterval(display,0);
         nativeBuffer = reinterpret_cast<PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC>(eglGetProcAddress("eglGetNativeClientBufferANDROID"));
@@ -65,8 +66,8 @@ public:
         const char* frag = "#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D frame; out vec4 color; void main(){color=vec4(texture(frame,uv).rgb,1.0);}";
         std::string hdrFrag;
         if(hs){
-            hdrFrag=std::string("#version 300 es\nprecision highp float; precision highp int; in vec2 uv; uniform highp sampler2D frame; uniform int source; uniform float ratio; out vec4 color;\n")
-                +mapping+"void main(){color=vec4(toPq(texture(frame,uv).rgb,ratio,source),1.);}";
+            hdrFrag=std::string("#version 300 es\nprecision highp float; precision highp int; in vec2 uv; uniform highp sampler2D frame; uniform int source; uniform float ratio; uniform bool hlg; out vec4 color;\n")
+                +mapping+"void main(){color=vec4(encodeHdr(texture(frame,uv).rgb,ratio,source,hlg),1.);}";
             frag=hdrFrag.c_str();
         }
         GLuint vs=shader(GL_VERTEX_SHADER,vert), fs=shader(GL_FRAGMENT_SHADER,frag);
@@ -74,7 +75,7 @@ public:
         glDeleteShader(vs); glDeleteShader(fs); GLint linked; glGetProgramiv(program,GL_LINK_STATUS,&linked);
         require(linked,"GLES shader link failed");
         glUseProgram(program); glUniform1i(glGetUniformLocation(program,"frame"),0); cropUniform=glGetUniformLocation(program,"crop");
-        if(hs){glUniform1f(glGetUniformLocation(program,"ratio"),hs);sourceUniform=glGetUniformLocation(program,"source");}
+        if(hs){glUniform1i(glGetUniformLocation(program,"hlg"),hlg);glUniform1f(glGetUniformLocation(program,"ratio"),hs);sourceUniform=glGetUniformLocation(program,"source");}
         glGenVertexArrays(1,&vao); glBindVertexArray(vao); glViewport(0,0,width,height); glDisable(GL_BLEND);
     }
     void render(ImagePtr image, int64_t timestamp) override {

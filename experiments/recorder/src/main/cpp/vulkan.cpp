@@ -113,7 +113,7 @@ public:
         for(auto f:formats) {
             if(hs) {
                 if((f.format==VK_FORMAT_A2B10G10R10_UNORM_PACK32||f.format==VK_FORMAT_A2R10G10B10_UNORM_PACK32)
-                        && f.colorSpace==VK_COLOR_SPACE_HDR10_ST2084_EXT){format=f;found=true;break;}
+                        && f.colorSpace==(hlg?VK_COLOR_SPACE_HDR10_HLG_EXT:VK_COLOR_SPACE_HDR10_ST2084_EXT)){format=f;found=true;break;}
                 continue;
             }
             if(f.format!=VK_FORMAT_R8G8B8A8_UNORM && f.format!=VK_FORMAT_B8G8R8A8_UNORM) continue;
@@ -121,7 +121,7 @@ public:
             VkFormatProperties p{}; vkGetPhysicalDeviceFormatProperties(physical,f.format,&p);
             if(p.optimalTilingFeatures&VK_FORMAT_FEATURE_BLIT_DST_BIT) { format=f; found=true; break; }
         }
-        require(found,hs?"No Vulkan HDR10 encoder surface":"No SDR RGBA Vulkan encoder surface format");
+        require(found,hs?"No matching Vulkan HDR encoder surface":"No SDR RGBA Vulkan encoder surface format");
         uint32_t images=std::max(3u,caps.minImageCount); if(caps.maxImageCount) images=std::min(images,caps.maxImageCount);
         VkSwapchainCreateInfoKHR sc{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR}; sc.surface=surface; sc.minImageCount=images;
         encoderFormat=format.format; sc.imageFormat=format.format; sc.imageColorSpace=format.colorSpace; sc.imageExtent=extent; sc.imageArrayLayers=1;
@@ -168,7 +168,7 @@ public:
             auto acquire=barrier(source.image,VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                 0,VK_ACCESS_SHADER_READ_BIT,VK_QUEUE_FAMILY_FOREIGN_EXT,family);
             vkCmdPipelineBarrier(f.command,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,0,0,nullptr,0,nullptr,1,&acquire);
-            hdr.draw(f.command,index,source.set,buffer,crop,hs,colorSource(f.input.get()));
+            hdr.draw(f.command,index,source.set,buffer,crop,hs,colorSource(f.input.get()),hlg);
             auto release=barrier(source.image,VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,
                 VK_ACCESS_SHADER_READ_BIT,0,family,VK_QUEUE_FAMILY_FOREIGN_EXT);
             vkCmdPipelineBarrier(f.command,VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,1,&release);

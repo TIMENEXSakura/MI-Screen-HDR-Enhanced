@@ -11,7 +11,7 @@ class HdrPass {
     VkExtent2D size{};
     std::vector<VkImageView> views;
     std::vector<VkFramebuffer> targets;
-    struct Params {float crop[4]; float hs; int32_t source;};
+    struct Params {float crop[4]; float hs; int32_t source; int32_t hlg;};
     VkImageView view(VkImage image,VkFormat format) {
         VkImageViewCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
         ci.image=image; ci.viewType=VK_IMAGE_VIEW_TYPE_2D; ci.format=format;
@@ -95,10 +95,10 @@ public:
         write.dstSet=set;write.descriptorCount=1;write.descriptorType=VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;write.pImageInfo=&info;
         vkUpdateDescriptorSets(d,1,&write,0,nullptr);return set;
     }
-    void draw(VkCommandBuffer cmd,uint32_t index,VkDescriptorSet set,AHardwareBuffer* buffer,AImageCropRect crop,float hs,int src){
+    void draw(VkCommandBuffer cmd,uint32_t index,VkDescriptorSet set,AHardwareBuffer* buffer,AImageCropRect crop,float hs,int src,bool hlg){
         AHardwareBuffer_Desc desc{};AHardwareBuffer_describe(buffer,&desc);
         Params p{{float(crop.left)/desc.width,float(crop.top)/desc.height,
-            float(crop.right-crop.left)/desc.width/size.width,float(crop.bottom-crop.top)/desc.height/size.height},hs,src};
+            float(crop.right-crop.left)/desc.width/size.width,float(crop.bottom-crop.top)/desc.height/size.height},hs,src,hlg?1:0};
         VkRenderPassBeginInfo begin{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
         begin.renderPass=pass;begin.framebuffer=targets[index];begin.renderArea.extent=size;
         vkCmdBeginRenderPass(cmd,&begin,VK_SUBPASS_CONTENTS_INLINE);

@@ -50,6 +50,7 @@ class Engine {
     int width=0,height=0,fps=0;
     bool vulkan=false;
     int hs=0, source=0;
+    bool hlg=false;
     uint64_t hdrFrames=0;
     static void onImage(void* context,AImageReader*) {
         auto* self=static_cast<Engine*>(context);
@@ -59,7 +60,7 @@ class Engine {
     void run() {
         auto renderer=vulkan?makeVulkan():makeGles();
         try {
-            renderer->hs=hs*.1f;
+            renderer->hs=hs*.1f;renderer->hlg=hlg;
             renderer->init(encoder,width,height);
             { std::lock_guard<std::mutex> lock(mutex); driver=renderer->description; initialized=true; wake.notify_all(); }
             FrameGate gate(fps);
@@ -128,7 +129,8 @@ class Engine {
         renderer.reset();
     }
 public:
-    void init(ANativeWindow* window,int w,int h,int rate,bool vk,int ratio=0) {
+    void init(ANativeWindow* window,int w,int h,int rate,bool vk,int ratio=0,bool useHlg=false) {
+        hlg=useHlg;
         hs=ratio;
         encoder=window; width=w; height=h; fps=rate; vulkan=vk;
         require(w>0 && h>0 && w<=8192 && h<=8192 && (rate>=1 && rate<=240),"Invalid capture settings");
@@ -178,10 +180,10 @@ extern "C" JNIEXPORT jlong JNICALL Java_dev_local_recorderlab_NativeBridge_creat
         return reinterpret_cast<jlong>(engine.release());
     } catch(const std::exception& e) { fail(env,e.what()); return 0; }
 }
-extern "C" JNIEXPORT jlong JNICALL Java_dev_local_recorderlab_NativeBridge_createHdr(JNIEnv* env,jclass,jobject surface,jint width,jint height,jint fps,jboolean vulkan,jint hs) {
+extern "C" JNIEXPORT jlong JNICALL Java_dev_local_recorderlab_NativeBridge_createHdr(JNIEnv* env,jclass,jobject surface,jint width,jint height,jint fps,jboolean vulkan,jint hs,jboolean hlg) {
     try {
         auto engine=std::make_unique<Engine>(); ANativeWindow* window=ANativeWindow_fromSurface(env,surface);
-        require(window!=nullptr,"Encoder surface unavailable"); engine->init(window,width,height,fps,vulkan,hs);
+        require(window!=nullptr,"Encoder surface unavailable"); engine->init(window,width,height,fps,vulkan,hs,hlg);
         return reinterpret_cast<jlong>(engine.release());
     } catch(const std::exception& e) { fail(env,e.what()); return 0; }
 }

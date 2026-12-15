@@ -12,7 +12,7 @@ final class RecorderSettings {
             SharedPreferences p=context.getSharedPreferences("recorder_test",Context.MODE_PRIVATE);
             Bundle reply=RecorderModuleBridge.snapshot();
             reply.putString("backend",p.getString("backend","gles"));
-            reply.putString(RecorderOptions.CODEC,RecorderOptions.codec(p.getString(RecorderOptions.CODEC,"auto")));
+            for(String key:RecorderOptions.PICKS)reply.putString(key,RecorderOptions.pick(key,p.getString(key,"auto")));
             reply.putInt(RecorderOptions.HS,RecorderOptions.ratio(p.getInt(RecorderOptions.HS,RecorderOptions.DEFAULT_HS)));
             reply.putInt("timeout_ms",p.getInt("timeout_ms",2000));
             reply.putBoolean("timeout_fatal",p.getBoolean("timeout_fatal",false));
@@ -33,10 +33,12 @@ final class RecorderSettings {
                 if(!RecorderOptions.validBackend(backend))throw new IllegalArgumentException("无效的录屏后端");
                 edit.putString("backend",backend);
             }
-            if(request.containsKey(RecorderOptions.CODEC)){
-                String codec=request.getString(RecorderOptions.CODEC,"");
-                if(!codec.equals(RecorderOptions.codec(codec)))throw new IllegalArgumentException("无效的编码格式");
-                edit.putString(RecorderOptions.CODEC,codec);
+            for(String key:RecorderOptions.PICKS)if(request.containsKey(key)){
+                String choice=request.getString(key,"");
+                if(!choice.equals(RecorderOptions.pick(key,choice)))throw new IllegalArgumentException("无效的编码格式");
+                if(choice.startsWith("sw:")&&!request.getBoolean("confirm_cpu"))
+                    throw new IllegalArgumentException("请先确认使用 CPU 软件编码");
+                edit.putString(key,choice);
             }
             if(request.containsKey(RecorderOptions.HS)){
                 int hs=request.getInt(RecorderOptions.HS,-1);

@@ -79,7 +79,8 @@ final class RecorderDex extends ScreenshotDex {
             }
             p+=2*r.width(op);
         }
-        if(full||n.strings.contains("TimeSyncer")||(thread&&n.calls(RECORD,"read")))nodes.add(n);
+        if(full||n.strings.contains("TimeSyncer")||(thread&&(n.calls(RECORD,"read")||
+                n.strings.contains("VideoThread start running..."))))nodes.add(n);
     }
     private void fieldsOf(String key,List<Hit> fields,String type,String owner){
         for(Hit x:fields)if(x.owner().equals(owner)&&x.proto().equals(type))add(key,x);
@@ -142,6 +143,7 @@ final class RecorderDex extends ScreenshotDex {
             if(sig.equals("([BI)V")&&n.calls(CODEC,"dequeueInputBuffer")&&n.calls(CODEC,"queueInputBuffer")
                     &&n.calls(CODEC,"getInputBuffer")&&n.matching(delay.owner(),"()J").size()==1)add("pcm",n.h);
             if(o.equals(video)&&sig.equals("()V")&&n.calls.contains(delay)&&n.calls(CODEC,"dequeueOutputBuffer")){
+                fieldsOf("videoCodec",n.reads,CODEC,video);
                 add("videoDrain",n.h);
                 for(Hit clock:n.matching(delay.owner(),"(J)J"))add("videoClock",clock);
                 for(Hit position:n.matching(delay.owner(),"()J"))add("audioPosition",position);
@@ -180,6 +182,14 @@ final class RecorderDex extends ScreenshotDex {
         for(Hit f:init.playbackFields)if(start.reads.contains(f))add("playbackInput",f);
         for(Hit f:start.reads)if(f.proto().equals(RECORD)&&!init.playbackFields.contains(f))add("otherInput",f);
         for(String role:new String[]{"audioRunning","audioMux","audioCodec","audioPts","playbackInput","otherInput"})unique(role,null);
+        for(Hit f:drain.reads)if(f.proto().equals("Landroid/media/MediaCodec$BufferInfo;"))add("audioInfo",f);
+        for(Hit f:start.writes)if(f.proto().equals("I"))add("audioBlock",f);
+        Hit info=unique("audioInfo",null);
+        for(Node n:nodes){
+            if(n.h.proto().equals("(I)V")&&drain.calls.contains(n.h)&&n.reads.contains(info)
+                    &&n.calls(CODEC,"getOutputBuffer")&&n.calls(MUX,"writeSampleData"))add("audioWrite",n.h);
+        }
+        unique("audioWrite",null);
         add("audioValidated",input);
     }
     private void linkVideo(Hit prepare,Hit ctor)throws NoSuchMethodException{
@@ -201,6 +211,7 @@ final class RecorderDex extends ScreenshotDex {
         for(Node n:nodes){
             Hit h=n.h;String s=h.proto(),o=h.owner();
             if(o.equals(surface)){
+                if(s.equals("(J)V")&&n.calls("Landroid/opengl/EGLExt;","eglPresentationTimeANDROID"))add("present",h);
                 if(s.equals("(Landroid/view/Surface;)V")&&n.calls("Landroid/opengl/EGL14;","eglCreateWindowSurface"))add("initialize",h);
                 if(h.equals(unique("getter",surface)))fieldsOf("input",n.reads,SURFACE,surface);
                 if(!s.equals("()V"))continue;
@@ -215,6 +226,8 @@ final class RecorderDex extends ScreenshotDex {
                     else add("halt",h);
                 }
             }
+            if(s.equals("()V")&&h.name().equals("run")&&n.strings.contains("VideoThread start running...")
+                    &&!n.matching(video,"("+video+")V").isEmpty())add("videoLoop",h);
             if(o.equals(video)&&s.equals("()V")){
                 if(n.calls("Landroid/media/MediaCodec;","start")){
                     add("start",h);for(Hit time:n.matching(surface,"(J)V"))add("time",time);

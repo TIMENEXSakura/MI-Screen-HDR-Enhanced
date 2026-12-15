@@ -8,7 +8,7 @@ import java.util.*;
 
 /** Native Xiaomi rows and dropdowns, sharing confirmed settings with the manager. */
 final class RecorderPreferences {
-    private record Rows(Object status,Object renderer,Object system,Object inputWait,Object policy){}
+    private record Rows(Object status,Object renderer,Object system,Object inputWait,Object policy,Object sync,Object efficient){}
     private static final Map<Object,Rows> rows=Collections.synchronizedMap(new WeakHashMap<>());
     private static Class<?> preference,list,change;
     private static Method title,summary,entries,values,value,listen,add,screen;
@@ -41,6 +41,11 @@ final class RecorderPreferences {
             Object group=categoryConstructor.newInstance(context,null);key.set(group,"mi_hdr_recorder_group");title.invoke(group,"录屏增强");add.invoke(root,group);
             Object renderer=newList(context,"backend","录屏后端",new String[]{"OpenGL ES（小米原生）","Vulkan（实验）"},new String[]{"gles","vulkan"});
             bind(loader,context,renderer,"backend");add.invoke(group,renderer);
+            String[] labels={"开启","关闭"},keys={"on","off"};
+            Object sync=newList(context,"audio_sync","音画同步",labels,keys);
+            bind(loader,context,sync,"audio_sync");add.invoke(group,sync);
+            Object efficient=newList(context,"efficient_video","减少编码空转",labels,keys);
+            bind(loader,context,efficient,"efficient_video");add.invoke(group,efficient);
             Object system=newList(context,"system","系统合成后端",new String[]{"系统默认","OpenGL ES","Vulkan"},new String[]{"default","gles","vulkan"});
             bind(loader,context,system,"system");add.invoke(group,system);
             Object status=statusConstructor.newInstance(context,null);key.set(status,"mi_hdr_recorder_status");title.invoke(status,"运行状态");add.invoke(group,status);
@@ -49,7 +54,7 @@ final class RecorderPreferences {
             bind(loader,context,wait,"timeout_ms");add.invoke(special,wait);
             Object policy=newList(context,"timeout_fatal","输入帧超时处理",new String[]{"跳过超时帧，继续录屏（默认）","停止录屏"},new String[]{"continue","stop"});
             bind(loader,context,policy,"timeout_fatal");add.invoke(special,policy);
-            rows.put(call.thisObject,new Rows(status,renderer,system,wait,policy));refresh();
+            rows.put(call.thisObject,new Rows(status,renderer,system,wait,policy,sync,efficient));refresh();
         }});
         HookRuntime.add(destroy,new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call call){rows.remove(call.thisObject);}});
         HookRuntime.add(resume,new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call call){refresh();RecorderCommunication.ping();}});
@@ -68,6 +73,7 @@ final class RecorderPreferences {
                 if(!RecorderHook.compatible)throw new IllegalStateException("当前小米录屏版本暂未适配");
                 Bundle request=new Bundle();
                 switch(option){
+                    case "audio_sync","efficient_video"->request.putBoolean(option,mode.equals("on"));
                     case "timeout_ms"->request.putInt(option,Integer.parseInt(mode));
                     case "timeout_fatal"->request.putBoolean(option,mode.equals("stop"));
                     default->request.putString(option,mode);
@@ -85,6 +91,10 @@ final class RecorderPreferences {
         synchronized(rows){for(Rows r:rows.values())try {
             value.invoke(r.renderer,s.getString("backend","gles"));
             summary.invoke(r.renderer,RecorderOptions.label(s.getString("backend","gles"))+" · 下次录屏生效，与 HDR 增强设置同步");
+            value.invoke(r.sync,s.getBoolean("audio_sync",true)?"on":"off");
+            summary.invoke(r.sync,s.getBoolean("audio_sync",true)?"已开启，仅用于系统声音":"关闭，使用系统原有时序");
+            value.invoke(r.efficient,s.getBoolean("efficient_video",true)?"on":"off");
+            summary.invoke(r.efficient,s.getBoolean("efficient_video",true)?"已开启，减少等待画面时的唤醒次数":"关闭");
             value.invoke(r.system,s.getString("selected","default"));
             summary.invoke(r.system,s.getBoolean("system_saving")?"正在保存…":"已选择："+RecorderOptions.label(s.getString("selected","default"))+"；实际："+RecorderOptions.label(s.getString("actual","unknown"))+"。更改后需重启手机。");
             value.invoke(r.inputWait,Integer.toString(s.getInt("timeout_ms",2000)));

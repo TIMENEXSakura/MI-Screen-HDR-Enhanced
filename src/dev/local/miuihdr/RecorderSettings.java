@@ -14,6 +14,7 @@ final class RecorderSettings {
             reply.putString("backend",p.getString("backend","gles"));
             reply.putInt("timeout_ms",p.getInt("timeout_ms",2000));
             reply.putBoolean("timeout_fatal",p.getBoolean("timeout_fatal",false));
+            for(String key:RecorderOptions.SWITCHES)reply.putBoolean(key,p.getBoolean(key,true));
             reply.putLong("settings_revision",p.getLong("revision",0));
             return reply;
         }
@@ -35,6 +36,10 @@ final class RecorderSettings {
                 edit.putInt("timeout_ms",wait);
             }
             if(request.containsKey("timeout_fatal"))edit.putBoolean("timeout_fatal",request.getBoolean("timeout_fatal"));
+            for(String key:RecorderOptions.SWITCHES)if(request.containsKey(key)){
+                if(!(request.get(key) instanceof Boolean))throw new IllegalArgumentException("录屏选项格式不正确");
+                edit.putBoolean(key,request.getBoolean(key));
+            }
             if(!edit.commit())throw new IllegalStateException("录屏设置未能保存，请重试");
             return read(context);
         }

@@ -15,7 +15,7 @@ final class RecorderModuleBridge {
     private static long lastRoot, lastAttempt=-10000;
     private static boolean reading,saving;
     private static String pendingMode="",selectionError="";
-    private record Child(int pid,String phase,String backend,String detail,long time){}
+    private record Child(int pid,String phase,String backend,String detail,String audio,long time){}
     private static Child currentChild(long now) {
         return children.values().stream().filter(c->now-c.time<30000)
             .max(Comparator.<Child>comparingInt(c->switch(c.phase){
@@ -38,6 +38,7 @@ final class RecorderModuleBridge {
         response.putString("recorder_phase",child==null?"unknown":child.phase);
         response.putString("recorder_backend",child==null?"idle":child.backend);
         response.putString("recorder_detail",child==null?"":child.detail);
+        response.putString("audio_status",child==null?"":child.audio);
         response.putBoolean("recording",recording());
         response.putString("root_status",lastRoot>0&&!fresh?"底层状态已过期，正在重新确认":rootStatus);
         response.putBoolean("root_fresh",fresh);
@@ -56,7 +57,9 @@ final class RecorderModuleBridge {
         String phase=request.getString("phase","loaded"),backend=request.getString("actual","idle");
         if(!List.of("loaded","prepared","recording","idle","error","unsupported").contains(phase) || !List.of("gles","vulkan","idle").contains(backend))throw new IllegalArgumentException("Invalid recorder status");
         String detail=request.getString("detail","");if(detail.length()>2048)detail=detail.substring(0,2048);
-        children.put(pid,new Child(pid,phase,backend,detail,SystemClock.elapsedRealtime()));
+        String audio=request.getString("audio_status","");
+        if(audio.length()>512)audio=audio.substring(0,512);
+        children.put(pid,new Child(pid,phase,backend,detail,audio,SystemClock.elapsedRealtime()));
         children.values().removeIf(c->SystemClock.elapsedRealtime()-c.time>30000);
         Child child=currentChild(SystemClock.elapsedRealtime());
         if(!reading&&!saving){reading=true;lastAttempt=SystemClock.elapsedRealtime();io.execute(()->update("report",child.phase+" "+child.backend+" "+child.pid));}

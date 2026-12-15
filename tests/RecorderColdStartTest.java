@@ -36,8 +36,10 @@ public class RecorderColdStartTest {
   RecorderCommunication.recordingOptions(c);require(c.current().writes==1,"no repeat disk write");
   c.failure=new IllegalStateException("provider unavailable");a=RecorderCommunication.recordingOptions(c);
   require(a.getBoolean("settings_cached")&&"vulkan".equals(a.getString("backend"))&&a.getInt("timeout_ms")==5000&&a.getBoolean("timeout_fatal"),"offline snapshot");
-  c.failure=null;c.reply=values("gles",1000,false,2);a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&c.current().writes==2,"latest authoritative selection");
+  require(a.getBoolean("audio_sync")&&a.getBoolean("efficient_video"),"migrate old confirmed settings");
+  c.failure=null;c.reply=values("gles",1000,false,2);c.reply.putBoolean("audio_sync",false);c.reply.putBoolean("efficient_video",true);a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&c.current().writes==2,"latest authoritative selection");
   c.failure=new SecurityException("provider blocked");a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&a.getInt("timeout_ms")==1000,"never invent vk");
+  require(!a.getBoolean("audio_sync",true)&&a.getBoolean("efficient_video"),"explicit audio opt-out survives cold start");
   c.current().m.put("wait_ms",42);require(RecorderCommunication.recordingOptions(c)==null,"corrupt cache");
   c.current().m.clear();require(RecorderCommunication.recordingOptions(c)==null,"missing cache");
   Application.process="com.miui.screenrecorder:other";require(RecorderCommunication.recordingOptions(c)==null,"other process");

@@ -4,8 +4,8 @@ import android.os.SystemClock;
 import android.util.Log;
 import java.lang.reflect.Method;
 
-/** Read-only startup milestones for Xiaomi 4.16.3.4.1. No PCM, video buffers
- * or filenames. Never change arguments, return values or recording timing. */
+/** Startup events. The sample clock supersedes vendor delay feedback only
+ * while it actually owns the current audio input. */
 final class RecorderTiming {
     private static volatile long start;
     private static void mark(String event) {
@@ -28,8 +28,11 @@ final class RecorderTiming {
         observe(audioReady,"audio_format_ready");observe(videoReady,"video_format_ready");
         observe(reset,"muxer_started_sync_reset");
         HookRuntime.add(delay,new HookRuntime.Callback(){
+            @Override protected void before(HookRuntime.Call call){
+                if(RecorderAudio.active())call.setResult(null);
+            }
             @Override protected void after(HookRuntime.Call call){
-                if(!call.hasThrowable())mark("audio_delay_us="+call.args[0]);
+                if(!RecorderAudio.active()&&!call.hasThrowable())mark("audio_delay_us="+call.args[0]);
             }
         });
     }

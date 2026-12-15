@@ -55,6 +55,7 @@ internal fun RecorderSettingsPage(onBack: () -> Unit) {
                         when (option) {
                             "timeout_ms" -> putInt(option, selected.toInt())
                             "timeout_fatal" -> putBoolean(option, selected == "stop")
+                            "audio_sync", "efficient_video" -> putBoolean(option, selected == "on")
                             else -> putString(option, selected)
                         }
                     })
@@ -80,7 +81,13 @@ internal fun RecorderSettingsPage(onBack: () -> Unit) {
                 RecorderChoice("录屏后端", RecorderOptions.label(s.getString("backend", "gles")), enabled) {
                     open("backend", s.getString("backend", "gles"))
                 }
-                Text("与小米录屏同步，下次录屏生效。", style = MaterialTheme.typography.bodySmall,
+                RecorderSwitch("音画同步", "录制系统声音时，按采样时间对齐画面。", s.getBoolean("audio_sync", true), enabled) {
+                    save("audio_sync", if (it) "on" else "off")
+                }
+                RecorderSwitch("减少编码空转", "等待新画面时，减少录屏线程唤醒次数。", s.getBoolean("efficient_video", true), enabled) {
+                    save("efficient_video", if (it) "on" else "off")
+                }
+                Text("更改将在下次录屏时生效。", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             RecorderSection("系统合成") {
@@ -117,6 +124,8 @@ internal fun RecorderSettingsPage(onBack: () -> Unit) {
                 Text(RecorderCommunication.recordingLabel(s), style = MaterialTheme.typography.bodyMedium)
                 Text(s.getString("root_status", "等待底层模块连接"), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val audio = s.getString("audio_status", "").substringBefore("|")
+                if (audio.isNotBlank()) Text(audio, style = MaterialTheme.typography.bodySmall)
                 val timeouts = RecorderCommunication.timeoutSummary(s)
                 if (timeouts.isNotEmpty()) Text(timeouts, style = MaterialTheme.typography.bodySmall)
                 if (s.getBoolean("recording")) Text("录制期间暂时无法修改设置。", style = MaterialTheme.typography.bodySmall)
@@ -148,6 +157,18 @@ internal fun RecorderSettingsPage(onBack: () -> Unit) {
                 dialog = ""
                 if (confirmed) save(option, choice)
             }
+    }
+}
+
+@Composable
+private fun RecorderSwitch(name: String, description: String, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(name, style = MaterialTheme.typography.titleMedium)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, enabled = enabled, onCheckedChange = change)
     }
 }
 

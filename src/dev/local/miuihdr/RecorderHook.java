@@ -18,6 +18,8 @@ final class RecorderHook {
     static volatile Context context;
     static volatile String phase="loaded", detail="", actual="idle";
     static volatile boolean compatible;
+    static volatile String audioStatus="";
+    static volatile boolean audioSync,efficientVideo;
     private static final Map<Object,Session> sessions=Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<Object> configuring=new ThreadLocal<>();
     private static final ScheduledExecutorService monitor=Executors.newSingleThreadScheduledExecutor(r -> {Thread t=new Thread(r,"mi-hdr-recorder-status");t.setDaemon(true);return t;});
@@ -61,6 +63,10 @@ final class RecorderHook {
             }catch(Throwable unavailable){HookRuntime.log("Recorder context deferred to startup: "+unavailable);}
             installGraph(loader,process,dex);
             compatible=true;
+            try {RecorderWait.install(loader,dex);}catch(Throwable failure){HookRuntime.log("Video codec wait unavailable: "+failure);}
+            try {RecorderAudio.install(loader,dex);}catch(Throwable failure){
+                RecorderAudio.unavailable(failure);
+            }
             try {RecorderTiming.install(loader,dex);} catch(Throwable e){HookRuntime.log("Recorder timing unavailable: "+e);}
             try { RecorderPreferences.install(loader,dex); } catch(Throwable e) {detail="小米设置页接入失败："+e;HookRuntime.log(detail);}
             monitor.scheduleWithFixedDelay(RecorderHook::check,1,2,TimeUnit.SECONDS);
@@ -94,6 +100,7 @@ final class RecorderHook {
                     Context owner=RecorderContext.owner(c.thisObject);
                     if(owner!=null){context=owner;RecorderCommunication.start(owner,process);}
                 }catch(Throwable e){HookRuntime.log("Recorder owner context unavailable: "+e);}
+                audioSync=false;efficientVideo=false;audioStatus="";
                 configuring.set(c.thisObject);phase="prepared";detail="";RecorderCommunication.ping();}
             @Override protected void after(HookRuntime.Call c){configuring.remove();if(c.hasThrowable()){phase="error";detail="小米录屏准备失败："+detail;}RecorderCommunication.ping();}
         });
@@ -108,6 +115,8 @@ final class RecorderHook {
                     notifyError(detail);return;
                 }
                 HookRuntime.log("Recorder startup backend="+options.getString("backend")+" cached="+options.getBoolean("settings_cached")+" revision="+options.getLong("settings_revision"));
+                audioSync=options.getBoolean("audio_sync",true);
+                efficientVideo=options.getBoolean("efficient_video",true);
                 if(!"vulkan".equals(options.getString("backend")))return;
                 Object recorder=configuring.get();
                 int rate=(Integer)fps.invoke(settings.get(recorder));
@@ -126,7 +135,7 @@ final class RecorderHook {
             }
         }});
         for(Method target:new Method[]{current,texture})HookRuntime.add(target,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){if(sessions.containsKey(c.thisObject))c.setResult(null);}});
-        HookRuntime.add(time,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){Session s=sessions.get(c.thisObject);if(s!=null){s.configure(false,(Long)c.args[0]);c.setResult(null);}}});
+        HookRuntime.add(time,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){RecorderAudio.videoStart((Long)c.args[0]);Session s=sessions.get(c.thisObject);if(s!=null){s.configure(false,(Long)c.args[0]);c.setResult(null);}}});
         HookRuntime.add(run,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){Session s=sessions.get(c.thisObject);if(s!=null){s.configure(true,0);active=s;phase="recording";actual="vulkan";c.setResult(null);}}});
         HookRuntime.add(halt,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){Session s=sessions.get(c.thisObject);if(s!=null){s.configure(false,0);c.setResult(null);}}});
         HookRuntime.add(release,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){Session s=sessions.get(c.thisObject);if(s!=null){s.close();c.setResult(null);}}});
@@ -138,9 +147,16 @@ final class RecorderHook {
         HookRuntime.add(start,new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call c){
             if(c.hasThrowable()){phase="error";detail="小米录屏未能开始";RecorderCommunication.ping();return;}
             phase="recording";if(active==null)actual="gles";
+            RecorderWait.started(c.thisObject,efficientVideo);
             RecorderCommunication.ping();
         }});
-        HookRuntime.add(stop,new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call c){phase="idle";actual="idle";RecorderCommunication.ping();}});
+        HookRuntime.add(stop,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){RecorderWait.stop();}@Override protected void after(HookRuntime.Call c){phase="idle";actual="idle";RecorderCommunication.ping();}});
+    }
+    static long firstCaptureUs() {
+        Session session=active;
+        if(session==null)return 0;
+        try{return new JSONObject(session.stats()).optLong("first_capture_us",0);}
+        catch(Exception ignored){return 0;}
     }
     private static void check() {
         try {

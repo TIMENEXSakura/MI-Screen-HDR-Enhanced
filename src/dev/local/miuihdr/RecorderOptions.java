@@ -2,6 +2,7 @@ package dev.local.miuihdr;
 
 /** Shared values for both settings surfaces. Protocol keys stay stable. */
 final class RecorderOptions {
+    static final java.util.List<String> SWITCHES=java.util.List.of("audio_sync","efficient_video");
     static String label(String value) {
         return switch(value) {
             case "gles" -> "OpenGL ES";

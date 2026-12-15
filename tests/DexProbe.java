@@ -18,8 +18,8 @@ public final class DexProbe {
    for(String k:new String[]{"width","height","input","settings","callback","listener","key","list:"+f})d.field(cl,k,null);
    for(String k:new String[]{"create","destroy","resume"})d.method(cl,k,f);
    d.unique("audioValidated",null);
-   for(String k:new String[]{"pcm","audioStart","audioStop","audioDrain","audioEnd","audioLoop","audioPosition","videoClock","videoDrain"})d.method(cl,k,null);
-   for(String k:new String[]{"audioRunning","audioMux","audioCodec","audioPts","playbackInput","otherInput"})d.field(cl,k,null);
+   for(String k:new String[]{"present","videoLoop","audioWrite","pcm","audioStart","audioStop","audioDrain","audioEnd","audioLoop","audioPosition","videoClock","videoDrain"})d.method(cl,k,null);
+   for(String k:new String[]{"videoCodec","audioBlock","audioInfo","audioRunning","audioMux","audioCodec","audioPts","playbackInput","otherInput"})d.field(cl,k,null);
    System.out.println("PASS audio graph and reflection");
    System.out.println("PASS reflection");return;
   }

@@ -1,4 +1,4 @@
-// Display HDR accounting for the Nezha API 37 profile ONLY.
+// Reference register allocation for the validated display classifier.
 // The original classifier uses the same getState virtual call. In the
 // reviewed Display vtable its Output base adjustment is always -24.
 // No brightness setters, writes to Output, or changes to other display policies.

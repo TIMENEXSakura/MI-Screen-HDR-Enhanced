@@ -206,7 +206,7 @@ final class RecorderHook {
                 VirtualDisplay.Callback.class,Handler.class);
         HookRuntime.add(create,new HookRuntime.Callback(){
             @Override protected void before(HookRuntime.Call c){
-                if(!RecorderMirror.STOCK.equals(c.args[0])||c.args[5]==null)return;
+                if(c.args[5]==null)return;
                 Session[] copy;
                 synchronized(sessions){copy=sessions.values().toArray(new Session[0]);}
                 for(Session session:copy){

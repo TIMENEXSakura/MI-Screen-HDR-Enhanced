@@ -47,7 +47,7 @@ with ZipFile(apk) as archive:
         assert 'bin/hdrpatch' in template.namelist()
         assert not any(name.endswith('.so') for name in template.namelist())
         assert 'version=1.6.4' in template.read('module.prop').decode()
-        assert 'versionCode=171' in template.read('module.prop').decode()
+        assert 'versionCode=172' in template.read('module.prop').decode()
         assert 'id=mi_screen_hdr_enhanced\n' in template.read('module.prop').decode()
         assert b'hdr_migrate_legacy_modules' in template.read('migrate.sh')
         patcher=template.read('bin/hdrpatch')

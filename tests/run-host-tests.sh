@@ -13,6 +13,8 @@ python3 tests/test_ultra_hdr_property.py
 python3 tests/test_module_migration.py
 mkdir -p build/host-tests
 python3 tests/test_mirror_build.py
+cc -O2 tests/mirror_layout_test.c -o build/host-tests/mirror-layout
+build/host-tests/mirror-layout
 javac -d build/host-tests src/dev/local/miuihdr/RecorderMirror.java tests/RecorderMirrorTest.java
 java -cp build/host-tests dev.local.miuihdr.RecorderMirrorTest
 javac -d build/host-tests src/dev/local/miuihdr/LibraryLocator.java src/dev/local/miuihdr/RootInstaller.java tests/LibraryLocatorTest.java tests/RootInstallerTest.java

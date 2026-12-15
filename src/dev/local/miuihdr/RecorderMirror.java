@@ -2,21 +2,14 @@ package dev.local.miuihdr;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.security.MessageDigest;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
 
-/** A positive match is valid only for this recorder process lifetime.
- * The module is activated at boot. Checking the mounted library also
- * prevents sending a different display name to unmodified OEM builds. */
+/** Detect the display profile installed at boot, without a model, build
+ * fingerprint or file offset. Never infer availability from an APK upgrade. */
 final class RecorderMirror {
     static final String NAME="HDR8888";
-    static final String STOCK="StableScreenRecorderCore-display";
-    private static final byte[] DIGEST=decode(
-            "d3a8ae2361c17acffe4bb415b940572258a2bdd7e958b574419719e776ffc4bc");
-    private static byte[] decode(String text){
-        byte[] result=new byte[32];
-        for(int i=0;i<32;i++)result[i]=(byte)Integer.parseInt(text.substring(2*i,2*i+2),16);
-        return result;
-    }
     private static volatile Boolean available;
     static boolean available(){
         Boolean known=available;
@@ -24,21 +17,46 @@ final class RecorderMirror {
     }
     private static synchronized boolean verify(){
         if(available!=null)return available;
-        try{
-            available=matches(new File("/system_ext/lib64/libsurfaceflinger.so"));
-        }catch(Exception unsupported){available=false;}
-        return available;
+        for(String dir:new String[]{"/system_ext/lib64","/system/system_ext/lib64","/system/lib64",
+                "/vendor/lib64","/product/lib64","/system/product/lib64"}){
+            try{
+                if(matches(new File(dir,"libsurfaceflinger.so")))return available=true;
+            }catch(Exception ignored){}
+        }
+        return available=false;
     }
     static boolean matches(File f)throws Exception{
-        if(f.length()!=14410952L)return false;
-        MessageDigest hash=MessageDigest.getInstance("SHA-256");
+        if(!f.isFile()||f.length()<128||f.length()>128L*1024*1024)return false;
         try(FileInputStream input=new FileInputStream(f)){
-            byte[] buf=new byte[65536];
-            for(int n;(n=input.read(buf))>0;)hash.update(buf,0,n);
+            FileChannel ch=input.getChannel();
+            ByteBuffer b=ch.map(FileChannel.MapMode.READ_ONLY,0,ch.size()).order(ByteOrder.LITTLE_ENDIAN);
+            if(b.getInt(0)!=0x464c457f||b.get(4)!=2||b.get(5)!=1||b.getShort(18)!=183||b.getShort(54)!=56)return false;
+            long base=b.getLong(32);
+            int count=Short.toUnsignedInt(b.getShort(56));
+            if(base<64||base>b.limit()-56L*count)return false;
+            int hits=0;
+            for(int i=0;i<count;i++){
+                int p=(int)base+56*i;
+                if(b.getInt(p)!=1||(b.getInt(p+4)&3)!=1)continue;
+                long off=b.getLong(p+8),bytes=b.getLong(p+32);
+                if(off<0||bytes<0||bytes>b.limit()||off>b.limit()-bytes)return false;
+                for(int j=((int)off+3)&~3;j<=off+bytes-64;j+=4){
+                    if(b.getInt(j+44)==0x1e282000&&profile(b,j))hits++;
+                }
+            }
+            return hits==1;
         }
-        return MessageDigest.isEqual(DIGEST,hash.digest());
+    }
+    private static boolean profile(ByteBuffer b,int p){
+        int map=b.getInt(p+16)&31,display=(b.getInt(p)>>>5)&31;
+        return map>=19&&map<=28&&display>=19&&display<=28&&map!=display&&
+                b.getInt(p)==(0xd1006000|(display<<5))&&b.getInt(p+4)==0xf9400009&&
+                b.getInt(p+16)==(0xb205cbe0|map)&&b.getInt(p+20)==0xd63f0120&&
+                b.getInt(p+36)==(0xf28901c0|map)&&b.getInt(p+40)==(0xf2aa4880|map)&&
+                b.getInt(p+48)==0x1e281424&&b.getInt(p+52)==(0xfa400124|(map<<16))&&
+                b.getInt(p+60)==(0x9a880000|(map<<5)|map);
     }
     static boolean applies(Object name,Object surface,Object input,boolean hdr,boolean closed){
-        return hdr&&!closed&&input!=null&&surface==input&&STOCK.equals(name);
+        return hdr&&!closed&&input!=null&&surface==input&&name instanceof String s&&!s.isEmpty();
     }
 }

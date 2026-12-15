@@ -222,17 +222,18 @@ int main(int argc,char **argv){
   puts("RGB 增益图：完整库指纹已验证，使用同帧线性 SDR/HDR 逐通道计算；沿用系统增益范围与元数据。");
  }else{
   puts("RGB_PATCH_DETAIL supported=false reason=unreviewed_library_or_shader algorithm=none");
-  puts("RGB 增益图：此库未通过已验证算法的完整指纹检查，本次仅处理亮度钳位，不修改增益图算法。");
+  puts("RGB 增益图：未匹配到已验证的 RGB 算法，保留系统增益图。");
  }
- size_t mirror_pos=0;
- int mirror=hdr_mirror_inspect(data,size,&eh,match,restore_word,patch_word,&mirror_pos);
- printf("MIRROR_PROFILE supported=%s state=%s\n",mirror?"true":"false",mirror==2?"patched":mirror?"original":"unavailable");
+ HdrMirror recording={0};
+ int mirror=hdr_mirror_inspect(data,size,&eh,&recording);
+ printf("MIRROR_PROFILE supported=%s state=%s reason=%s matches=%d\n",mirror?"true":"false",mirror==2?"patched":mirror?"original":"unmatched",recording.reason,!!mirror);
+ if(mirror)printf("MIRROR_LAYOUT file_offset=0x%zx brightness=%u white=%u name_delta=%d state_slot=%u\n",recording.pos,recording.nits*4,(recording.nits+1)*4,recording.delta,recording.slot);
  if(probe){printf("PATCH_MATCH offset=0x%zx architecture=ELF64_AARCH64 method=%s state=%s\n",match,method,insn(data+match)==patch_word?"patched":"original");free(data);return 0;}
  int wasPatched=insn(data+match)==patch_word;uint32_t output_word=!strcmp(argv[1],"patch")?patch_word:restore_word;
  printf("准备%s：目标机器码为 0x%08" PRIx32 "，在输出副本中替换已校验的指令及受支持的 RGB 算法。\n",!strcmp(argv[1],"patch")?"修补":"还原",output_word);
  printf("PATCH_STAGE operation=%s phase=prepare status=started target_word=0x%08" PRIx32 " effect=%s\n",argv[1],output_word,!strcmp(argv[1],"patch")?"skip_capture_brightness_clamp":"restore_capture_brightness_clamp");
  memcpy(data+match,&output_word,4);
- if(mirror)memcpy(data+mirror_pos,!strcmp(argv[1],"patch")?mirror_hdr:mirror_stock,sizeof(mirror_stock));
+ if(mirror)memcpy(data+recording.pos,!strcmp(argv[1],"patch")?recording.hdr:recording.stock,sizeof(recording.stock));
  if(rgb){
   if(!strcmp(argv[1],"patch"))hdr_rgb_bytes(data+hdr_rgb_profile.offset,hdr_rgb_profile.length);
   else memcpy(data+hdr_rgb_profile.offset,hdr_rgb_original,hdr_rgb_profile.length);

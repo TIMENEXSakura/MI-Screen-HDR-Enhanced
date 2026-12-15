@@ -196,8 +196,14 @@ public final class RootSetup {
    String method=field(match,"method");
    String description="symbol-dataflow".equals(method)?"函数符号与指令数据流":"legacy-exact".equals(method)?"精确特征码":valueOrUnavailable(method);
    log.user("匹配方式："+description+(method==null?"":"（"+method+"）")+"。");
-   log.user("true".equals(field(rgb,"supported"))?"RGB 算法：库指纹已验证，将启用同帧红、绿、蓝独立增益，并备份原始算法。":"当前系统暂不支持 RGB 增益图。");
-   log.user("true".equals(field(mirror,"supported"))?"已匹配 HDR 录屏修复，安装并重启后生效。":"当前系统暂不支持录屏时保留屏幕 HDR。");
+   log.user("true".equals(field(rgb,"supported"))?"RGB 算法：库指纹已验证，将启用同帧红、绿、蓝独立增益，并备份原始算法。":"未匹配到已验证的 RGB 增益图算法。");
+   if("true".equals(field(mirror,"supported")))log.user("已匹配 HDR 录屏修复，安装并重启后生效。");
+   else log.user(switch(String.valueOf(field(mirror,"reason"))){
+    case "missing_layout_evidence"->"系统库缺少核对录屏实现所需的信息，本次跳过录屏修复。";
+    case "ambiguous_layout"->"找到多处录屏增益判断，无法确认生效位置。本次跳过录屏修复。";
+    case "brightness_fields_differ","display_layout_differs"->"录屏的显示参数与已适配版本不同，本次跳过录屏修复。";
+    default->"未识别这版系统的录屏增益处理方式。本次仅修补截屏。";
+   });
   }
  }
  private static PatchChoice.Site choose(Log log,List<PatchChoice.Site> sites)throws Exception{

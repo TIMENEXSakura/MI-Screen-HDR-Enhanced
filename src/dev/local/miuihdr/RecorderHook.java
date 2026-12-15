@@ -19,9 +19,9 @@ final class RecorderHook {
     static volatile String phase="loaded", detail="", actual="idle";
     static volatile boolean compatible;
     static volatile String audioStatus="";
-    static volatile boolean audioSync,efficientVideo,extreme;
+    static volatile boolean audioSync,efficientVideo,extreme,advanced;
     static volatile String syncKey="";
-    static volatile int measured=Integer.MIN_VALUE,referenceLag=-1;
+    static volatile int measured=Integer.MIN_VALUE;
     private static final Map<Object,Session> sessions=Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<Object> configuring=new ThreadLocal<>();
     private static final ScheduledExecutorService monitor=Executors.newSingleThreadScheduledExecutor(r -> {Thread t=new Thread(r,"mi-hdr-recorder-status");t.setDaemon(true);return t;});
@@ -102,7 +102,7 @@ final class RecorderHook {
                     Context owner=RecorderContext.owner(c.thisObject);
                     if(owner!=null){context=owner;RecorderCommunication.start(owner,process);}
                 }catch(Throwable e){HookRuntime.log("Recorder owner context unavailable: "+e);}
-                audioSync=false;efficientVideo=false;extreme=false;syncKey="";measured=Integer.MIN_VALUE;referenceLag=-1;audioStatus="";
+                audioSync=false;efficientVideo=false;extreme=false;advanced=false;syncKey="";measured=Integer.MIN_VALUE;audioStatus="";
                 configuring.set(c.thisObject);phase="prepared";detail="";RecorderCommunication.ping();}
             @Override protected void after(HookRuntime.Call c){configuring.remove();if(c.hasThrowable()){phase="error";detail="小米录屏准备失败："+detail;}RecorderCommunication.ping();}
         });
@@ -121,16 +121,16 @@ final class RecorderHook {
                 efficientVideo=options.getBoolean("efficient_video",true);
                 Object recorder=configuring.get();
                 boolean vk="vulkan".equals(options.getString("backend"));
-                extreme=audioSync&&options.getBoolean("extreme_sync",false);
-                if(!extreme&&!vk)return;
+                advanced=audioSync&&options.getBoolean("advanced_sync",false);
+                extreme=audioSync&&!advanced&&options.getBoolean("extreme_sync",false);
+                if(!advanced&&!vk)return;
                 int rate;
                 try{rate=(Integer)fps.invoke(settings.get(recorder));}
                 catch(Throwable e){if(vk)throw e;return;}
-                if(extreme){
+                if(advanced){
                     try{
                         syncKey=SyncRoute.key(app,vk?"vulkan":"gles",rate,width.getInt(c.thisObject),height.getInt(c.thisObject));
                         String table=options.getString(SyncFit.TABLE,"");
-                        referenceLag=SyncFit.reference(table,syncKey);
                         measured=SyncFit.find(table,syncKey);
                     }catch(Exception ignored){syncKey="";}
                 }

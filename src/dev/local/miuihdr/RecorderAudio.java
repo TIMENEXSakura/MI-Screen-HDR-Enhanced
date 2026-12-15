@@ -143,6 +143,8 @@ final class RecorderAudio {
                 catch(InterruptedException e){Thread.currentThread().interrupt();}
             }
         });
+        try{RecorderReserve.install(d.method(cl,"audioInit",null));}
+        catch(Throwable ignored){HookRuntime.log("Recording buffer reserve unavailable");}
         installed=true;
     }
 
@@ -151,7 +153,8 @@ final class RecorderAudio {
         final MediaCodec codec;
         final AudioRecord tap;
         final CaptureClock clock;
-        boolean precise;
+        final int capacity;
+        boolean precise,advanced;
         String profile="";
         int setting;
         final AudioTimestamp stamp=new AudioTimestamp();
@@ -170,7 +173,8 @@ final class RecorderAudio {
         int packets,reads,retries,peak,priming;
         Session(Object o,AudioRecord a,MediaCodec c) {
             owner=o;tap=a;codec=c;
-            clock=new CaptureClock(a.getSampleRate(),a.getBufferSizeInFrames());
+            capacity=a.getBufferSizeInFrames();
+            clock=new CaptureClock(a.getSampleRate(),capacity);
             fifo=new PcmFifo(a.getSampleRate()*BYTES*2);
         }
         void frame(long normalized){
@@ -217,13 +221,16 @@ final class RecorderAudio {
             long t=now();
             readFrames+=bytes/BYTES;reads++;
             // Read after video initialization. Freeze profile with the first packet.
-            if(clock.start<0&&RecorderHook.extreme){
-                precise=true;
-                profile=RecorderHook.syncKey;
-                setting=RecorderHook.measured;
-                clock.precise(setting,RecorderHook.referenceLag);
+            if(clock.start<0){
+                advanced=RecorderHook.advanced;
+                precise=RecorderHook.extreme&&!advanced;
+                if(advanced){
+                    profile=RecorderHook.syncKey;
+                    setting=RecorderHook.measured;
+                    clock.fixed(setting);
+                }else if(precise)clock.dynamic();
             }
-            if(precise||reads<16||reads%4==0){
+            if(clock.observeRead(reads)){
                 int rc=tap.getTimestamp(stamp,AudioTimestamp.TIMEBASE_BOOTTIME);
                 clock.observe(readFrames,t,rc==AudioRecord.SUCCESS?stamp.framePosition:0,rc==AudioRecord.SUCCESS?stamp.nanoTime/1000:0);
             }
@@ -240,15 +247,17 @@ final class RecorderAudio {
             // not scan for nonzero PCM: a deliberately silent opening is valid.
             long skip=Math.min(fifo.size()/BYTES,Math.max(0L,clock.start-discarded));
             if(skip>0){fifo.discard((int)skip*BYTES);discarded+=skip;}
-            long deadline=now()+14000;
+            long deadline=now()+6000;
+            boolean drained=false;
             while(running.getBoolean(owner)&&now()<deadline){
                 long limit=endFrame;
                 boolean flush=submitted>=limit;
                 if(outputFrames>=limit)break;
-                if(flush?padding>=4:fifo.size()<AAC*BYTES){drain.invoke(owner);break;}
-                int index=codec.dequeueInputBuffer(2200);
+                if(flush?padding>=4:fifo.size()<AAC*BYTES){if(!drained)drain.invoke(owner);break;}
+                int index=codec.dequeueInputBuffer(1000);
                 if(index<0){
-                    retries++;drain.invoke(owner);
+                    retries++;drain.invoke(owner);drained=true;
+                    if(!flush&&fifo.size()<=AAC*BYTES*2)break;
                     continue;
                 }
                 ByteBuffer in=codec.getInputBuffer(index);
@@ -262,10 +271,10 @@ final class RecorderAudio {
                 if(flush)padding++;
                 else{submitted+=AAC;fifo.discard(AAC*BYTES);}
                 pts.setLong(owner,time);
-                drain.invoke(owner);
+                drain.invoke(owner);drained=true;
             }
             if(reads%44==0||reads==12)report();
-            if(reads==12)RecorderCommunication.ping();
+            if(reads==12&&advanced)RecorderCommunication.ping();
         }
         void packet(HookRuntime.Call c)throws Exception{
             MediaCodec.BufferInfo data=(MediaCodec.BufferInfo)info.get(owner);
@@ -281,14 +290,15 @@ final class RecorderAudio {
             outputFrames+=AAC;packets++;previous=time;
         }
         void report(){
-            String label=precise&&clock.timestamped?
-                (setting==Integer.MIN_VALUE?"极限模式 · 未校准":clock.calibrated?"极限模式 · 已校准":"极限模式 · 本次未采用校准值")
+            String label=precise?"极限模式 · 动态同步":advanced?
+                (setting==Integer.MIN_VALUE?"高级校准 · 未设置偏移":clock.calibrated?
+                "高级校准 · 声音"+(clock.applied<0?"延后 ":"提前 ")+SyncFit.label(clock.applied):"高级校准 · 本次未采用校准值")
                 :"系统声音已按采样时钟对齐";
             RecorderHook.audioStatus=(packets==0?"沿用系统录音设置":clock.timestamped?label:"系统声音已按读取时间对齐")+
-                "|profile="+(precise&&clock.timestamped&&packets>0?profile:"")+" applied="+clock.applied+" pcm="+readFrames+" start="+clock.start+" lag="+clock.transport+" submitted="+submitted+
+                "|profile="+(advanced&&clock.timestamped&&packets>0?profile:"")+" applied="+clock.applied+" pcm="+readFrames+" start="+clock.start+" lag="+clock.transport+" submitted="+submitted+
                 " packets="+packets+" retries="+retries+" skips="+clock.rejected+" gaps="+clock.losses+
                 " adjust="+clock.correction+" peak="+peak+" base="+(videoBase-begin)+" first="+(videoStart-begin)+
-                " warm="+priming+" frames="+fifo.size()/BYTES+" stop="+stopWait+" last="+videoEndUs+
+                " capacity="+capacity+" warm="+priming+" frames="+fifo.size()/BYTES+" stop="+stopWait+" last="+videoEndUs+
                 " limit="+(endFrame==Long.MAX_VALUE?-1:endFrame)+" flush="+padding;
         }
     }

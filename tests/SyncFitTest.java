@@ -2,11 +2,11 @@ package dev.local.miuihdr;
 public class SyncFitTest {
     static void check(boolean condition){if(!condition)throw new AssertionError();}
     static CaptureClock clock(int us){
-        CaptureClock c=new CaptureClock(44100,3584);c.precise(us);
+        CaptureClock c=new CaptureClock(44100,3584);c.fixed(us);
         for(int n=1;n<7;n++){
             long count=n*1024L,p=count+2048,t=1000000+c.micros(p);
             c.observe(count,t+30,p,t);
-            check(c.anchor(1110000,false)==(n==6));
+            check(c.anchor(1110000,false)==(n>=4));
         }
         return c;
     }
@@ -33,9 +33,9 @@ public class SyncFitTest {
         }
         for(int i=0;i<10;i++)video[i]=sound[i]-230000;
         try{SyncFit.measure(video,sound,0);throw new AssertionError();}catch(IllegalArgumentException expected){}
-        String table=SyncFit.store(data,vk,64900,0);
-        check(SyncFit.reference(table,vk)==0&&SyncFit.find(table,vk)==64900);
-        check(SyncFit.reference(table,gl)==-1);
+        String table="vulkan.120.abc=64900@0,gles.120.abc=-4700";
+        check(SyncFit.find(table,vk)==64900);
+        check(SyncFit.find(table,gl)==-4700);
         java.util.ArrayList<Long> bursts=new java.util.ArrayList<>();
         for(int rate:new int[]{44100,48000}){
             bursts.clear();
@@ -57,12 +57,34 @@ public class SyncFitTest {
         check(clock(200000).start-a.start==8820);
         check(clock(65000).calibrated&&clock(65000).applied==65000);
         check(!clock(200001).calibrated);
-        CaptureClock depth=new CaptureClock(44100,3584);depth.precise(65000,0);
+        CaptureClock depth=new CaptureClock(44100,3584);depth.fixed(80272);
         for(int n=1;n<=6;n++){
             long count=n*1024L,p=count+2048,t=1000000+depth.micros(p);
             depth.observe(count,t+30,p,t);
         }
-        check(depth.anchor(1110000,false)&&depth.calibrated&&depth.applied==18561);
+        check(depth.anchor(1110000,false)&&depth.calibrated&&depth.applied==80272);
+        check(depth.transport==46439&&depth.start==depth.frames(110000+46439+80272));
+        check(fit.withBase(12000).applied()==12000+fit.residual());
+        check(fit.withBase(12000).withBase(12000).applied()==12000+fit.residual());
+        CaptureClock dynamic=new CaptureClock(44100,44100);
+        dynamic.fixed(80272);dynamic.dynamic();
+        for(int n=1;n<=6;n++){
+            long r=n*1024L,p=r+2048,t=1000000+dynamic.micros(p);
+            dynamic.observe(r,t+30,p,t);
+            check(dynamic.anchor(1110000,false)==(n==6));
+        }
+        check(dynamic.start==a.start&&!dynamic.calibrated&&dynamic.applied==0);
+        CaptureClock stalled=clock(80272);
+        for(int n=7;n<180;n++){
+            long r=n*1024L,p=r+2048,t=1000000+stalled.micros(p);
+            long backlog=Math.max(0L,715000L-(n-7)*23000L);
+            stalled.observe(r,t+backlog,p,t);
+            stalled.nextPacket((n-7L)*1024);
+        }
+        check(stalled.losses==0&&Math.abs(stalled.correction)<300);
+        System.out.println("PASS draining a 715 ms temporary backlog causes no permanent clock jump");
+        b=dynamic;
+        System.out.println("PASS baseline + 80272 us independently of queue depth, no repeated addition, dynamic mode independent");
         long prev=-1;
         for(int n=7;n<9000;n++){
             long r=n*1024L,p=r+2048,t=1000000+b.micros(p)+n*2;

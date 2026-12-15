@@ -9,7 +9,7 @@ namespace {
 void check(VkResult result,const char* operation) {
     if(result!=VK_SUCCESS) throw std::runtime_error(std::string(operation)+": VkResult="+std::to_string(result));
 }
-struct Imported { VkImage image=VK_NULL_HANDLE; VkDeviceMemory memory=VK_NULL_HANDLE; AHardwareBuffer* buffer=nullptr; };
+struct Imported { VkFormat format=VK_FORMAT_UNDEFINED; VkImage image=VK_NULL_HANDLE; VkDeviceMemory memory=VK_NULL_HANDLE; AHardwareBuffer* buffer=nullptr; };
 struct Frame { VkCommandBuffer command=VK_NULL_HANDLE; VkFence fence=VK_NULL_HANDLE; VkSemaphore available=VK_NULL_HANDLE; bool submitted=false; ImagePtr input=imagePtr(); };
 class Vulkan final: public Renderer {
     VkInstance instance=VK_NULL_HANDLE;
@@ -21,6 +21,7 @@ class Vulkan final: public Renderer {
     VkQueue queue=VK_NULL_HANDLE;
     uint32_t family=0, frame=0;
     VkExtent2D extent{};
+    VkFormat encoderFormat=VK_FORMAT_UNDEFINED;
     std::vector<VkImage> outputs;
     std::vector<VkSemaphore> complete;
     Frame frames[2];
@@ -40,7 +41,7 @@ class Vulkan final: public Renderer {
         require(format.format!=VK_FORMAT_UNDEFINED && (format.formatFeatures&VK_FORMAT_FEATURE_BLIT_SRC_BIT),"RGBA input cannot be blitted by Vulkan; no GLES fallback");
         AHardwareBuffer_Desc desc{}; AHardwareBuffer_describe(buffer,&desc);
         require(desc.layers==1 && desc.width && desc.height,"Unsupported hardware buffer dimensions");
-        auto& entry=cache[buffer]; entry.buffer=buffer; AHardwareBuffer_acquire(buffer);
+        auto& entry=cache[buffer]; entry.format=format.format; entry.buffer=buffer; AHardwareBuffer_acquire(buffer);
         VkExternalMemoryImageCreateInfo external{VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
         external.handleTypes=VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID;
         VkImageCreateInfo image{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO}; image.pNext=&external;
@@ -86,13 +87,13 @@ public:
             for(uint32_t i=0;i<n;i++) {
                 VkBool32 present=false; check(vkGetPhysicalDeviceSurfaceSupportKHR(candidate,i,surface,&present),"encoder present support");
                 if(present && (families[i].queueFlags&VK_QUEUE_GRAPHICS_BIT)) {
-                    physical=candidate; family=i; description=std::string(props.deviceName)+" / Vulkan "+std::to_string(VK_VERSION_MAJOR(props.apiVersion))+"."+std::to_string(VK_VERSION_MINOR(props.apiVersion))+" / AHB import + GPU blit + encoder WSI"; break;
+                    physical=candidate; family=i; description=std::string(props.deviceName)+" / Vulkan "+std::to_string(VK_VERSION_MAJOR(props.apiVersion))+"."+std::to_string(VK_VERSION_MINOR(props.apiVersion))+" / AHB import + copy/blit + encoder WSI"; break;
                 }
             }
             if(physical) break;
         }
         require(physical!=VK_NULL_HANDLE,"Missing Vulkan 1.1, encoder WSI, AHB, foreign-queue or display-timing support; no GLES fallback");
-        float priority=1; VkDeviceQueueCreateInfo qc{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}; qc.queueFamilyIndex=family; qc.queueCount=1; qc.pQueuePriorities=&priority;
+        float priority=0.5f; VkDeviceQueueCreateInfo qc{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}; qc.queueFamilyIndex=family; qc.queueCount=1; qc.pQueuePriorities=&priority;
         VkDeviceCreateInfo dc{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO}; dc.queueCreateInfoCount=1; dc.pQueueCreateInfos=&qc; dc.enabledExtensionCount=4; dc.ppEnabledExtensionNames=extensions;
         check(vkCreateDevice(physical,&dc,nullptr,&device),"create Vulkan device"); vkGetDeviceQueue(device,family,0,&queue);
         bufferProperties=reinterpret_cast<PFN_vkGetAndroidHardwareBufferPropertiesANDROID>(vkGetDeviceProcAddr(device,"vkGetAndroidHardwareBufferPropertiesANDROID"));
@@ -114,7 +115,7 @@ public:
         require(found,"No SDR RGBA Vulkan encoder surface format");
         uint32_t images=std::max(3u,caps.minImageCount); if(caps.maxImageCount) images=std::min(images,caps.maxImageCount);
         VkSwapchainCreateInfoKHR sc{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR}; sc.surface=surface; sc.minImageCount=images;
-        sc.imageFormat=format.format; sc.imageColorSpace=format.colorSpace; sc.imageExtent=extent; sc.imageArrayLayers=1;
+        encoderFormat=format.format; sc.imageFormat=format.format; sc.imageColorSpace=format.colorSpace; sc.imageExtent=extent; sc.imageArrayLayers=1;
         sc.imageUsage=VK_IMAGE_USAGE_TRANSFER_DST_BIT; sc.imageSharingMode=VK_SHARING_MODE_EXCLUSIVE; sc.preTransform=VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
         sc.compositeAlpha=(caps.supportedCompositeAlpha&VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR)?VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR:VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
         require(caps.supportedCompositeAlpha&sc.compositeAlpha,"Encoder surface alpha mode unsupported");
@@ -134,7 +135,15 @@ public:
         }
     }
     void render(ImagePtr input,int64_t timestamp) override {
-        Frame& f=frames[frame%2]; wait(f); f.input=std::move(input);
+        Frame& f=frames[frame%2]; wait(f);
+        // A delayed encoder may hold us in acquire/present. Return the
+        // previous camera-independent display buffer before that wait.
+        Frame& prev=frames[(frame+1)%2];
+        if(prev.submitted&&vkGetFenceStatus(device,prev.fence)==VK_SUCCESS){
+            prev.submitted=false;
+            prev.input.reset();
+        }
+        f.input=std::move(input);
         AHardwareBuffer* buffer=nullptr; require(AImage_getHardwareBuffer(f.input.get(),&buffer)==AMEDIA_OK && buffer,"Vulkan input has no hardware buffer");
         Imported& source=imported(buffer); AImageCropRect crop{};
         require(AImage_getCropRect(f.input.get(),&crop)==AMEDIA_OK,"Missing input crop");
@@ -148,10 +157,21 @@ public:
         VkImageMemoryBarrier before[]={barrier(source.image,VK_IMAGE_LAYOUT_GENERAL,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,0,VK_ACCESS_TRANSFER_READ_BIT,VK_QUEUE_FAMILY_FOREIGN_EXT,family),
             barrier(outputs[index],VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,0,VK_ACCESS_TRANSFER_WRITE_BIT)};
         vkCmdPipelineBarrier(f.command,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,0,0,nullptr,0,nullptr,2,before);
-        VkImageBlit blit{}; blit.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1}; blit.dstSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
-        blit.srcOffsets[0]={crop.left,crop.top,0}; blit.srcOffsets[1]={crop.right,crop.bottom,1};
-        blit.dstOffsets[1]={static_cast<int32_t>(extent.width),static_cast<int32_t>(extent.height),1};
-        vkCmdBlitImage(f.command,source.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,outputs[index],VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&blit,VK_FILTER_NEAREST);
+        if(source.format==encoderFormat &&
+           crop.right-crop.left==static_cast<int32_t>(extent.width) &&
+           crop.bottom-crop.top==static_cast<int32_t>(extent.height)){
+            VkImageCopy copy{};
+            copy.srcSubresource=copy.dstSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
+            copy.srcOffset={crop.left,crop.top,0};
+            copy.extent={extent.width,extent.height,1};
+            vkCmdCopyImage(f.command,source.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           outputs[index],VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&copy);
+        }else{
+            VkImageBlit blit{}; blit.srcSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1}; blit.dstSubresource={VK_IMAGE_ASPECT_COLOR_BIT,0,0,1};
+            blit.srcOffsets[0]={crop.left,crop.top,0}; blit.srcOffsets[1]={crop.right,crop.bottom,1};
+            blit.dstOffsets[1]={static_cast<int32_t>(extent.width),static_cast<int32_t>(extent.height),1};
+            vkCmdBlitImage(f.command,source.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,outputs[index],VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,1,&blit,VK_FILTER_NEAREST);
+        }
         VkImageMemoryBarrier after[]={barrier(source.image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,VK_IMAGE_LAYOUT_GENERAL,VK_ACCESS_TRANSFER_READ_BIT,0,family,VK_QUEUE_FAMILY_FOREIGN_EXT),
             barrier(outputs[index],VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,VK_ACCESS_TRANSFER_WRITE_BIT,0)};
         vkCmdPipelineBarrier(f.command,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,0,0,nullptr,0,nullptr,2,after);

@@ -41,13 +41,18 @@ final class RecorderSettings {
                 if(!(request.get(key) instanceof Boolean))throw new IllegalArgumentException("录屏选项格式不正确");
                 edit.putBoolean(key,request.getBoolean(key));
             }
+            if(request.getBoolean("advanced_sync")&&request.getBoolean("extreme_sync"))
+                throw new IllegalArgumentException("只能选择一种同步方式");
+            if(request.getBoolean("advanced_sync"))edit.putBoolean("extreme_sync",false);
+            if(request.getBoolean("extreme_sync"))edit.putBoolean("advanced_sync",false);
             if(request.getBoolean("clear_sync"))edit.remove(SyncFit.TABLE);
             if(request.containsKey("sync_key")){
                 String key=request.getString("sync_key","");
                 if(!key.startsWith(prefs.getString("backend","gles")+"."))throw new IllegalArgumentException("录屏模式已更改");
-                edit.putString(SyncFit.TABLE,SyncFit.store(prefs.getString(SyncFit.TABLE,""),key,request.getInt("sync_us",Integer.MIN_VALUE),request.getInt("sync_lag",-1)));
+                edit.putString(SyncFit.TABLE,SyncFit.store(prefs.getString(SyncFit.TABLE,""),key,request.getInt("sync_us",Integer.MIN_VALUE)));
             }
             if(!edit.commit())throw new IllegalStateException("录屏设置未能保存，请重试");
+            if(request.getBoolean("clear_sync"))context.getSharedPreferences("sync_markers",Context.MODE_PRIVATE).edit().clear().apply();
             return read(context);
         }
     }

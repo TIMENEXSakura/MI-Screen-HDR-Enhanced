@@ -22,22 +22,9 @@ final class SyncFit {
         }
         return Integer.MIN_VALUE;
     }
-    static int reference(String table,String key){
-        if(find(table,key)==Integer.MIN_VALUE)return -1;
-        for(String row:table.split(",")){
-            if(!row.startsWith(key+"=")||row.indexOf('@')<0)continue;
-            try{
-                int lag=Integer.parseInt(row.substring(row.indexOf('@')+1));
-                return lag>=0&&lag<=LIMIT?lag:-1;
-            }catch(NumberFormatException ignored){}
-        }
-        return -1;
-    }
-    static String store(String table,String key,int us){return store(table,key,us,-1);}
-    static String store(String table,String key,int us,int reference){
+    static String store(String table,String key,int us){
         if(!keyOk(key)||us < -LIMIT||us>LIMIT)throw new IllegalArgumentException("校准数据超出范围");
         StringBuilder result=new StringBuilder(key+"="+us);
-        if(reference>=0&&reference<=LIMIT)result.append('@').append(reference);
         int rows=1;
         for(String row:table.split(",")){
             if(rows>=12)break;
@@ -59,7 +46,13 @@ final class SyncFit {
         Arrays.sort(sorted);
         return (sorted[n/2]+sorted[(n-1)/2])/2;
     }
-    record Estimate(int residual,int applied,int count,int spread,String details){}
+    record Estimate(int residual,int applied,int count,int spread,String details){
+        Estimate withBase(int recordedBase){
+            long total=(long)recordedBase+residual;
+            if(Math.abs(total)>LIMIT)throw new IllegalArgumentException("叠加后超过 200 ms，请重新核对录屏");
+            return new Estimate(residual,(int)total,count,spread,details);
+        }
+    }
     static Estimate measure(long[] video,long[] audio,int previous){
         // The first bright video frame of EACH flash is time zero for
         // that pair. Check the visual cadence independently of audio.

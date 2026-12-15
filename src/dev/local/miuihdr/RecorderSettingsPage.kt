@@ -55,7 +55,11 @@ internal fun RecorderSettingsPage() {
                         when (option) {
                             "timeout_ms" -> putInt(option, selected.toInt())
                             "timeout_fatal" -> putBoolean(option, selected == "stop")
-                            "audio_sync", "extreme_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
+                            "sync_mode" -> {
+                                putBoolean("advanced_sync", selected == "advanced")
+                                putBoolean("extreme_sync", selected == "extreme")
+                            }
+                            "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
                             else -> putString(option, selected)
                         }
                     })
@@ -85,13 +89,26 @@ internal fun RecorderSettingsPage() {
                     save("audio_sync", if (it) "on" else "off")
                 }
                 if (s.getBoolean("audio_sync", true)) {
-                    val extreme = s.getBoolean("extreme_sync", false)
-                    RecorderSwitch("极限模式", "更频繁地读取采样时间。可用一段测试录屏校准剩余偏差。", extreme, enabled) {
-                        save("extreme_sync", if (it) "on" else "off")
+                    val mode = when {
+                        s.getBoolean("advanced_sync") -> "advanced"
+                        s.getBoolean("extreme_sync") -> "extreme"
+                        else -> "normal"
                     }
-                    if (extreme) {
+                    val summary = when (mode) {
+                        "advanced" -> "高级校准 · 在普通同步上叠加固定偏移"
+                        "extreme" -> "极限模式 · 录制时动态校正，无需校准"
+                        else -> "普通 · 按首帧和声音采样时间对齐"
+                    }
+                    RecorderChoice("同步方式", summary, enabled) { open("sync_mode", mode) }
+                    if (mode == "advanced") {
                         val entries = s.getString("sync_profiles", "").split(",").filter { it.startsWith(if (vulkan) "vulkan." else "gles.") }
-                        RecorderChoice("音画校准", if (entries.isEmpty()) "未校准 · 约 15 秒" else "此模式已保存 ${entries.size} 组校准数据", enabled) {
+                        val saved = entries.mapNotNull { row ->
+                            val us = row.substringAfter("=").substringBefore("@").toIntOrNull() ?: return@mapNotNull null
+                            val fps = row.split(".").getOrNull(1) ?: return@mapNotNull null
+                            val shift = when { us > 0 -> "提前"; us < 0 -> "延后"; else -> "偏移" }
+                            "$fps 帧 · 声音$shift ${SyncFit.label(us)}"
+                        }
+                        RecorderChoice("高级校准", if (saved.isEmpty()) "录一次测试视频即可，下次自动沿用" else saved.joinToString("，"), enabled) {
                             context.startActivity(android.content.Intent(context, SyncActivity::class.java))
                         }
                         if (s.getString("sync_profiles", "").isNotEmpty()) {
@@ -145,12 +162,13 @@ internal fun RecorderSettingsPage() {
     } else if (dialog.isNotEmpty()) {
         val option = dialog
         val options = when (option) {
+            "sync_mode" -> listOf("normal" to "普通", "advanced" to "高级校准（固定偏移）", "extreme" to "极限模式（动态采集）")
             "backend" -> listOf("gles" to "OpenGL ES（小米原生）", "vulkan" to "Vulkan（实验）")
             "system" -> listOf("default" to "系统默认", "gles" to "OpenGL ES", "vulkan" to "Vulkan")
             else -> listOf("500" to "0.5 秒", "1000" to "1 秒", "2000" to "2 秒（默认）", "5000" to "5 秒", "10000" to "10 秒")
         }
-        WindowBlurDialog(title = when (option) { "backend" -> "录屏模式"; "system" -> "合成方式"; else -> "画面等待上限" },
-            text = when (option) { "system" -> "此设置影响整个系统，重启手机后生效。"; "backend" -> "下次录屏生效。"; else -> "超过这个时间仍未收到新画面时，按超时设置处理。" },
+        WindowBlurDialog(title = when (option) { "sync_mode" -> "同步方式"; "backend" -> "录屏模式"; "system" -> "合成方式"; else -> "画面等待上限" },
+            text = when (option) { "sync_mode" -> "高级校准只需录一次。极限模式在录制中自动调整，不使用校准值。"; "system" -> "此设置影响整个系统，重启手机后生效。"; "backend" -> "下次录屏生效。"; else -> "超过这个时间仍未收到新画面时，按超时设置处理。" },
             confirmText = "保存", dismissText = "取消", confirmEnabled = if (option == "system") systemEnabled else enabled,
             content = {
                 Column(Modifier.selectableGroup()) {

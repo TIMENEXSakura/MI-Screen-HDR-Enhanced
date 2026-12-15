@@ -15,19 +15,25 @@ final class CaptureClock {
     int rejected,losses;
     boolean timestamped;
     private boolean precise;
-    private int calibration;
+    private int calibration=Integer.MIN_VALUE;
     int applied;
     boolean calibrated;
-    private int referenceLag=-1;
     private long filtered;
-    void precise(int us){precise(us,-1);}
-    void precise(int us,int reference){
-        if(start>=0)return;
-        precise=true;
-        calibration=us>=-SyncFit.LIMIT&&us<=SyncFit.LIMIT?us:Integer.MIN_VALUE;
-        referenceLag=reference>=0&&reference<=SyncFit.LIMIT?reference:-1;
+    void dynamic(){
+        if(start<0){precise=true;calibration=Integer.MIN_VALUE;}
     }
-
+    void fixed(int us){
+        if(start>=0)return;
+        precise=false;
+        calibration=us>=-SyncFit.LIMIT&&us<=SyncFit.LIMIT?us:Integer.MIN_VALUE;
+    }
+    boolean observeRead(int reads){
+        // Only dynamic mode samples more frequently, and only while settling
+        // or rechecking a change. Keep clock calls off the hot path otherwise.
+        if(reads<16)return true;
+        if(!precise)return reads%4==0;
+        return reads%((persistent>0||reads<64)?2:4)==0;
+    }
     CaptureClock(int rate,int buffer) {
         if(rate<8000||rate>192000||buffer<=0)throw new IllegalArgumentException();
         this.rate=rate;this.buffer=buffer;
@@ -50,7 +56,7 @@ final class CaptureClock {
         // Exclude the startup extrapolation (one partially filled mix period).
         if(read<AAC*2)return;
         long estimate=time-micros(position);
-        origins[write]=estimate;heads[write]=Math.max(0,Math.min(buffer,position-read));
+        origins[write]=estimate;heads[write]=Math.max(0,Math.min(Math.min(buffer,2*AAC),position-read));
         arrivals[write]=wall;
         write=(write+1)%origins.length;
         count=Math.min(count+1,origins.length);
@@ -72,7 +78,13 @@ final class CaptureClock {
             }else origin=delta;
         }
         long missing=wallDelta-origin-step;
-        if(missing>Math.max(35000,micros(AAC)*3/2)){
+        // A delayed encoder can leave a large backlog in the capture ring.
+        // Do not turn it into a permanent timestamp jump while the reader
+        // can still catch up. Require the recent read times to settle.
+        long oldest=Long.MAX_VALUE,newest=Long.MIN_VALUE;
+        for(int i=0;i<count;i++){oldest=Math.min(oldest,arrivals[i]);newest=Math.max(newest,arrivals[i]);}
+        boolean stable=newest-oldest<micros(AAC);
+        if(missing>Math.max(35000,micros(AAC)*3/2)&&stable){
             if(++persistent>=5){
                 step+=Math.min(missing,2_000_000L);losses++;persistent=0;
             }
@@ -90,13 +102,11 @@ final class CaptureClock {
         // Calibrate the PCM read boundary, never the PTS of a finished file.
         // Require a stable hardware clock and enough pre-roll for early audio.
         long raw=videoUs-base+transport;
-        if(precise&&timestamped&&calibration!=Integer.MIN_VALUE){
-            // Hardware queue depth is already part of raw. Account for the
-            // depth at calibration so that it is never compensated twice.
-            long target=calibration+(referenceLag<0?0:referenceLag-transport);
-            if(Math.abs(target)<=SyncFit.LIMIT&&raw+target>=0){
-                applied=(int)target;calibrated=true;
-            }
+        // The calibrated residual is additional to the complete normal
+        // anchor. Queue depth has already been included in raw, exactly once.
+        if(!precise&&timestamped&&calibration!=Integer.MIN_VALUE&&raw+calibration>=0){
+            applied=calibration;
+            calibrated=true;
         }
         start=frames(Math.max(0,raw+applied));
         return true;

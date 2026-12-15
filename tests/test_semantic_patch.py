@@ -105,3 +105,26 @@ with tempfile.TemporaryDirectory() as tmp:
     check('reject duplicate implementation',fixture(duplicate=True),False)
     data=bytearray(fixture());struct.pack_into('<Q',data,0xe18+16,0xffffffffffffffff);check('reject invalid symbol range',data,False)
     print('ALL PASS',passed)
+
+    # Pick either of two sites and prove that only the chosen word changed.
+    import hashlib
+    dup=fixture(duplicate=True)
+    source=tmp/'multi.so';source.write_bytes(dup)
+    output=tmp/'selected.so';restored=tmp/'restored.so'
+    scan=subprocess.run([exe,'scan',source],capture_output=True,text=True,check=True)
+    assert 'SCAN_SHA256='+hashlib.sha256(dup).hexdigest() in scan.stdout
+    assert event(scan.stdout,'PATCH_SCAN')['decision']=='choose'
+    for pick,other in [(0x38c,0x48c),(0x48c,0x38c)]:
+        selector='--site='+hex(pick)
+        subprocess.run([exe,'patch',source,output,selector],capture_output=True,check=True)
+        result=output.read_bytes()
+        assert result[:pick]==dup[:pick] and result[pick:pick+4]!=dup[pick:pick+4] and result[pick+4:]==dup[pick+4:]
+        assert subprocess.run([exe,'patch',output,restored,'--site='+hex(other)],capture_output=True).returncode!=0
+        assert not restored.exists()
+        subprocess.run([exe,'restore',output,restored,selector],capture_output=True,check=True)
+        assert restored.read_bytes()==dup
+        restored.unlink()
+    for invalid in ['0x38d','0x1','0x38c1','-1','0x38cj','']:
+        assert subprocess.run([exe,'patch',source,restored,'--site='+invalid],capture_output=True).returncode!=0
+        assert not restored.exists()
+    print('PASS select either validated site, exact restore, no stacking, no arbitrary offsets')

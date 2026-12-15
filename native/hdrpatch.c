@@ -1,5 +1,5 @@
 /* Generic validated clamp patch plus fingerprint-locked RGB gainmap repair.
- * Missing/ambiguous clamp sequences never produce output. Private RGB shader
+ * Multiple matches require an explicit, revalidated site. Private RGB shader
  * replacement is restricted to the complete audited library fingerprint. */
 #include <elf.h>
 #include <errno.h>
@@ -105,7 +105,17 @@ static void log_symbol(const unsigned char *data,size_t size,const Elf64_Ehdr *e
 }
 int main(int argc,char **argv){
  setvbuf(stdout,NULL,_IOLBF,0);
- int probe=argc==3&&!strcmp(argv[1],"probe");
+ int scan=argc==3&&!strcmp(argv[1],"scan");
+ int probe=argc>1&&(scan||!strcmp(argv[1],"probe"));
+ int chosen=0;
+ size_t requested=0;
+ if(!scan&&argc==(probe?4:5)){
+  const char *arg=argv[--argc];
+  if(strncmp(arg,"--site=0x",9)||!arg[9]||strlen(arg)>17||strspn(arg+9,"0123456789abcdef")!=strlen(arg+9))
+   return fail("invalid site selector");
+  requested=(size_t)strtoul(arg+9,NULL,16);chosen=1;
+ }
+ if(probe&&argc!=3)return fail("usage: hdrpatch probe input [--site=0x...]");
  if(!probe&&(argc!=4||(strcmp(argv[1],"patch")&&strcmp(argv[1],"restore"))))return fail("usage: hdrpatch probe input | patch|restore input output");
  printf("ELF_INPUT path=");log_value(argv[2]);printf(" operation=%s address_space=file_and_elf_virtual\n",argv[1]);
  FILE *in=fopen(argv[2],"rb");if(!in)return fail("cannot read input");
@@ -129,10 +139,12 @@ int main(int argc,char **argv){
  if(eh.e_ident[EI_CLASS]!=ELFCLASS64||eh.e_ident[EI_DATA]!=ELFDATA2LSB||eh.e_machine!=EM_AARCH64){free(data);return fail("unsupported ELF architecture (requires ELF64 AArch64); original retained");}
  if(eh.e_type!=ET_DYN||eh.e_phentsize!=sizeof(Elf64_Phdr)||eh.e_phoff>size||(uint64_t)eh.e_phnum*sizeof(Elf64_Phdr)>size-eh.e_phoff){free(data);return fail("unsupported or malformed ELF");}
  log_build_id(data,size,&eh);
- puts("正在定位：检查原有精确特征码及截屏函数内的指令数据流，只接受唯一匹配；legacy-exact=精确特征码，symbol-dataflow=函数符号与指令数据流。");
+ puts("正在定位：检查原有精确特征码及截屏函数内的指令数据流，多处匹配需要确认；legacy-exact=精确特征码，symbol-dataflow=函数符号与指令数据流。");
  puts("代码区域：仅扫描可执行 PT_LOAD 段。file_offset/file_end=文件偏移范围；elf_va/elf_va_end=ELF 虚拟地址范围，elf_mem_end=内存段末端；这些不是进程运行地址。范围末端不含。");
  puts("PATCH_STAGE phase=scan status=started checks=legacy_fingerprint_and_capture_symbol_dataflow");
- size_t match=0,count=0;uint32_t restore_word=0,patch_word=0;const char *method="";
+ size_t sites[32],count=0,match=0,modified=0;
+ int selected=0;
+ uint32_t restore_word=0,patch_word=0;const char *method="";
  for(unsigned n=0;n<eh.e_phnum;n++){
   Elf64_Phdr ph;memcpy(&ph,data+eh.e_phoff+n*sizeof(ph),sizeof(ph));
   if(ph.p_type!=PT_LOAD||!(ph.p_flags&PF_X))continue;
@@ -153,15 +165,48 @@ int main(int argc,char **argv){
        &&!in_capture_function(data,size,&eh,i,sizeof(prefix)+4+sizeof(suffix))){
      printf("PATCH_REJECT file_offset=0x%zx reason=unrelated_function\n",i+sizeof(prefix));continue;
     }
-    size_t candidate=i+(semantic?predicate:sizeof(prefix));if(count&&candidate==match)continue;
-    match=candidate;count++;restore_word=semantic?old_word:insn(original);patch_word=semantic?new_word:insn(patched);method=semantic?"symbol-dataflow":"legacy-exact";
-    if(count<=32){printf("PATCH_CANDIDATE index=%zu method=%s file_offset=0x%zx",count,method,match);log_address(data,size,&eh,match,"elf_va");putchar('\n');}
+    size_t candidate=i+(semantic?predicate:sizeof(prefix));
+    int seen=0;
+    for(size_t k=0;k<count&&k<32;k++)if(sites[k]==candidate){seen=1;break;}
+    if(seen)continue;
+    if(count<32)sites[count]=candidate;
+    count++;
+    uint32_t changed=semantic?new_word:insn(patched);
+    int already=insn(data+candidate)==changed;
+    if(already)modified++;
+    const char *kind=semantic?"symbol-dataflow":"legacy-exact";
+    if(!chosen||requested==candidate){
+     selected=1;match=candidate;restore_word=semantic?old_word:insn(original);patch_word=changed;method=kind;
+    }
+    if(count<=32){
+     printf("PATCH_CANDIDATE index=%zu method=%s file_offset=0x%zx",count,kind,candidate);
+     log_address(data,size,&eh,candidate,"elf_va");
+     if(scan){
+      printf(" state=%s symbol=",already?"patched":"original");
+      if(function_symbol(data,size,&eh,candidate,4,semantic,&enclosing))log_value(enclosing.name);
+      else printf("unavailable");
+     }
+     putchar('\n');
+    }
    }
   }
  }
- printf("PATCH_SCAN candidates=%zu decision=%s reason=%s candidates_reported=%zu\n",count,count==1?"unique":"reject",count==1?"unique_validated_sequence":count?"ambiguous_clamp_sequence":"unrecognized_capture_implementation",count>32?32:count);
- if(count!=1){printf("定位失败：找到 %zu 个候选，%s；停止修补并保留原库。\n",count,count?"存在歧义，不能确定唯一位置":"没有同时满足安全校验的实现");free(data);return fail(count?"ambiguous clamp sequence; original retained":"capture implementation not recognized (symbol/dataflow and legacy fingerprint); original retained");}
- puts("定位完成：仅有一个通过校验的候选，下面给出所属函数和修改位置。");
+ int valid=selected&&count<=32&&(count==1||chosen)&&modified<2&&(!modified||insn(data+match)==patch_word);
+ int offer=scan&&count>1&&count<=32&&modified<=1;
+ printf("PATCH_SCAN candidates=%zu decision=%s reason=%s candidates_reported=%zu\n",count,
+  valid?(chosen?"confirmed":"unique"):offer?"choose":"reject",
+  valid?(chosen?"confirmed_site":"unique_validated_sequence"):count?"ambiguous_clamp_sequence":"unrecognized_capture_implementation",count>32?32:count);
+ if(scan&&(valid||offer)){
+  HdrSha256 hash;char digest[65];hdr_sha_init(&hash);hdr_sha_update(&hash,data,size);hdr_sha_final(&hash,digest);
+  printf("SCAN_SHA256=%s\n",digest);
+  if(offer){free(data);return 0;}
+ }
+ if(!valid){
+  if(chosen){free(data);return fail("site missing or conflicts with existing patch");}
+  printf("定位失败：找到 %zu 个候选，%s；停止修补并保留原库。\n",count,count?"无法确认单一位置":"没有同时满足安全校验的实现");
+  free(data);return fail(count?"ambiguous clamp sequence; original retained":"capture implementation not recognized (symbol/dataflow and legacy fingerprint); original retained");
+ }
+ puts(chosen?"已重新核对所选位置。":"定位完成：仅有一个通过校验的候选，下面给出所属函数和修改位置。");
  log_symbol(data,size,&eh,match);
  size_t target=match+(size_t)(signed_bits(patch_word&0x3ffffff,26)*4);
  puts("补丁详情：file_offset=修改位置的文件偏移，elf_va=对应 ELF 虚拟地址；current_word=当前机器码，original_word=还原机器码，patched_word=修补机器码，均为 32 位指令。branch_target 是跳转目标。");

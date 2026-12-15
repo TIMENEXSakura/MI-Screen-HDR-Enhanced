@@ -50,7 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val RELEASE = "1.6.0"
+private const val RELEASE = "1.6.1"
 private const val PROJECT = "https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced"
 
 @Composable
@@ -298,6 +298,12 @@ internal fun ManagerFlash(onBack: () -> Unit) {
                 null
             } catch(e: Exception) { e.message ?: "写入失败" } }
             Toast.makeText(context, error ?: "日志已保存", Toast.LENGTH_SHORT).show()
+        }
+    }
+    MountJob.decision?.let { pending ->
+        PatchChoiceDialog(pending) { report ->
+            exportText = report
+            save.launch("HDR-$RELEASE-candidates.txt")
         }
     }
     LaunchedEffect(snapshot, scroll.maxValue) { if(MountJob.busy) scroll.animateScrollTo(scroll.maxValue) }

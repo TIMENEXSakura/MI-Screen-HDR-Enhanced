@@ -153,6 +153,11 @@ final class LibraryLocator {
         return candidates;
     }
     Candidate select(Probe probe) throws Exception {
+        List<Candidate> matches = matching(probe);
+        if(matches.size()==1)return matches.get(0);
+        throw new IOException("LIBRARY_AMBIGUOUS: 多个库匹配，无法唯一确认挂载目标；保留原库");
+    }
+    List<Candidate> matching(Probe probe) throws Exception {
         if(loadedUnavailable)throw new IOException("LOADED_LIBRARY_UNAVAILABLE: 已加载库不可读或已被替换，保留原库");
         if(candidates.isEmpty())throw new IOException("LIBRARY_NOT_FOUND: 常见系统目录及已加载映射中没有找到显示运行库");
         boolean hasLoaded=false;for(Candidate c:candidates)hasLoaded|=c.loaded;
@@ -173,8 +178,7 @@ final class LibraryLocator {
         }
         for(String error:errors)if(error.contains("PATCH_ERROR: ambiguous clamp sequence"))
             throw new IOException("CLAMP_AMBIGUOUS: 同一库中有多个截屏亮度判断，无法确定修补位置。\n"+error);
-        if(matches.size()==1)return matches.get(0);
-        if(matches.size()>1)throw new IOException("LIBRARY_AMBIGUOUS: 多个库匹配，无法唯一确认挂载目标；保留原库");
+        if(!matches.isEmpty())return matches;
         throw new IOException("LIBRARY_UNSUPPORTED: 找到了运行库，但不能生成对应补丁\n"+String.join("\n",errors.subList(0,Math.min(12,errors.size())))+(errors.size()>12?"\n其余候选见定位报告":""));
     }
 }

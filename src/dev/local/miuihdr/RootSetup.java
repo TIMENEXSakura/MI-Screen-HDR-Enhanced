@@ -9,7 +9,7 @@ import java.util.zip.*;
 
 /** Generate a local install or an offline export; the APK never ships a system SO. */
 public final class RootSetup {
- private static final String VERSION="1.6.0";
+ private static final String VERSION="1.6.1";
  private static final Pattern PATCH_OFFSET=Pattern.compile("(?:^| )file_offset=(0x[0-9a-fA-F]+)(?: |$)");
  private static final class Log implements AutoCloseable {
   private final List<String> pending=new ArrayList<>();
@@ -19,6 +19,7 @@ public final class RootSetup {
   private String detail="";
   private String stageLabel="开始阶段";
   boolean exportOnly;
+  String answer,site;
   void attach(Path path)throws IOException{
    report=path;writer=Files.newBufferedWriter(path,StandardCharsets.UTF_8);
    for(String line:pending){writer.write(line);writer.newLine();}pending.clear();writer.flush();
@@ -86,7 +87,7 @@ public final class RootSetup {
   if(line.startsWith("MAPS_SNAPSHOT "))return "已读取 SurfaceFlinger 的运行库映射，记录进程号、快照时间和段数。";
   if(line.startsWith("MAPS_UNAVAILABLE"))return "无法读取完整进程映射，继续使用系统运行库目录定位；运行时地址可能不可用。";
   if(line.startsWith("SHA256 "))return "文件 SHA-256 校验值：下行注明用途、路径与实际读取得到的哈希。";
-  if(line.startsWith("LIBRARY_SELECTED="))return "已唯一选中需要修补的库。";
+  if(line.startsWith("LIBRARY_SELECTED="))return "已确认需要修补的库。";
   if(line.startsWith("PAYLOAD_PATH="))return "模块内挂载路径如下。";
   if(line.startsWith("SELECTED "))return "所选库的真实路径、别名、加载状态和字节大小如下。";
   if(line.startsWith("SNAPSHOT_COPY "))return "复制输入库到工作副本。";
@@ -115,6 +116,11 @@ public final class RootSetup {
   return null;
  }
  private static String run(Log log,String label,Consumer<String> observer,String... args)throws Exception{
+  if(log.site!=null&&args.length>1&&args[0].endsWith("/bin/hdrpatch")&&
+     Set.of("probe","patch","restore").contains(args[1])){
+   args=Arrays.copyOf(args,args.length+1);
+   args[args.length-1]="--site="+log.site;
+  }
   log.line("COMMAND operation="+label+" argv="+Arrays.toString(args));
   Process p=new ProcessBuilder(args).redirectErrorStream(true).start();StringBuilder output=new StringBuilder();
   try(BufferedReader reader=new BufferedReader(new InputStreamReader(p.getInputStream(),StandardCharsets.UTF_8))){
@@ -160,9 +166,22 @@ public final class RootSetup {
  }
  private static String valueOrUnavailable(String value){return value==null||value.equals("unavailable")?"不可用":value;}
  private static final class ProbeDetails {
-  String elf,build,match,patch,rgb;
+  String elf,build,match,patch,rgb,sha,scan;
+  final List<String> hits=new ArrayList<>();
+  void collect(List<PatchChoice.Site> out,String path,boolean loaded)throws IOException{
+   if(sha==null||!sha.matches("[0-9a-f]{64}")||hits.isEmpty()||
+      !Integer.toString(hits.size()).equals(field(scan,"candidates")))
+    throw new IOException("扫描结果不完整，未开始修补。");
+   for(String hit:hits){
+    out.add(new PatchChoice.Site(path,sha,loaded,field(hit,"file_offset"),field(hit,"elf_va"),
+      field(hit,"method"),field(hit,"symbol"),field(hit,"state")));
+   }
+  }
   void accept(String line){
-   if(line.startsWith("ELF_INFO "))elf=line;
+   if(line.startsWith("PATCH_CANDIDATE "))hits.add(line);
+   else if(line.startsWith("SCAN_SHA256="))sha=line.substring("SCAN_SHA256=".length());
+   else if(line.startsWith("PATCH_SCAN "))scan=line;
+   else if(line.startsWith("ELF_INFO "))elf=line;
    else if(line.startsWith("ELF_BUILD_ID "))build=line;
    else if(line.startsWith("PATCH_MATCH "))match=line;
    else if(line.startsWith("PATCH_DETAIL "))patch=line;
@@ -178,6 +197,21 @@ public final class RootSetup {
    log.user("匹配方式："+description+(method==null?"":"（"+method+"）")+"。");
    log.user("true".equals(field(rgb,"supported"))?"RGB 算法：库指纹已验证，将启用同帧红、绿、蓝独立增益，并备份原始算法。":"RGB 算法：此库尚不支持安全修补；仅处理已识别的亮度钳位。");
   }
+ }
+ private static PatchChoice.Site choose(Log log,List<PatchChoice.Site> sites)throws Exception{
+  PatchChoice.Site site=PatchChoice.resolve(sites,log.answer,log::line);
+  if(sites.size()>1){
+   log.site=site.offset();
+   log.user("已重新核对 "+site.path()+"，本次只修补 "+site.offset()+"。");
+  }
+  return site;
+ }
+ private static void confirmSite(Log log,File patcher,Path input,PatchChoice.Site site,ProbeDetails info)throws Exception{
+  if(log.site!=null){
+   run(log,"probe_confirmed",info::accept,patcher.getPath(),"probe",input.toString());
+  }
+  if(!site.offset().equals(field(info.match,"offset"))||!site.state().equals(field(info.match,"state"))||
+     !site.method().equals(field(info.match,"method")))throw new IOException("修补位置复核失败，已停止。");
  }
  private static void verifyRoundTrip(Log log,File patcher,Path snapshot,Path original,Path patched,String before,String after)throws Exception{
   if(before.equals(after)||Files.size(snapshot)!=Files.size(original)||Files.size(snapshot)!=Files.size(patched))
@@ -332,16 +366,21 @@ public final class RootSetup {
    }catch(Exception e){log.line("MAPS_UNAVAILABLE: falling back to library directories; "+e.getMessage());}
    log.stage("discover");log.progress(10,"准备扫描运行库目录");locator.discover(mapped);
    Map<Path,ProbeDetails> details=new HashMap<>();
-   LibraryLocator.Candidate target=locator.select(candidate->{
+   List<LibraryLocator.Candidate> matches=locator.matching(candidate->{
     try{
      describeMappings(log,mappings,candidate);
      ProbeDetails info=new ProbeDetails();Consumer<String> runtime=runtimeDetails(log,mappings,candidate);
-     run(log,"probe_candidate",line->{info.accept(line);runtime.accept(line);},patcher.getPath(),"probe",candidate.file.toString());
+     run(log,"probe_candidate",line->{info.accept(line);runtime.accept(line);},patcher.getPath(),"scan",candidate.file.toString());
      details.put(candidate.file,info);
      return null;
     }catch(IOException e){return e.getMessage();}
    });
-   log.stage("library");log.progress(60,"唯一目标已确认，复制并校验输入快照");
+   List<PatchChoice.Site> sites=new ArrayList<>();
+   for(LibraryLocator.Candidate c:matches)details.get(c.file).collect(sites,c.target,c.loaded);
+   PatchChoice.Site site=choose(log,sites);
+   LibraryLocator.Candidate target=matches.stream().filter(c->c.target.equals(site.path())).findFirst().orElseThrow();
+   confirmSite(log,patcher,target.file,site,details.get(target.file));
+   log.stage("library");log.progress(60,"目标已确认，复制并校验输入快照");
    log.line("LIBRARY_SELECTED="+target.target);log.line("PAYLOAD_PATH="+target.payload);
    long targetSize=Files.size(target.file);
    log.line("SELECTED real="+target.file+" aliases="+target.aliases+" loaded="+target.loaded+" size="+targetSize);
@@ -357,7 +396,7 @@ public final class RootSetup {
    String visibleBefore=hash(log,"visible_before",Paths.get(target.target));
    log.line("SNAPSHOT_COPY source="+target.file+" destination="+snapshot);
    Files.copy(target.file,snapshot);String inputHash=hash(log,"input_snapshot",snapshot);
-   boolean snapshotMatches=inputHash.equals(visibleBefore);
+   boolean snapshotMatches=inputHash.equals(visibleBefore)&&inputHash.equals(site.sha());
    log.line("SNAPSHOT_VERIFY match="+snapshotMatches);
    if(!snapshotMatches)throw new IOException("LIBRARY_CHANGED: 复制期间输入库发生变化，已取消");
    log.stage("offset");
@@ -422,7 +461,12 @@ public final class RootSetup {
    if(!sourceHash.equals(snapshotHash)||!sourceHash.equals(hash(log,"imported_source_after_copy",source)))
     throw new IOException("IMPORT_CHANGED: 所选文件在读取期间发生变化，已取消导出");
    log.stage("discover");log.progress(10,"正在识别所选库的截屏实现");
-   ProbeDetails info=new ProbeDetails();run(log,"probe_import",info::accept,patcher.getPath(),"probe",snapshot.toString());
+   ProbeDetails info=new ProbeDetails();run(log,"probe_import",info::accept,patcher.getPath(),"scan",snapshot.toString());
+   List<PatchChoice.Site> sites=new ArrayList<>();
+   info.collect(sites,"导入的 SO",false);
+   PatchChoice.Site site=choose(log,sites);
+   if(!snapshotHash.equals(site.sha()))throw new IOException("导入库已变化，已取消。");
+   confirmSite(log,patcher,snapshot,site,info);
    log.stage("library");log.progress(60,"所选库已通过实现校验");
    log.user("已读取所选库："+Files.size(snapshot)+" 字节。");info.describeLibrary(log);
    log.stage("offset");
@@ -458,6 +502,11 @@ public final class RootSetup {
  }
  public static void main(String[] args){Log log=new Log();int exit=0;try{
   if(android.os.Process.myUid()!=0)throw new IOException("需要 Root 权限");
+  if(args.length>2&&args[args.length-1].startsWith("--confirm=")){
+   log.answer=args[args.length-1].substring("--confirm=".length());
+   if(!log.answer.matches("[0-9a-f]{64}"))throw new IOException("选择无效，请重新扫描。");
+   args=Arrays.copyOf(args,args.length-1);
+  }
   if(args.length<1||args.length>3)throw new IOException("安装包参数错误");
   String action=args.length>=2?args[1]:"generate";
   if(!action.equals("generate")&&!action.equals("install")&&!action.equals("export"))throw new IOException("未知操作");
@@ -487,6 +536,9 @@ public final class RootSetup {
   if(log.report!=null)log.user("Root 详细诊断："+log.report);
   log.progress(100,"挂载模块安装完成");
   }
+ }catch(PatchChoice.Pending pending){
+  exit=PatchChoice.WAIT;
+  log.user("找到多个可修补位置，等待选择。尚未写入。");
  }catch(Throwable t){
   exit=1;String message=t.getMessage()==null?t.toString():t.getMessage();
   try{

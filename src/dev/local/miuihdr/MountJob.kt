@@ -34,6 +34,11 @@ internal object MountJob {
     val isExport: Boolean get() = mode == "export"
     val actionName: String get() = if (isExport) "导出" else "安装"
     val completedPhase: String get() = if (isExport) "导出完成" else "刷入完成"
+    class Decision(val options: List<PatchChoice.Item>, val previous: String?) {
+        val answer = CompletableDeferred<String?>()
+    }
+    var decision by mutableStateOf<Decision?>(null); private set
+    private const val CANCELLED = -2
     private var incompleteLog = false
     /** A diagnostic write failure must never abandon a still-running root installer. */
     private class InstallLog(file: File) : Closeable {
@@ -119,7 +124,7 @@ internal object MountJob {
     }
     private fun publishLog(context: Context): String {
         val folder = "${Environment.DIRECTORY_DOWNLOADS}/MI-Screen-HDR-Enhanced/logs"
-        val name = "$mode-1.6.0-${SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())}.txt"
+        val name = "$mode-1.6.1-${SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())}.txt"
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -194,17 +199,46 @@ internal object MountJob {
                         flushUi(writer, prefs, true)
                         val apk = app.applicationInfo.sourceDir
                         val command = "export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk; CLASSPATH=${quote(apk)} /system/bin/app_process /system/bin dev.local.miuihdr.RootSetup ${quote(apk)} $mode${imported?.let { " " + quote(it.absolutePath) } ?: ""}"
-                        val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
-                        process.inputStream.bufferedReader().use { reader ->
-                            while (true) { val next = reader.readLine() ?: break; emit(writer, prefs, started, next) }
-                        }
-                        process.waitFor().also {
-                            emit(writer, prefs, started, "${actionName}进程退出码：$it（0 表示成功）。")
-                            if (it != 0 && !writer.failureExplained) {
-                                val reason = if (writer.rootStarted) "${actionName}进程提前结束" else "Root ${actionName}进程未能启动，请检查 Root 授权"
-                                emit(writer, prefs, started, "USER_LOG=未完成：$reason（退出码 $it）；具体错误请查看完整日志。")
+                        var answer: String? = null
+                        var code: Int
+                        while (true) {
+                            val reply = answer?.let { " --confirm=" + quote(it) } ?: ""
+                            val process = ProcessBuilder("su", "-c", command + reply).redirectErrorStream(true).start()
+                            val rows = mutableListOf<String>()
+                            process.inputStream.bufferedReader().use { reader ->
+                                while (true) {
+                                    val next = reader.readLine() ?: break
+                                    if (next.startsWith(PatchChoice.PREFIX)) rows.add(next)
+                                    emit(writer, prefs, started, next)
+                                }
                             }
+                            code = process.waitFor()
+                            if (code != PatchChoice.WAIT) break
+                            check(answer == null && rows.size in 2..32) { "候选信息不完整，请重新扫描。" }
+                            val items = rows.map { PatchChoice.parse(it) }
+                            val prompt = Decision(items, prefs.getString("confirmed_site_$mode", null))
+                            flushUi(writer, prefs, true)
+                            withContext(Dispatchers.Main) { decision = prompt }
+                            answer = try { prompt.answer.await() } finally {
+                                withContext(Dispatchers.Main) { decision = null }
+                            }
+                            if (answer == null) {
+                                code = CANCELLED
+                                emit(writer, prefs, started, "USER_LOG=已取消选择，未写入任何补丁。")
+                                break
+                            }
+                            check(items.any { it.available() && it.token() == answer }) { "选择无效。" }
+                            emit(writer, prefs, started, "USER_LOG=正在重新扫描，核对所选位置和文件校验值。")
                         }
+                        if (code != CANCELLED) {
+                            emit(writer, prefs, started, "${actionName}进程退出码：$code（0 表示成功）。")
+                            if (code != 0 && !writer.failureExplained) {
+                                val reason = if (writer.rootStarted) "${actionName}进程提前结束" else "Root ${actionName}进程未能启动，请检查 Root 授权"
+                                emit(writer, prefs, started, "USER_LOG=未完成：$reason（退出码 $code）；具体错误请查看完整日志。")
+                            }
+                            if (code == 0) prefs.edit().putString("confirmed_site_$mode", answer).apply()
+                        }
+                        code
                         } finally { flushUi(writer, prefs, true) }
                     }
                 }
@@ -212,6 +246,7 @@ internal object MountJob {
                 progress = InstallProgress.finish(progress, success)
                 if (success) phase = completedPhase
                 status = when {
+                    result == CANCELLED -> "已取消${actionName}，没有改动系统库。"
                     success && isExport -> "挂载模块已导出，可在对应设备及系统版本上安装。"
                     success -> "挂载模块已刷入，重启设备后加载。"
                     result == 0 && isExport -> "导出未完成：未收到生成包的保存路径。请查看完整日志。"
@@ -242,7 +277,7 @@ internal object MountJob {
                     .putBoolean("last_job_log_incomplete", incompleteLog)
                     .putString("last_job_generated_zip", generatedZip)
                     .putInt("last_job_progress", progress).putString("last_job_phase", phase)
-                    .apply { if (!isExport && success) putString("installed_version", "1.6.0") }.apply()
+                    .apply { if (!isExport && success) putString("installed_version", "1.6.1") }.apply()
             }
         }
     }

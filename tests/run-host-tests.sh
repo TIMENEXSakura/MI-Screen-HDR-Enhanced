@@ -30,3 +30,5 @@ javac -cp "$HDR_TEST_CP" -d build/host-tests src/dev/local/miuihdr/HookRuntime.j
 java -cp "build/host-tests:$HDR_TEST_CP" dev.local.miuihdr.HookRuntimeTest
 javac -d build/cold $(find tests/recorder-cache-stubs -name '*.java') src/dev/local/miuihdr/Recorder{Communication,Options,Snapshot,Context}.java tests/RecorderColdStartTest.java
 java -cp build/cold dev.local.miuihdr.RecorderColdStartTest
+javac -d build/host-tests src/dev/local/miuihdr/PatchChoice.java tests/PatchChoiceTest.java
+java -cp build/host-tests dev.local.miuihdr.PatchChoiceTest

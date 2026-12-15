@@ -50,7 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val RELEASE = "1.6.1"
+private const val RELEASE = "1.6.2"
 private const val PROJECT = "https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced"
 
 @Composable

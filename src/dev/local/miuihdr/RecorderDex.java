@@ -8,12 +8,14 @@ import java.util.*;
  * the selected constructor and its callers must belong to the same graph. */
 final class RecorderDex extends ScreenshotDex {
     private static final String SURFACE="Landroid/view/Surface;",MUX="Landroid/media/MediaMuxer;";
+    private static final String RECORD="Landroid/media/AudioRecord;",CODEC="Landroid/media/MediaCodec;";
     static final String PREF="Landroidx/preference/Preference;", GROUP="Landroidx/preference/PreferenceGroup;";
     private final Set<String> candidates=new HashSet<>();
     private final List<Node> nodes=new ArrayList<>();
     private static final class Node {
         final Hit h;
         final List<Hit> calls=new ArrayList<>(),reads=new ArrayList<>(),writes=new ArrayList<>();
+        final Set<Hit> playbackFields=new HashSet<>();
         final Set<String> strings=new HashSet<>();
         final Map<Hit,Hit> saved=new HashMap<>();
         Node(Hit hit){h=hit;}
@@ -37,7 +39,7 @@ final class RecorderDex extends ScreenshotDex {
         for(int j=0,id=0;j<count;j++){
             id+=r.leb();r.leb();
             String t=r.type(r.u(r.i(84)+8*id+2));
-            if(t.equals(MUX)||t.equals("Landroid/opengl/EGLDisplay;"))candidates.add(owner);
+            if(t.equals(RECORD)||t.equals(MUX)||t.equals("Landroid/opengl/EGLDisplay;"))candidates.add(owner);
             if(t.equals("Landroid/content/SharedPreferences;"))prefs=true;
             if(t.endsWith("Preference;"))rows=true;
         }
@@ -46,16 +48,22 @@ final class RecorderDex extends ScreenshotDex {
     void index(Reader r,String owner,int m,String sig,int code){
         boolean full=candidates.contains(owner)||owner.equals(PREF)||owner.equals(GROUP)
                 ||owner.endsWith("/DropDownPreference;")||owner.endsWith("/ScreenRecorderApplication;");
-        if(!full&&!sig.equals("(J)V"))return;
+        boolean thread=sig.equals("()V")&&r.str(r.i(m+4)).equals("run");
+        if(!full&&!thread&&!sig.equals("(J)V"))return;
         Node n=new Node(new Hit(owner,r.str(r.i(m+4)),sig));
-        Hit last=null;
+        Hit last=null;int built=-1;boolean playback=false;
         for(int p=code+16,end=p+2*r.i(code+12);p<end;){
             int op=r.b[p]&255;
             if(op==0&&r.b[p+1]!=0)break;
             if(op==0x1a||op==0x1b)n.strings.add(r.str(op==0x1a?r.u(p+2):r.i(p+2)));
+            if(op==0x0c&&last!=null&&last.owner().equals("Landroid/media/AudioRecord$Builder;")
+                    &&last.name().equals("build")&&playback)built=r.b[p+1]&255;
             if((op>=0x6e&&op<=0x72)||(op>=0x74&&op<=0x78)){
                 int ref=r.methods+8*r.u(p+2);
                 last=new Hit(r.type(r.u(ref)),r.str(r.i(ref+4)),r.proto(ref));n.calls.add(last);
+                if(last.owner().equals("Landroid/media/AudioRecord$Builder;"))
+                    if(last.name().equals("<init>"))playback=false;
+                    else if(last.name().equals("setAudioPlaybackCaptureConfig"))playback=true;
             }
             if(op>=0x52&&op<=0x5f){
                 int f=r.i(84)+8*r.u(p+2);
@@ -63,13 +71,15 @@ final class RecorderDex extends ScreenshotDex {
                 if(op<=0x58)n.reads.add(field);
                 else{
                     n.writes.add(field);
+                    if(op==0x5b&&field.proto().equals(RECORD)&&built==(r.b[p+1]&15))n.playbackFields.add(field);
+                    built=-1;
                     if(last!=null&&last.proto().equals("()I")&&op==0x59)n.saved.put(last,field);
                     last=null;
                 }
             }
             p+=2*r.width(op);
         }
-        if(full||n.strings.contains("TimeSyncer"))nodes.add(n);
+        if(full||n.strings.contains("TimeSyncer")||(thread&&n.calls(RECORD,"read")))nodes.add(n);
     }
     private void fieldsOf(String key,List<Hit> fields,String type,String owner){
         for(Hit x:fields)if(x.owner().equals(owner)&&x.proto().equals(type))add(key,x);
@@ -121,7 +131,56 @@ final class RecorderDex extends ScreenshotDex {
         try{
             Hit mux=unique("mux",unique("runCore",null).owner()),delay=unique("delay",null);
             for(Node n:nodes)if(n.h.equals(mux))for(Hit call:n.matching(delay.owner(),"()V"))add("reset",call);
-        }catch(NoSuchMethodException unavailable){/* diagnostics are optional */}
+            linkAudio(delay,unique("prepare",null).owner());
+        }catch(NoSuchMethodException unavailable){/* optional, never disable the video adapter */}
+    }
+    /** Match the system-audio path by ownership and data flow. Never infer the
+     * internal input from field order or use a microphone as its substitute. */
+    private void linkAudio(Hit delay,String video)throws NoSuchMethodException {
+        for(Node n:nodes){
+            String o=n.h.owner(),sig=n.h.proto();
+            if(sig.equals("([BI)V")&&n.calls(CODEC,"dequeueInputBuffer")&&n.calls(CODEC,"queueInputBuffer")
+                    &&n.calls(CODEC,"getInputBuffer")&&n.matching(delay.owner(),"()J").size()==1)add("pcm",n.h);
+            if(o.equals(video)&&sig.equals("()V")&&n.calls.contains(delay)&&n.calls(CODEC,"dequeueOutputBuffer")){
+                add("videoDrain",n.h);
+                for(Hit clock:n.matching(delay.owner(),"(J)J"))add("videoClock",clock);
+                for(Hit position:n.matching(delay.owner(),"()J"))add("audioPosition",position);
+            }
+        }
+        Hit input=unique("pcm",null);
+        String audio=input.owner();
+        Node submit=null,start=null,drain=null,eos=null,init=null;
+        for(Node n:nodes){
+            if(n.h.equals(input))submit=n;
+            if(!n.h.proto().equals("()V"))continue;
+            if(n.h.name().equals("run")&&n.calls(RECORD,"read")&&
+                    (!n.matching(audio,"("+audio+"[BI)V").isEmpty()||n.calls.contains(input)))add("audioLoop",n.h);
+            if(!n.h.owner().equals(audio))continue;
+            if(n.calls(RECORD,"startRecording")&&n.calls(CODEC,"start")){start=n;add("audioStart",n.h);}
+            if(n.calls(RECORD,"stop")&&n.calls(CODEC,"stop"))add("audioStop",n.h);
+            if(n.calls(CODEC,"dequeueOutputBuffer")&&n.calls(CODEC,"releaseOutputBuffer")){drain=n;add("audioDrain",n.h);}
+            if(n.calls(CODEC,"dequeueInputBuffer")&&n.calls(CODEC,"queueInputBuffer")){eos=n;add("audioEnd",n.h);}
+            if(n.calls("Landroid/media/AudioRecord$Builder;","setAudioPlaybackCaptureConfig")
+                 &&n.calls("Landroid/media/AudioRecord$Builder;","build")){init=n;add("audioInit",n.h);}
+        }
+        for(String role:new String[]{"audioStart","audioStop","audioDrain","audioEnd","audioInit","audioLoop",
+                "audioPosition","videoClock","videoDrain"})unique(role,null);
+        if(submit==null||start==null||drain==null||eos==null||init==null||
+                !submit.calls.contains(drain.h)||!eos.calls.contains(drain.h))return;
+        // The PCM writer and drain share a codec, a running flag and the
+        // mux-ready flag. Only the running flag is set by AudioRecord startup.
+        for(Hit f:submit.reads){
+            if(f.proto().equals(CODEC)&&start.reads.contains(f)&&drain.reads.contains(f))add("audioCodec",f);
+            if(f.proto().equals("Z")&&drain.reads.contains(f))
+                add(start.writes.contains(f)?"audioRunning":"audioMux",f);
+            if(f.proto().equals("J")&&submit.writes.contains(f)&&eos.reads.contains(f)&&drain.writes.contains(f))add("audioPts",f);
+        }
+        // Follow the return value of AudioRecord.Builder.build() to its field.
+        // A second audio input or an ambiguous builder path disables this adapter.
+        for(Hit f:init.playbackFields)if(start.reads.contains(f))add("playbackInput",f);
+        for(Hit f:start.reads)if(f.proto().equals(RECORD)&&!init.playbackFields.contains(f))add("otherInput",f);
+        for(String role:new String[]{"audioRunning","audioMux","audioCodec","audioPts","playbackInput","otherInput"})unique(role,null);
+        add("audioValidated",input);
     }
     private void linkVideo(Hit prepare,Hit ctor)throws NoSuchMethodException{
         String video=prepare.owner(),surface=ctor.owner(),params=ctor.proto().substring(1+SURFACE.length());

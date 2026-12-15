@@ -1,0 +1,4 @@
+set -euo pipefail
+mkdir -p build/dexprobe dist
+javac --release 17 -d build/dexprobe src/dev/local/miuihdr/ScreenshotDex.java tests/DexProbe.java
+java -cp "$ANDROID_HOME/build-tools/37.0.0/lib/d8.jar" com.android.tools.r8.D8 --min-api 34 --lib "$ANDROID_HOME/platforms/android-37.0/android.jar" --output dist/dexprobe.jar build/dexprobe/dev/local/miuihdr/*.class

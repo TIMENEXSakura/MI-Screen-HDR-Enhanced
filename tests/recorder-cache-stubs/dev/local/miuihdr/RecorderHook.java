@@ -1,0 +1,1 @@
+package dev.local.miuihdr; class RecorderHook {static String phase="loaded",actual="idle",detail="";static void notifyError(String s){} }

@@ -1,0 +1,39 @@
+package dev.local.miuihdr;
+import android.app.Application;
+import android.content.*;
+import android.net.Uri;
+import android.os.Bundle;
+import java.util.*;
+public class RecorderColdStartTest {
+ static class Store implements SharedPreferences, SharedPreferences.Editor {
+  final Map<String,Object> m=new HashMap<>(); int writes;
+  public boolean contains(String k){return m.containsKey(k);} public String getString(String k,String d){return (String)m.getOrDefault(k,d);}
+  public int getInt(String k,int d){return (Integer)m.getOrDefault(k,d);} public boolean getBoolean(String k,boolean d){return (Boolean)m.getOrDefault(k,d);}
+  public long getLong(String k,long d){return (Long)m.getOrDefault(k,d);} public Editor edit(){return this;}
+  public Editor putString(String k,String v){m.put(k,v);return this;} public Editor putInt(String k,int v){m.put(k,v);return this;}
+  public Editor putBoolean(String k,boolean v){m.put(k,v);return this;} public Editor putLong(String k,long v){m.put(k,v);return this;}
+  public boolean commit(){writes++;return true;}
+ }
+ static class MockContext extends Context {
+  final Map<String,Store> stores=new HashMap<>(); Bundle reply; RuntimeException failure;String pkg="com.miui.screenrecorder";
+  public String getPackageName(){return pkg;}public SharedPreferences getSharedPreferences(String n,int m){return stores.computeIfAbsent(n,k->new Store());}
+  public ContentResolver getContentResolver(){return new ContentResolver(){public Bundle call(Uri u,String m,String a,Bundle x){if(failure!=null)throw failure;return reply;}};}
+  Store current(){return (Store)getSharedPreferences("mi_hdr_recorder_snapshot_v1_"+Integer.toHexString(Application.process.hashCode()),0);}
+ }
+ static void require(boolean b,String why){if(!b)throw new AssertionError(why);}
+ static Bundle values(String backend,int wait,boolean fatal,long rev){Bundle b=new Bundle();b.putString("backend",backend);b.putInt("timeout_ms",wait);b.putBoolean("timeout_fatal",fatal);b.putLong("settings_revision",rev);return b;}
+ public static void main(String[] args){
+  MockContext c=new MockContext();c.reply=values("vulkan",5000,true,1);
+  Bundle a=RecorderCommunication.settingsForRecording(c);require("vulkan".equals(a.getString("backend")),"live backend");require(c.current().writes==1,"snapshot written once");
+  RecorderCommunication.settingsForRecording(c);require(c.current().writes==1,"no repeat disk write");
+  c.failure=new IllegalStateException("provider unavailable");a=RecorderCommunication.settingsForRecording(c);
+  require(a.getBoolean("settings_cached")&&"vulkan".equals(a.getString("backend"))&&a.getInt("timeout_ms")==5000&&a.getBoolean("timeout_fatal"),"offline snapshot");
+  c.failure=null;c.reply=values("gles",1000,false,2);a=RecorderCommunication.settingsForRecording(c);require("gles".equals(a.getString("backend"))&&c.current().writes==2,"latest authoritative selection");
+  c.failure=new SecurityException("provider blocked");a=RecorderCommunication.settingsForRecording(c);require("gles".equals(a.getString("backend"))&&a.getInt("timeout_ms")==1000,"never invent vk");
+  c.current().m.put("wait_ms",42);try {RecorderCommunication.settingsForRecording(c);throw new AssertionError("corrupt cache accepted");}catch(SecurityException expected){}
+  c.current().m.clear();try {RecorderCommunication.settingsForRecording(c);throw new AssertionError("missing cache accepted");}catch(SecurityException expected){}
+  Application.process="com.miui.screenrecorder:other";try {RecorderCommunication.settingsForRecording(c);throw new AssertionError("other process used stale cache");}catch(SecurityException expected){}
+  require(RecorderSnapshot.validate("vulkan",2000,false,-1)==null&&RecorderSnapshot.validate("evil",2000,false,1)==null,"validation");
+  System.out.println("PASS recorder cold start: provider success, durable validated cache, no redundant writes, failure, latest settings, corrupted/missing cache and process isolation");
+ }
+}

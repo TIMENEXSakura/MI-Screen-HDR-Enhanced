@@ -92,7 +92,7 @@ final class RecorderHook {
             Context app=context;
             if(!compatible || app==null)return;
             try {
-                Bundle options=RecorderCommunication.settings(app,false);
+                Bundle options=RecorderCommunication.settingsForRecording(app);
                 if(!"vulkan".equals(options.getString("backend")))return;
                 Object recorder=configuring.get();if(recorder==null)throw new IllegalStateException("Unknown encoder construction path");
                 int rate=(Integer)fps.invoke(settings.get(recorder));
@@ -103,7 +103,8 @@ final class RecorderHook {
                     Session session=new Session(handle,NativeBridge.inputSurface(handle),recorder);
                     sessions.put(c.thisObject,session); input.set(c.thisObject,session.input);
                 }catch(Throwable e){NativeBridge.stop(handle);throw e;}
-                c.setResult(null);phase="prepared";actual="vulkan";detail="Vulkan 后端已初始化，等待开始录制";
+                c.setResult(null);phase="prepared";actual="vulkan";detail=options.getBoolean("settings_cached",false)
+                    ?"Vulkan 已初始化；主应用设置暂不可达，使用上次同步配置":"Vulkan 后端已初始化，等待开始录制";
             }catch(Throwable e){
                 phase="error";actual="idle";detail=e.toString();
                 c.setThrowable(new IllegalStateException("无法启用所选录屏后端；未静默切换后端",e));notifyError(detail);

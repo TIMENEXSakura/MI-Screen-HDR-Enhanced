@@ -11,22 +11,33 @@ public final class ShellGainmap {
  private static float number(Object o,String n)throws Exception{return o.getClass().getField(n).getFloat(o);}
  private static Object call(Object o,String n,Class<?>[] types,Object...args)throws Exception{Method m=o.getClass().getDeclaredMethod(n,types);m.setAccessible(true);return m.invoke(o,args);}
  public static boolean repair(Object entry,Bitmap source,Bitmap result)throws Exception {
-  if(source==null||result==null||source==result||!source.hasGainmap())return false;
+  return repairAsset(entry,null,null,source,result);
+ }
+ static boolean repairAsset(Object entry,Object asset,Method mask,Bitmap source,Bitmap result)throws Exception {
+  if(source==null||result==null||source==result||!source.hasGainmap()||result.hasGainmap())return false;
   if(!NativeBridge.loaded)throw new IllegalStateException("Native pixel compositor unavailable");
   Gainmap original=source.getGainmap();
   if(Build.VERSION.SDK_INT>=36&&original.getGainmapDirection()!=Gainmap.GAINMAP_DIRECTION_SDR_TO_HDR)throw new IllegalArgumentException("HDR base direction unsupported by shell repair");
   ColorSpace space=source.getColorSpace(); if(!(space instanceof ColorSpace.Rgb))throw new IllegalArgumentException("Non-RGB source");
   ColorSpace alternative=Build.VERSION.SDK_INT>=36?original.getAlternativeImagePrimaries():null;
   if(alternative!=null&&!alternative.equals(space))throw new IllegalArgumentException("Different gainmap primaries need color conversion");
-  Object info=call(entry,"getShellInfo",new Class<?>[0]);Bitmap shell=(Bitmap)field(entry,"mShellBitmap");
-  if(info==null||shell==null)return false;
   int w=result.getWidth(),h=result.getHeight(); if((long)w*h>16000000L)throw new IllegalArgumentException("Shell output too large");
-  float left=number(info,"leftMargin"),top=number(info,"topMargin"),right=number(info,"rightMargin"),bottom=number(info,"bottomMargin");
+  Object info; Bitmap shell;float left,top,right,bottom,maskHeight;Path path;
+  if(mask!=null){
+   info=call(asset,"getGeometry",new Class<?>[0]);shell=(Bitmap)call(asset,"getShellBitmap",new Class<?>[0]);
+   left=(Float)call(info,"getLeftMargin",new Class<?>[0]);top=(Float)call(info,"getTopMargin",new Class<?>[0]);
+   right=(Float)call(info,"getRightMargin",new Class<?>[0]);bottom=(Float)call(info,"getBottomMargin",new Class<?>[0]);
+   maskHeight=(Float)mask.invoke(entry,info,source.getWidth(),source.getHeight());path=null;
+  }else{
+   info=call(entry,"getShellInfo",new Class<?>[0]);shell=(Bitmap)field(entry,"mShellBitmap");
+   if(info==null||shell==null)return false;
+   left=number(info,"leftMargin");top=number(info,"topMargin");right=number(info,"rightMargin");bottom=number(info,"bottomMargin");
+   maskHeight=((RectF)call(entry,"getTopBlackViewRect",new Class<?>[]{RectF.class},new RectF(0,0,source.getWidth(),source.getHeight()))).height();
+   path=(Path)call(entry,"getShellSvgPath",new Class<?>[0]);
+  }
   float sw=((Number)info.getClass().getMethod("getShellWidth").invoke(info)).floatValue(),sh=((Number)info.getClass().getMethod("getShellHeight").invoke(info)).floatValue();
-  RectF black=(RectF)call(entry,"getTopBlackViewRect",new Class<?>[]{RectF.class},new RectF(0,0,source.getWidth(),source.getHeight()));
-  RectF dst=new RectF(left,top+black.height(),sw-right,sh-bottom);
-  if(dst.isEmpty())throw new IllegalArgumentException("Empty shell screen geometry");
-  Path path=(Path)call(entry,"getShellSvgPath",new Class<?>[0]);
+  RectF dst=new RectF(left,top+maskHeight,sw-right,sh-bottom);
+  if(!(dst.left>=0&&dst.top>=0&&dst.right<=w+1&&dst.bottom<=h+1&&dst.width()>0&&dst.height()>0))return false;
   ArrayList<Bitmap> owned=new ArrayList<>();
   try {
    // Strip gainmap on a private copy: the SDR export produced by Xiaomi remains unchanged.

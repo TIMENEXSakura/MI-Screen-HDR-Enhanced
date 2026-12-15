@@ -1,6 +1,8 @@
 package dev.local.miuihdr;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.app.Application;
 import android.net.Uri;
 import android.os.*;
 import java.util.UUID;
@@ -14,6 +16,7 @@ final class RecorderCommunication {
     private static final Handler main=new Handler(Looper.getMainLooper());
     private static Context context;
     private static boolean started;
+    private static final String RECORDER_PACKAGE="com.miui.screenrecorder";
     private static Bundle state=new Bundle();
     static synchronized Bundle current(){return new Bundle(state);}
     private static synchronized Bundle adopt(Bundle reply) {
@@ -30,7 +33,49 @@ final class RecorderCommunication {
     }
     static Bundle settings(Context app,boolean refresh) {
         Bundle request=new Bundle();request.putBoolean("refresh",refresh);
-        return adopt(app.getContentResolver().call(URI,"recorder_settings",null,request));
+        Bundle reply=adopt(app.getContentResolver().call(URI,"recorder_settings",null,request));
+        rememberConfirmed(app,reply);
+        return reply;
+    }
+    /** Recording can use only a fully validated last successful snapshot when IPC fails. */
+    static Bundle settingsForRecording(Context app) {
+        try {return settings(app,false);}
+        catch (RuntimeException failure) {
+            Bundle cached=readConfirmed(app);
+            if(cached==null)throw failure;
+            HookRuntime.log("Recorder settings provider unavailable; using last confirmed local snapshot: "+failure);
+            cached.putBoolean("settings_cached",true);
+            return cached;
+        }
+    }
+    private static SharedPreferences recorderCache(Context app) {
+        if(app==null || !RECORDER_PACKAGE.equals(app.getPackageName()))return null;
+        String process=Application.getProcessName();
+        if(process==null || !(process.equals(RECORDER_PACKAGE)||process.startsWith(RECORDER_PACKAGE+":")))return null;
+        return app.getSharedPreferences("mi_hdr_recorder_snapshot_v1_"+Integer.toHexString(process.hashCode()),Context.MODE_PRIVATE);
+    }
+    private static void rememberConfirmed(Context app,Bundle value) {
+        try {
+            SharedPreferences p=recorderCache(app);if(p==null||value==null)return;
+            if(!value.containsKey("backend")||!value.containsKey("timeout_ms")||!value.containsKey("timeout_fatal")||!value.containsKey("settings_revision"))return;
+            RecorderSnapshot s=RecorderSnapshot.validate(value.getString("backend"),value.getInt("timeout_ms"),value.getBoolean("timeout_fatal"),value.getLong("settings_revision",-1));
+            if(s==null)return;
+            if(p.contains("backend")&&p.contains("wait_ms")&&p.contains("fatal")&&p.contains("revision")
+                    &&s.backend.equals(p.getString("backend",null))&&s.waitMs==p.getInt("wait_ms",-1)
+                    &&s.timeoutFatal==p.getBoolean("fatal",false)&&s.revision==p.getLong("revision",-1))return;
+            if(!p.edit().putString("backend",s.backend).putInt("wait_ms",s.waitMs).putBoolean("fatal",s.timeoutFatal).putLong("revision",s.revision).commit())
+                HookRuntime.log("Recorder configuration snapshot write failed");
+        }catch(RuntimeException e){HookRuntime.log("Recorder configuration snapshot unavailable: "+e);}
+    }
+    private static Bundle readConfirmed(Context app) {
+        try {
+            SharedPreferences p=recorderCache(app);
+            if(p==null||!p.contains("backend")||!p.contains("wait_ms")||!p.contains("fatal")||!p.contains("revision"))return null;
+            RecorderSnapshot s=RecorderSnapshot.validate(p.getString("backend",null),p.getInt("wait_ms",-1),p.getBoolean("fatal",false),p.getLong("revision",-1));
+            if(s==null)return null;
+            Bundle b=new Bundle();b.putString("backend",s.backend);b.putInt("timeout_ms",s.waitMs);
+            b.putBoolean("timeout_fatal",s.timeoutFatal);b.putLong("settings_revision",s.revision);return b;
+        }catch(RuntimeException e){HookRuntime.log("Recorder configuration snapshot read failed: "+e);return null;}
     }
     static Bundle save(Context app,Bundle request) {
         return adopt(app.getContentResolver().call(URI,"recorder_configure",null,request));
@@ -56,7 +101,8 @@ final class RecorderCommunication {
             request.putString("phase",RecorderHook.phase);request.putString("actual",RecorderHook.actual);request.putString("detail",RecorderHook.detail);
             Bundle reply=context.getContentResolver().call(URI,"recorder_ping",null,request);
             if(reply==null||!nonce.equals(reply.getString("nonce")))throw new IllegalStateException("通讯响应未通过校验");
-            adopt(reply);
+            Bundle confirmed=adopt(reply);
+            rememberConfirmed(context,confirmed);
         }catch(Throwable e){synchronized(RecorderCommunication.class){
             state.putString("root_status","主模块通讯失败："+e.getMessage());state.putBoolean("root_fresh",false);
             state.putString("recorder_phase","unknown");state.putString("actual","unknown");

@@ -20,7 +20,7 @@ system / system_ext / product / vendor 库目录及等价别名中按原版或�
 Magisk / KernelSU / APatch 使用各自已有的挂载提供者；不限定 Mountify，也不替换全局挂载配置。
 原 hdr_screenshot_tonemap 属性模块在 APK 成功安装整合包后才被停用。
 
-1.5.9 安装配置
+1.6.0 安装配置
 在运行库及备份验证通过后，安装器检查 persist.sys.support_ultra_hdr。
 已为 true 时保持原值；缺失或其他值时通过当前 Root 提供者写入持久属性 true，
 并读取系统属性确认。写入失败或读取结果不一致会报告安装失败。

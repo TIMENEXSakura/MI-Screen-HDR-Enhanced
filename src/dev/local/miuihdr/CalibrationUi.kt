@@ -136,8 +136,30 @@ internal class CalibrationUi(private val activity: SyncActivity) {
             }
         }
         Notice(warning)
+        var sources by remember { mutableStateOf(false) }
         MainAction(if (current.importing) "选择校准视频" else "选择刚才的录屏",
-            Icons.Default.VideoLibrary, activity::pick)
+            Icons.Default.VideoLibrary) { if (activity.canPick()) sources = true }
+        if (sources) {
+            val gallery = remember { activity.hasGallery() }
+            AlertDialog(onDismissRequest = { sources = false }, title = { Text("选择视频来源") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (gallery) SourceRow("小米相册", Icons.Default.PhotoLibrary) {
+                            sources = false
+                            activity.pickGallery()
+                        }
+                        SourceRow("系统文件", Icons.Default.Folder) {
+                            sources = false
+                            activity.pickDocument()
+                        }
+                        SourceRow("其他应用", Icons.Default.Apps) {
+                            sources = false
+                            activity.pickOther()
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { sources = false }) { Text("取消") } })
+        }
         Text("视频仅在本机分析，校准后可删除。", Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -234,6 +256,17 @@ private fun Waveform(modifier: Modifier, ink: Color) {
 private fun Panel(content: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceBright) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp), content = content)
+    }
+}
+
+@Composable
+private fun SourceRow(title: String, icon: ImageVector, choose: () -> Unit) {
+    Surface(onClick = choose, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceBright) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 

@@ -109,17 +109,46 @@ public final class SyncActivity extends ComponentActivity implements Choreograph
         ready=true;decoding=false;estimate=null;
         ui.selectClip(profile,importing);
     }
-    void pick(){
-        if(!ready||decoding)return;
-        if(RecorderModuleBridge.recording()){ui.error("请先停止录屏，等视频保存后再选择。");return;}
-        try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"),PICK);}
-        catch(Exception e){ui.error("无法打开系统文件选择器。");}
+    private static Intent videoIntent(String action){
+        return new Intent(action).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
+    }
+    private static Intent galleryIntent(){
+        return videoIntent(Intent.ACTION_GET_CONTENT).setPackage("com.miui.gallery");
+    }
+    boolean hasGallery(){
+        return galleryIntent().resolveActivity(getPackageManager())!=null;
+    }
+    boolean canPick(){
+        if(!ready||decoding)return false;
+        if(RecorderModuleBridge.recording()){ui.error("请先停止录屏，等视频保存后再选择。");return false;}
+        return true;
+    }
+    void pickGallery(){openVideo(galleryIntent(),"无法打开小米相册，请改用系统文件。");}
+    void pickDocument(){openVideo(videoIntent(Intent.ACTION_OPEN_DOCUMENT),"无法打开系统文件，请尝试其他应用。");}
+    void pickOther(){
+        openVideo(Intent.createChooser(videoIntent(Intent.ACTION_GET_CONTENT),"选择应用"),"没有可用的视频选择应用。");
+    }
+    private void openVideo(Intent intent,String message){
+        if(!canPick())return;
+        ui.error("");
+        try{startActivityForResult(intent,PICK);}
+        catch(android.content.ActivityNotFoundException|SecurityException e){ui.error(message);}
+    }
+    private static Uri singleVideo(Intent data){
+        if(data==null)return null;
+        android.content.ClipData clips=data.getClipData();
+        if(clips!=null&&clips.getItemCount()>1)return null;
+        if(data.getData()!=null)return data.getData();
+        return clips!=null&&clips.getItemCount()==1?clips.getItemAt(0).getUri():null;
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request!=PICK||result!=RESULT_OK||data==null||data.getData()==null||!ready||decoding)return;
-        Uri uri=data.getData();
-        if(!"content".equals(uri.getScheme()))return;
+        if(request!=PICK||result!=RESULT_OK||!ready||decoding)return;
+        Uri uri=singleVideo(data);
+        if(uri==null||!"content".equals(uri.getScheme())){
+            ui.error("无法读取所选视频，请通过系统文件选择一段录屏。");return;
+        }
         decoding=true;estimate=null;ui.analyzing();
         worker=new Thread(()->{
             try{

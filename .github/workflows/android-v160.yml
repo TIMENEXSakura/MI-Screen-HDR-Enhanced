@@ -42,6 +42,8 @@ jobs:
           set -o pipefail
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;$HDR_NDK_VERSION" "cmake;3.22.1" 2>&1 | tee dist/toolchain.log
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$HDR_NDK_VERSION" >> "$GITHUB_ENV"
+      - name: Compile offline DEX diagnostic
+        run: bash tests/build-probe.sh
       - name: Build native code and the release APK
         shell: bash
         run: |

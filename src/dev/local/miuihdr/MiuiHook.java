@@ -8,10 +8,15 @@ import java.lang.reflect.*;
 public final class MiuiHook {
  private static final String STATE="dev.local.miuihdr.info";
  static void log(String s){HookRuntime.log(s);}
+ private static Field previewView;
  private static ImageView imageView(Object controller)throws Exception{
-  for(Field f:controller.getClass().getDeclaredFields())if(ImageView.class.isAssignableFrom(f.getType())){f.setAccessible(true);return (ImageView)f.get(controller);}return null;
+  return (ImageView)previewView.get(controller);
  }
- static void install(ClassLoader cl,String process){
+ static void install(ClassLoader cl,String process,String apk){
+  ScreenshotDex found;
+  try{found=ScreenshotDex.scan(apk);}catch(Exception e){log("DEX scan failed: "+e);found=new ScreenshotDex();}
+  final ScreenshotDex dex=found;
+  log("DEX roles="+dex.hits.keySet());
   NativeBridge.start();
   try{HookRuntime.add(android.view.View.class.getDeclaredMethod("setLayerType",int.class,android.graphics.Paint.class),new Callback(){
    protected void before(Call param){if(PreviewHdr.directDraw((android.view.View)param.thisObject))param.args[0]=android.view.View.LAYER_TYPE_NONE;}
@@ -45,16 +50,34 @@ public final class MiuiHook {
     catch(Throwable t){log("Shell HDR repair skipped: "+t);}
    }});
   }catch(Throwable t){log("Shell hook unavailable "+name+": "+t);}
+  for(String role:new String[]{"rearCopy","rearRound"})try{
+   HookRuntime.add(dex.unique(role,null).resolve(cl),new Callback(){protected void after(Call p){
+    if(p.hasThrowable())return;
+    Bitmap src=(Bitmap)p.args[0],dst=(Bitmap)p.getResult();
+    if(src!=null&&dst!=null&&src!=dst&&!src.isRecycled()&&!dst.isRecycled()&&src.hasGainmap()&&!dst.hasGainmap()
+        &&src.getWidth()==dst.getWidth()&&src.getHeight()==dst.getHeight()&&java.util.Objects.equals(src.getColorSpace(),dst.getColorSpace()))
+      dst.setGainmap(src.getGainmap());
+   }});
+  }catch(Throwable t){log(role+" unavailable: "+t);}
   try{
-   Class<?> gate=cl.loadClass("com.miui.screenshot.hyper.d");Method set=gate.getDeclaredMethod("a",int.class);
+   ScreenshotDex.Hit shell=dex.unique("shell",null);
+   Method compose=shell.resolve(cl),mask=dex.unique("mask:"+shell.owner(),shell.owner()).resolve(cl);
+   mask.setAccessible(true);
+   HookRuntime.add(compose,new Callback(){protected void after(Call p){
+    if(p.hasThrowable())return;
+    try{ShellGainmap.repairAsset(p.thisObject,p.args[1],mask,(Bitmap)p.args[0],(Bitmap)p.getResult());}
+    catch(Throwable t){log("Shell composition skipped: "+t);}
+   }});
+  }catch(Throwable t){log("Asset compositor unavailable: "+t);}
+  try{
+   Method set=dex.unique("gate",null).resolve(cl);
    HookRuntime.add(set,new Callback(){protected void before(Call param){
     if(!NativeBridge.gate&&((Integer)param.args[0])==0x1000000){param.args[0]=0;log("Kept display HDR enabled during native screenshot service");}
    }});
   }catch(Throwable t){log("HDR service hook unavailable: "+t);}
   try{
-   Method capture;
-   try{capture=cl.loadClass("com.miui.screenshot.core.util.DisplayCapture").getDeclaredMethod("captureDisplay",android.content.Context.class,int.class,android.graphics.Rect.class,String[].class);}
-   catch(ReflectiveOperationException absent){capture=cl.loadClass("e1.d").getDeclaredMethod("a",android.content.Context.class,int.class,android.graphics.Rect.class,String[].class);}
+   Method capture=dex.hits.containsKey("capture")?dex.unique("capture",null).resolve(cl):
+     cl.loadClass("com.miui.screenshot.core.util.DisplayCapture").getDeclaredMethod("captureDisplay",android.content.Context.class,int.class,android.graphics.Rect.class,String[].class);
    HookRuntime.add(capture,new Callback(){protected void before(Call param){
     HdrCaptureHooks.begin((android.content.Context)param.args[0],(Integer)param.args[1]);
     CaptureRatioHooks.begin((android.content.Context)param.args[0],(Integer)param.args[1]);
@@ -62,19 +85,19 @@ public final class MiuiHook {
    }protected void after(Call param){try{HdrCaptureHooks.finish();}finally{CaptureRatioHooks.end();}}});
   }catch(Throwable t){log("Capture isolation unavailable: "+t);}
   try{
-   Class<?> worker=cl.loadClass("com.miui.screenshot.hyper.TakeScreenshotExecutorImpl$processImageCapture$bitmap$1");
-   HookRuntime.add(worker.getDeclaredMethod("invokeSuspend",Object.class),new Callback(){protected void after(Call param){
+   HookRuntime.add(dex.unique("worker",null).resolve(cl),new Callback(){protected void after(Call param){
     if(!param.hasThrowable()&&param.getResult() instanceof Bitmap){Bitmap b=(Bitmap)param.getResult();try{Bitmap precise=PrecisionHooks.capture(b);if(precise!=b){param.setResult(precise);b=precise;}}catch(Throwable t){log("Pixel capture skipped; original retained: "+t);}log("Native capture "+b.getWidth()+"x"+b.getHeight()+" "+HdrSignal.inspect(b));}
    }});
   }catch(Throwable t){log("Capture hook unavailable: "+t);}
   try{
-   Class<?> controller=cl.loadClass("com.miui.screenshot.B");Method receive=null;
-   for(Method m:controller.getDeclaredMethods())if(m.getName().equals("g")&&m.getParameterTypes().length==3&&m.getParameterTypes()[0].getName().equals("com.miui.screenshot.core.domain.ScreenshotData"))receive=m;
-   if(receive==null)throw new NoSuchMethodException("Native screenshot controller");
-   // i2 binds the original gainmap bitmap before the full-screen entry frame;
-   // j2 only begins the later transition into the corner thumbnail.
-   Method preview=controller.getDeclaredMethod("i2",Runnable.class);
-   try{HookRuntime.add(controller.getDeclaredMethod("i1"),new Callback(){protected void after(Call param){
+   ScreenshotDex.Hit receiver=dex.controller();
+   String owner=receiver.owner();
+   Method receive=receiver.resolve(cl),preview=dex.unique("preview",owner).resolve(cl);
+   Method bitmap=dex.unique("bitmap:"+owner,null).resolve(cl);bitmap.setAccessible(true);
+   previewView=receive.getDeclaringClass().getDeclaredField(dex.unique("view:"+owner,owner).name());
+   previewView.setAccessible(true);
+   log("Preview resolved "+receiver+" "+preview);
+   try{HookRuntime.add(dex.unique("binder",owner).resolve(cl),new Callback(){protected void after(Call param){
     if(!param.hasThrowable()&&param.getResult() instanceof android.os.IBinder){
      android.os.IBinder binder=(android.os.IBinder)param.getResult();
      EditorPreviewHdr.rememberTransition(binder,(HdrSignal.Info)HookObjects.getAdditionalInstanceField(param.thisObject,STATE));
@@ -82,7 +105,7 @@ public final class MiuiHook {
     }
    }});}catch(ReflectiveOperationException absent){log("Thumbnail HDR handoff unavailable: "+absent);}
    HookRuntime.add(receive,new Callback(){protected void before(Call param){try{
-    Bitmap b=(Bitmap)param.args[0].getClass().getMethod("getBitmap").invoke(param.args[0]);HdrSignal.Info info=HdrSignal.inspect(b);
+    Bitmap b=(Bitmap)bitmap.invoke(param.args[0]);HdrSignal.Info info=HdrSignal.inspect(b);
     HookObjects.setAdditionalInstanceField(param.thisObject,STATE,info);ImageView v=imageView(param.thisObject);if(v!=null){HdrFrame.clear(v);PreviewHdr.clear(v);}log("Native preview "+info);
    }catch(Throwable t){HookObjects.setAdditionalInstanceField(param.thisObject,STATE,null);log("Preview detection failed: "+t);}}});
    HookRuntime.add(preview,new Callback(){protected void before(Call param){try{
@@ -91,7 +114,7 @@ public final class MiuiHook {
     if(v!=null&&info!=null&&info.hdr&&(config.glow||config.badge))HdrFrame.attach(v,config,info.ratio);
     log("Preview settings glow="+config.glow+" hdrGlow="+config.hdrGlow+" badge="+config.badge);
    }catch(Throwable t){log("Preview feedback failed: "+t);}}});
-   HookRuntime.add(controller.getDeclaredMethod("j2",Runnable.class),new Callback(){
+   HookRuntime.add(dex.unique("thumbnail",owner).resolve(cl),new Callback(){
     protected void before(Call param){
      java.util.HashSet<Object> previous=new java.util.HashSet<>();
      for(Field f:param.thisObject.getClass().getDeclaredFields())if(android.animation.AnimatorSet.class.isAssignableFrom(f.getType()))try{f.setAccessible(true);previous.add(f.get(param.thisObject));}catch(Throwable ignored){}
@@ -117,13 +140,10 @@ public final class MiuiHook {
    });
   }catch(Throwable t){log("Preview hooks unavailable: "+t);}
   try{
-   Class<?> writer=cl.loadClass("u1.e$a");
-   for(Method m:writer.getDeclaredMethods())if(m.getName().equals("j")&&m.getParameterTypes().length==9){
-    HookRuntime.add(m,new Callback(){
+   HookRuntime.add(dex.unique("writer",null).resolve(cl),new Callback(){
      protected void before(Call param){try{log("Native save "+HdrSignal.inspect((Bitmap)param.args[1]));}catch(Throwable t){log("Save inspection failed: "+t);}}
      protected void after(Call param){log("Native save result="+param.getResult()+" error="+param.hasThrowable());}
     });
-   }
   }catch(Throwable t){log("Save observer unavailable: "+t);}
   log("Installed native MIUI HDR hooks v1.6.0 process="+process);
  }

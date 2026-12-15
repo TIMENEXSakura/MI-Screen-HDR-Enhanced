@@ -78,7 +78,15 @@ final class RecorderDex extends ScreenshotDex {
             if(s.equals("()V")){
                 if(n.calls("Landroid/media/MediaFormat;","createVideoFormat")&&n.calls("Landroid/media/MediaCodec;","createInputSurface"))
                     for(Hit c:n.calls)if(c.name().equals("<init>")&&c.proto().matches("\\(Landroid/view/Surface;L[^;]+;JIL[^;]+;\\)V")){
-                        add("prepare",h);add("constructor",c);
+                        String params=c.proto().substring(1+SURFACE.length());
+                        String cfg=params.substring(0,params.indexOf(';')+1);
+                        // The legacy monolithic recorder builds an identical EGL surface,
+                        // but never reads a dedicated config field on the video owner.
+                        if(n.reads.stream().anyMatch(f->f.owner().equals(o)&&f.proto().equals(cfg))
+                           &&nodes.stream().anyMatch(v->v.h.owner().equals(o)&&v.h.name().equals("<init>")&&
+                              v.h.proto().equals("(Landroid/content/Context;"+MUX+"I)V"))){
+                            add("prepare",h);add("constructor",c);
+                        }
                     }
                 if(n.strings.contains("startRun ..."))add("runCore",h);
                 if(n.strings.contains("video recorder has readied!"))add("videoReady",h);

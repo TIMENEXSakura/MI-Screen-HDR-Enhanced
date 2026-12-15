@@ -12,7 +12,12 @@ public final class DexProbe {
    String f=d.unique("preferences",null).owner();
    for(String key:new String[]{"prepare","validated","width","height","fps","input","settings","callback","listener","callbackStop","callbackError","initialize","current","texture","time","halt","run","finish","release","start","stop","getter","key","add","title","summary","entries","values","value","context","runCore","reset","delay","audioReady","videoReady","list:"+f,"listen:"+f})d.unique(key,null);
    for(String key:new String[]{"create","destroy","resume"})d.unique(key,f);
-   System.out.println("PASS recorder");return;
+   System.out.println("PASS recorder");
+   ClassLoader cl=DexProbe.class.getClassLoader();
+   for(String k:new String[]{"prepare","fps","callbackStop","callbackError","initialize","current","texture","time","halt","run","finish","release","start","stop","getter","add","title","summary","entries","values","value","context","runCore","reset","delay","audioReady","videoReady","listen:"+f})d.method(cl,k,null);
+   for(String k:new String[]{"width","height","input","settings","callback","listener","key","list:"+f})d.field(cl,k,null);
+   for(String k:new String[]{"create","destroy","resume"})d.method(cl,k,f);
+   System.out.println("PASS reflection");return;
   }
   ScreenshotDex d=ScreenshotDex.scan(args[0]);
   System.out.println("scan_ms="+(System.nanoTime()-start)/1000000);
@@ -24,5 +29,7 @@ public final class DexProbe {
   d.add("preview",new ScreenshotDex.Hit(owner,"ambiguous","(Ljava/lang/Runnable;)V"));
   try{d.unique("preview",owner);throw new AssertionError();}catch(NoSuchMethodException expected){}
   System.out.println("PASS screenshot");
+  for(String k:new String[]{"thumbnail","binder"})d.unique(k,owner).resolve(DexProbe.class.getClassLoader());
+  System.out.println("PASS reflection");
  }
 }

@@ -50,6 +50,20 @@ import kotlinx.coroutines.*
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
+@Composable internal fun ComponentActivity.HdrTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val system = if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
+    // SukiSU MaterialTheme.kt / ThemeExt.kt: dynamic seed, TonalSpot, 2025 spec,
+    // expressive motion and the same Shape.kt / Type.kt definitions.
+    val colors = rememberDynamicColorScheme(seedColor = system.primary, isDark = dark,
+        style = PaletteStyle.TonalSpot, specVersion = ColorSpec.SpecVersion.SPEC_2025)
+    SideEffect { WindowCompat.getInsetsController(window, window.decorView).apply {
+        isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
+    } }
+    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(),
+        shapes = HdrShapes, typography = HdrTypography, content = content)
+}
+
 /** UI framework: Google / AndroidX Jetpack Compose Material 3 Expressive. */
 class SettingsActivity : ComponentActivity() {
     private var page by mutableIntStateOf(0)
@@ -64,20 +78,6 @@ class SettingsActivity : ComponentActivity() {
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); if (intent.hasExtra("page")) page = intent.getIntExtra("page", 0) }
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt("page", page); out.putInt("about_return", aboutReturn) }
-
-    @Composable private fun HdrTheme(content: @Composable () -> Unit) {
-        val dark = isSystemInDarkTheme()
-        val system = if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
-        // SukiSU MaterialTheme.kt / ThemeExt.kt: dynamic seed, TonalSpot, 2025 spec,
-        // expressive motion and the same Shape.kt / Type.kt definitions.
-        val colors = rememberDynamicColorScheme(seedColor = system.primary, isDark = dark,
-            style = PaletteStyle.TonalSpot, specVersion = ColorSpec.SpecVersion.SPEC_2025)
-        SideEffect { WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
-        } }
-        MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(),
-            shapes = HdrShapes, typography = HdrTypography, content = content)
-    }
 
     @Composable private fun ModuleUi() {
         var full by rememberSaveable { mutableStateOf(false) }

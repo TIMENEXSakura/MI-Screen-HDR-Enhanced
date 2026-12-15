@@ -1,9 +1,7 @@
 package dev.local.miuihdr;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
 import android.content.Intent;
-import android.content.res.ColorStateList;
-import android.graphics.*;
 import android.net.Uri;
 import android.os.*;
 import android.view.*;
@@ -11,90 +9,61 @@ import android.widget.*;
 import java.util.regex.*;
 
 /** User starts and stops Xiaomi recording. Read only a user-selected short clip. */
-public final class SyncActivity extends Activity implements Choreographer.VsyncCallback {
+public final class SyncActivity extends ComponentActivity implements Choreographer.VsyncCallback {
     private static native boolean begin(int[] marks);
     private static native long position(long expected);
     private static native int end();
 
     private static final int PICK=31;
-    private static final int BG=0xff10171c, FG=0xffe3edf2, ACCENT=0xff78e0ce;
+    private static final int ACCENT=0xff78e0ce;
     private static final Pattern STATE=Pattern.compile("[|]profile=([a-z0-9.]+) applied=(-?[0-9]+) ");
-    private TextView title,body;
-    private Button action,details;
+    private CalibrationUi ui;
+    private SyncFit.Estimate estimate;
+    private String markerId;
+    private int recordedOffset;
+    private boolean importing;
     private View patch;
     private String profile="";
     private int previous;
     private long began;
     private boolean running,light,ready,decoding;
     private Thread worker;
-    private int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private TextView text(int size,int color){
-        TextView t=new TextView(this);t.setTextColor(color);t.setTextSize(size);
-        t.setGravity(Gravity.CENTER);t.setPadding(dp(18),dp(8),dp(18),dp(8));return t;
-    }
-    private FrameLayout.LayoutParams place(int w,int h,int gravity){
-        return new FrameLayout.LayoutParams(w,h,gravity);
-    }
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        FrameLayout page=new FrameLayout(this);page.setBackgroundColor(BG);
-        title=text(23,FG);body=text(16,0xffb8cbd4);
-        LinearLayout heading=new LinearLayout(this);heading.setOrientation(LinearLayout.VERTICAL);
-        heading.addView(title);heading.addView(body);
-        FrameLayout.LayoutParams top=place(-1,-2,Gravity.TOP);
-        top.topMargin=dp(58);page.addView(heading,top);
-        patch=new View(this);patch.setBackgroundColor(0xff1d363d);
-        page.addView(patch,place(dp(106),dp(106),Gravity.CENTER));
-        action=new Button(this);action.setTextSize(16);action.setTextColor(BG);
-        action.setBackgroundTintList(ColorStateList.valueOf(ACCENT));
-        FrameLayout.LayoutParams bottom=place(-1,dp(58),Gravity.BOTTOM);
-        bottom.setMargins(dp(30),0,dp(30),dp(64));page.addView(action,bottom);
-        details=new Button(this);
-        details.setText("查看测量明细");details.setTextColor(ACCENT);
-        details.setBackgroundColor(Color.TRANSPARENT);details.setVisibility(View.GONE);
-        FrameLayout.LayoutParams extra=place(-2,dp(50),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
-        extra.bottomMargin=dp(128);page.addView(details,extra);
-        setContentView(page);
+        // Keep the target in window coordinates, independent of scrolling and insets.
+        patch=new View(this);
+        patch.setBackgroundColor(0xff1d363d);
+        patch.setVisibility(View.GONE);
+        ui=new CalibrationUi(this);
+        ui.attach();
+        int side=Math.round(106*getResources().getDisplayMetrics().density);
+        addContentView(patch,new FrameLayout.LayoutParams(side,side,Gravity.CENTER));
         if(saved!=null&&saved.getBoolean("ready")){
-            profile=saved.getString("profile","");previous=saved.getInt("previous");finished();
-        }else reset("将录屏的声音来源设为「系统声音」。从控制中心开始录屏，再点「播放提示音」。");
+            profile=saved.getString("profile","");previous=saved.getInt("previous");
+            importing=saved.getBoolean("importing");
+            finished();
+            if(saved.containsKey("markerId")){
+                offer(new SyncFit.Estimate(saved.getInt("residual"),saved.getInt("applied"),
+                    saved.getInt("count"),saved.getInt("spread"),saved.getString("details","")),
+                    saved.getString("markerId"),saved.getInt("recordedOffset"));
+            }
+        }else reset("");
     }
     private void reset(String message){
-        ready=false;title.setText("高级校准");body.setText(message);
-        Bundle s=RecorderCommunication.current();
-        String backend=s.getString("backend","gles");
-        String[] entries=s.getString(SyncFit.TABLE,"").split(",");
-        java.util.ArrayList<String> keys=new java.util.ArrayList<>();
-        for(String entry:entries){
-            String key=entry.split("=",2)[0];
-            if(SyncFit.keyOk(key)&&key.startsWith(backend+"."))keys.add(key);
-        }
-        if(!keys.isEmpty()){
-            details.setVisibility(View.VISIBLE);
-            details.setText("导入校准视频");
-            details.setOnClickListener(v->{
-                String[] names=new String[keys.size()];
-                for(int i=0;i<names.length;i++){
-                    String k=keys.get(i);
-                    int us=SyncFit.find(s.getString(SyncFit.TABLE,""),k);
-                    names[i]=RecorderOptions.label(backend)+" · "+k.split("[.]")[1]+" 帧 · "+SyncFit.label(us);
-                }
-                new android.app.AlertDialog.Builder(this).setTitle("选择录制时的模式和帧率")
-                    .setItems(names,(dialog,index)->{
-                        profile=keys.get(index);
-                        previous=0;
-                        finished();
-                        title.setText("导入校准视频");
-                        body.setText("请选择首次校准前录制的测试视频。重复导入同一段视频不会重复计算偏移。");
-                        action.setText("选择校准视频");
-                    }).setNegativeButton("取消",null).show();
-            });
-        }
-        action.setEnabled(true);action.setText("播放提示音");
-        action.setOnClickListener(v->play());
+        ready=false;importing=false;estimate=null;
+        ui.intro(message);
     }
-    private void play(){
+    void cancelTest(){
+        stopTone();reset("已取消校准。请记得停止系统录屏。");
+    }
+    void importClip(String key){
+        if(!SyncFit.keyOk(key))return;
+        profile=key;previous=0;importing=true;
+        finished();
+    }
+    void play(){
+        if(running||decoding||ready)return;
         try{
             Bundle b=RecorderModuleBridge.snapshot();
             Matcher m=STATE.matcher(b.getString("audio_status",""));
@@ -102,12 +71,11 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
                 reset("未检测到系统声音。请确认已选择「高级校准」和「系统声音」，开始录屏 1 秒后再试。");return;
             }
             profile=m.group(1);previous=Integer.parseInt(m.group(2));
-            details.setVisibility(View.GONE);
             System.loadLibrary("syncmarker");
             if(!begin(SyncFit.MS)){reset("无法播放提示音，请检查音频输出。");return;}
             running=true;light=false;began=SystemClock.elapsedRealtime();
-            title.setText("正在校准");body.setText("方格会亮起 10 次，每次伴随一声提示音。请保持录屏，约 15 秒后结束。");
-            action.setText("取消");action.setOnClickListener(v->{stopTone();reset("已取消。请先停止系统录屏。");});
+            ui.playing();
+            patch.setVisibility(View.VISIBLE);
             Choreographer.getInstance().postVsyncCallback(this);
         }catch(RuntimeException|LinkageError e){stopTone();reset("校准未能启动，请重试。");}
     }
@@ -125,7 +93,7 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
         for(int ms:SyncFit.MS)if(us>=ms*1000L){count++;next=us<ms*1000L+150000;}
         if(next!=light){
             patch.setBackgroundColor(next?ACCENT:0xff1d363d);
-            if(next)title.setText("正在校准  "+count+" / 10");
+            if(next)ui.progress(count);
             light=next;
         }
         Choreographer.getInstance().postVsyncCallback(this);
@@ -134,24 +102,25 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
         if(!running)return 0;
         running=false;Choreographer.getInstance().removeVsyncCallback(this);
         patch.setBackgroundColor(0xff1d363d);
+        patch.setVisibility(View.GONE);
         return end();
     }
     private void finished(){
-        details.setVisibility(View.GONE);ready=true;decoding=false;title.setText("提示音已播放完毕");
-        body.setText("请停止录屏，然后选择刚录好的视频。视频仅在本机分析，校准后可删除。");
-        action.setEnabled(true);action.setText("选择刚才的录屏");
-        action.setOnClickListener(v->{
-            if(RecorderModuleBridge.recording()){body.setText("请先停止录屏，等视频保存后再选择。");return;}
-            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"),PICK);}
-            catch(Exception e){body.setText("无法打开系统文件选择器。");}
-        });
+        ready=true;decoding=false;estimate=null;
+        ui.selectClip(profile,importing);
+    }
+    void pick(){
+        if(!ready||decoding)return;
+        if(RecorderModuleBridge.recording()){ui.error("请先停止录屏，等视频保存后再选择。");return;}
+        try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"),PICK);}
+        catch(Exception e){ui.error("无法打开系统文件选择器。");}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request!=PICK||result!=RESULT_OK||data==null||data.getData()==null||!ready||decoding)return;
         Uri uri=data.getData();
         if(!"content".equals(uri.getScheme()))return;
-        decoding=true;action.setEnabled(false);title.setText("正在测量音画偏差");body.setText("正在对比方格亮起和提示音响起的时间。");
+        decoding=true;estimate=null;ui.analyzing();
         worker=new Thread(()->{
             try{
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
@@ -164,32 +133,32 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
             }catch(Exception e){
                 runOnUiThread(()->{
                     if(isDestroyed()||isFinishing())return;
-                    finished();title.setText("未能校准");body.setText(e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().matches(".*[一-龥].*")?e.getMessage():"请重新选择刚录制的校准视频。");
+                    finished();ui.error(e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().matches(".*[一-龥].*")?e.getMessage():"请重新选择刚录制的校准视频。");
                 });
             }
         },"sync-clip");worker.start();
     }
     private void offer(SyncFit.Estimate result,String id,int recordedBase){
-        decoding=false;title.setText("已匹配 "+result.count()+" 组提示音");
-        String label=result.residual()==0?"声音与画面同步":("声音比画面"+(result.residual()>0?"晚":"早")+" "+SyncFit.label(result.residual()));
-        body.setText(label+"（中位数）。保存后，声音将在普通同步的基础上再"+
-            (result.applied()<0?"延后 ":"提前 ")+SyncFit.label(result.applied())+"。");
-        details.setVisibility(View.VISIBLE);
-        details.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
-            .setTitle("音画偏差明细").setMessage(result.details()+"\n正数表示声音晚于画面，负数表示声音早于画面。")
-            .setPositiveButton("关闭",null).show());
-        action.setEnabled(true);action.setText("保存校准结果");
-        action.setOnClickListener(v->{
-            try{
-                Bundle b=new Bundle();b.putString("sync_key",profile);b.putInt("sync_us",result.applied());
-                RecorderCommunication.save(this,b);
-                getSharedPreferences("sync_markers",MODE_PRIVATE).edit().putInt(id,recordedBase).apply();
-                Toast.makeText(this,"校准结果已保存",Toast.LENGTH_SHORT).show();finish();
-            }catch(RuntimeException e){body.setText("保存失败。请先停止录屏，并确认录屏模式与校准时一致。");}
-        });
+        decoding=false;estimate=result;markerId=id;recordedOffset=recordedBase;
+        ui.result(profile,result);
+    }
+    void save(){
+        if(estimate==null||decoding)return;
+        try{
+            Bundle b=new Bundle();b.putString("sync_key",profile);b.putInt("sync_us",estimate.applied());
+            RecorderCommunication.save(this,b);
+            getSharedPreferences("sync_markers",MODE_PRIVATE).edit().putInt(markerId,recordedOffset).apply();
+            Toast.makeText(this,"校准结果已保存",Toast.LENGTH_SHORT).show();finish();
+        }catch(RuntimeException e){ui.error("保存失败。请先停止录屏，并确认录屏模式与校准时一致。");}
     }
     @Override protected void onSaveInstanceState(Bundle b){
         super.onSaveInstanceState(b);b.putBoolean("ready",ready);b.putInt("previous",previous);b.putString("profile",profile);
+        b.putBoolean("importing",importing);
+        if(estimate!=null){
+            b.putString("markerId",markerId);b.putInt("recordedOffset",recordedOffset);
+            b.putInt("residual",estimate.residual());b.putInt("applied",estimate.applied());
+            b.putInt("count",estimate.count());b.putInt("spread",estimate.spread());b.putString("details",estimate.details());
+        }
     }
     @Override protected void onPause(){
         if(running){stopTone();reset("校准已中断。请停止录屏后重试。");}

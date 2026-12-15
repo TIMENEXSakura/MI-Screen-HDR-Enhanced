@@ -51,14 +51,14 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
         FrameLayout.LayoutParams bottom=place(-1,dp(58),Gravity.BOTTOM);
         bottom.setMargins(dp(30),0,dp(30),dp(64));page.addView(action,bottom);
         details=new Button(this);
-        details.setText("查看每组时间");details.setTextColor(ACCENT);
+        details.setText("查看测量明细");details.setTextColor(ACCENT);
         details.setBackgroundColor(Color.TRANSPARENT);details.setVisibility(View.GONE);
         FrameLayout.LayoutParams extra=place(-2,dp(50),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         extra.bottomMargin=dp(128);page.addView(details,extra);
         setContentView(page);
         if(saved!=null&&saved.getBoolean("ready")){
             profile=saved.getString("profile","");previous=saved.getInt("previous");finished();
-        }else reset("将录屏声音设为「系统声音」，从控制中心开始录屏，再点下方按钮。画面会亮起 10 次，并播放短提示音。");
+        }else reset("将录屏的声音来源设为「系统声音」。从控制中心开始录屏，再点「播放提示音」。");
     }
     private void reset(String message){
         ready=false;title.setText("高级校准");body.setText(message);
@@ -72,7 +72,7 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
         }
         if(!keys.isEmpty()){
             details.setVisibility(View.VISIBLE);
-            details.setText("使用已有校准录像");
+            details.setText("导入校准视频");
             details.setOnClickListener(v->{
                 String[] names=new String[keys.size()];
                 for(int i=0;i<names.length;i++){
@@ -80,18 +80,18 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
                     int us=SyncFit.find(s.getString(SyncFit.TABLE,""),k);
                     names[i]=RecorderOptions.label(backend)+" · "+k.split("[.]")[1]+" 帧 · "+SyncFit.label(us);
                 }
-                new android.app.AlertDialog.Builder(this).setTitle("选择录像对应的配置")
+                new android.app.AlertDialog.Builder(this).setTitle("选择录制时的模式和帧率")
                     .setItems(names,(dialog,index)->{
                         profile=keys.get(index);
                         previous=0;
                         finished();
-                        title.setText("使用已有校准录像");
-                        body.setText("请选择还没叠加偏移的测试录像。重新导入同一段视频不会重复累加。");
-                        action.setText("选择校准录像");
+                        title.setText("导入校准视频");
+                        body.setText("请选择首次校准前录制的测试视频。重复导入同一段视频不会重复计算偏移。");
+                        action.setText("选择校准视频");
                     }).setNegativeButton("取消",null).show();
             });
         }
-        action.setEnabled(true);action.setText("已开始录屏，播放提示音");
+        action.setEnabled(true);action.setText("播放提示音");
         action.setOnClickListener(v->play());
     }
     private void play(){
@@ -99,14 +99,14 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
             Bundle b=RecorderModuleBridge.snapshot();
             Matcher m=STATE.matcher(b.getString("audio_status",""));
             if(!"recording".equals(b.getString("recorder_phase"))||!m.find()||!SyncFit.keyOk(m.group(1))){
-                reset("未检测到系统内录。请选择高级校准和系统声音，在录屏开始约一秒后重试。");return;
+                reset("未检测到系统声音。请确认已选择「高级校准」和「系统声音」，开始录屏 1 秒后再试。");return;
             }
             profile=m.group(1);previous=Integer.parseInt(m.group(2));
             details.setVisibility(View.GONE);
             System.loadLibrary("syncmarker");
             if(!begin(SyncFit.MS)){reset("无法播放提示音，请检查音频输出。");return;}
             running=true;light=false;began=SystemClock.elapsedRealtime();
-            title.setText("正在校准");body.setText("每次方格亮起时会播放一声 1000 Hz 提示音，约 15 秒后结束。");
+            title.setText("正在校准");body.setText("方格会亮起 10 次，每次伴随一声提示音。请保持录屏，约 15 秒后结束。");
             action.setText("取消");action.setOnClickListener(v->{stopTone();reset("已取消。请先停止系统录屏。");});
             Choreographer.getInstance().postVsyncCallback(this);
         }catch(RuntimeException|LinkageError e){stopTone();reset("校准未能启动，请重试。");}
@@ -138,10 +138,10 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
     }
     private void finished(){
         details.setVisibility(View.GONE);ready=true;decoding=false;title.setText("提示音已播放完毕");
-        body.setText("请停止系统录屏，选择刚录好的视频。只在本机分析这段视频，校准完成后可自行删除。");
+        body.setText("请停止录屏，然后选择刚录好的视频。视频仅在本机分析，校准后可删除。");
         action.setEnabled(true);action.setText("选择刚才的录屏");
         action.setOnClickListener(v->{
-            if(RecorderModuleBridge.recording()){body.setText("请先停止录屏，等待视频保存。");return;}
+            if(RecorderModuleBridge.recording()){body.setText("请先停止录屏，等视频保存后再选择。");return;}
             try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*"),PICK);}
             catch(Exception e){body.setText("无法打开系统文件选择器。");}
         });
@@ -151,7 +151,7 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
         if(request!=PICK||result!=RESULT_OK||data==null||data.getData()==null||!ready||decoding)return;
         Uri uri=data.getData();
         if(!"content".equals(uri.getScheme()))return;
-        decoding=true;action.setEnabled(false);title.setText("正在测量音画偏差");body.setText("逐帧查找方格亮起的时刻，匹配前后 200 毫秒内的 1000 Hz 提示音。");
+        decoding=true;action.setEnabled(false);title.setText("正在测量音画偏差");body.setText("正在对比方格亮起和提示音响起的时间。");
         worker=new Thread(()->{
             try{
                 android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
@@ -172,11 +172,11 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
     private void offer(SyncFit.Estimate result,String id,int recordedBase){
         decoding=false;title.setText("已匹配 "+result.count()+" 组提示音");
         String label=result.residual()==0?"声音与画面同步":("声音比画面"+(result.residual()>0?"晚":"早")+" "+SyncFit.label(result.residual()));
-        body.setText(label+"（中位数）。保存后在普通同步基础上再"+
-            (result.applied()<0?"延后 ":"提前 ")+SyncFit.label(result.applied())+"。只需校准一次。");
+        body.setText(label+"（中位数）。保存后，声音将在普通同步的基础上再"+
+            (result.applied()<0?"延后 ":"提前 ")+SyncFit.label(result.applied())+"。");
         details.setVisibility(View.VISIBLE);
         details.setOnClickListener(v->new android.app.AlertDialog.Builder(this)
-            .setTitle("音画偏差明细").setMessage(result.details()+"\n正数表示声音晚，负数表示声音早。")
+            .setTitle("音画偏差明细").setMessage(result.details()+"\n正数表示声音晚于画面，负数表示声音早于画面。")
             .setPositiveButton("关闭",null).show());
         action.setEnabled(true);action.setText("保存校准结果");
         action.setOnClickListener(v->{
@@ -185,7 +185,7 @@ public final class SyncActivity extends Activity implements Choreographer.VsyncC
                 RecorderCommunication.save(this,b);
                 getSharedPreferences("sync_markers",MODE_PRIVATE).edit().putInt(id,recordedBase).apply();
                 Toast.makeText(this,"校准结果已保存",Toast.LENGTH_SHORT).show();finish();
-            }catch(RuntimeException e){body.setText("保存失败，请确认录屏已停止，且录屏模式没有变化。");}
+            }catch(RuntimeException e){body.setText("保存失败。请先停止录屏，并确认录屏模式与校准时一致。");}
         });
     }
     @Override protected void onSaveInstanceState(Bundle b){

@@ -30,19 +30,19 @@ final class RecorderSettings {
             SharedPreferences.Editor edit=prefs.edit().putLong("revision",prefs.getLong("revision",0)+1);
             if(request.containsKey("backend")) {
                 String backend=request.getString("backend","");
-                if(!RecorderOptions.validBackend(backend))throw new IllegalArgumentException("无效的录屏后端");
+                if(!RecorderOptions.validBackend(backend))throw new IllegalArgumentException("不支持此录屏模式");
                 edit.putString("backend",backend);
             }
             for(String key:RecorderOptions.PICKS)if(request.containsKey(key)){
                 String choice=request.getString(key,"");
                 if(!choice.equals(RecorderOptions.pick(key,choice)))throw new IllegalArgumentException("无效的编码格式");
                 if(choice.startsWith("sw:")&&!request.getBoolean("confirm_cpu"))
-                    throw new IllegalArgumentException("请先确认使用 CPU 软件编码");
+                    throw new IllegalArgumentException("请先确认是否使用软件编码");
                 edit.putString(key,choice);
             }
             if(request.containsKey(RecorderOptions.HS)){
                 int hs=request.getInt(RecorderOptions.HS,-1);
-                if(hs!=RecorderOptions.ratio(hs))throw new IllegalArgumentException("HDR/SDR比例应为 1.0 到 8.0 倍");
+                if(hs!=RecorderOptions.ratio(hs))throw new IllegalArgumentException("请选择 1.0 到 8.0 倍之间的亮度比例");
                 edit.putInt(RecorderOptions.HS,hs);
             }
             if(request.containsKey("timeout_ms")) {

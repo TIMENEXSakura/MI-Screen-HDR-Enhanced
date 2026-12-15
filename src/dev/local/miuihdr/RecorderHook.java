@@ -36,7 +36,7 @@ final class RecorderHook {
         String backend="vulkan",hdr="";
         void report(JSONObject data){
             if(hdr.isEmpty()||data.optLong("submitted")==0)return;
-            String source=data.optLong("hdr_frames")>0?"已收到 HDR 标记的画面":"尚未收到 HDR 标记，可能已转为 SDR";
+            String source=data.optLong("hdr_frames")>0?"已检测到 HDR 标记":"未检测到 HDR 标记，画面可能已转为 SDR";
             String next=hdr+" · "+source;
             if(!next.equals(hdrStatus)){hdrStatus=next;RecorderCommunication.ping();}
         }
@@ -125,7 +125,7 @@ final class RecorderHook {
             try {
                 Bundle options=preparedOptions.get();
                 if(options==null){
-                    detail="未能读取录屏设置，本次使用系统录屏";
+                    detail="无法读取设置，本次使用系统录屏";
                     notifyError(detail);return;
                 }
                 HookRuntime.log("Recorder startup backend="+options.getString("backend")+" cached="+options.getBoolean("settings_cached")+" revision="+options.getLong("settings_revision"));
@@ -158,10 +158,10 @@ final class RecorderHook {
                     sessions.put(c.thisObject,session); input.set(c.thisObject,session.input);
                 }catch(Throwable e){NativeBridge.stop(handle);throw e;}
                 c.setResult(null);phase="prepared";actual=vk?"vulkan":"gles";detail=ready!=0?hdrStatus:options.getBoolean("settings_cached",false)
-                    ?"Vulkan 已初始化；主应用设置暂不可达，使用上次同步配置":"Vulkan 已就绪";
+                    ?"Vulkan 已就绪。暂时无法读取最新设置，已沿用上次的配置。":"Vulkan 已就绪";
             }catch(Throwable e){
                 phase="error";actual="idle";detail=e.toString();HookRuntime.log("Vulkan initialization failed: "+e);
-                c.setThrowable(new IllegalStateException("无法启用所选录屏后端；未静默切换后端",e));notifyError(detail);
+                c.setThrowable(new IllegalStateException("无法启动所选录屏模式，请检查录屏设置",e));notifyError(detail);
             }
         }});
         for(Method target:new Method[]{current,texture})HookRuntime.add(target,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){if(sessions.containsKey(c.thisObject))c.setResult(null);}});

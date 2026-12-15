@@ -95,7 +95,7 @@ internal fun RecorderSettingsPage() {
                 RecorderChoice("录屏模式", RecorderOptions.label(s.getString("backend", "gles")), enabled) {
                     open("backend", s.getString("backend", "gles"))
                 }
-                RecorderSwitch("音画同步", "按采样时间对齐系统声音。麦克风和混录沿用系统设置。", s.getBoolean("audio_sync", true), enabled) {
+                RecorderSwitch("音画同步", "自动对齐画面和系统声音。使用麦克风或混录时，沿用系统设置。", s.getBoolean("audio_sync", true), enabled) {
                     save("audio_sync", if (it) "on" else "off")
                 }
                 if (s.getBoolean("audio_sync", true)) {
@@ -105,9 +105,9 @@ internal fun RecorderSettingsPage() {
                         else -> "normal"
                     }
                     val summary = when (mode) {
-                        "advanced" -> "高级校准 · 在普通同步上叠加固定偏移"
-                        "extreme" -> "极限模式 · 录制时动态校正，无需校准"
-                        else -> "普通 · 按首帧和声音采样时间对齐"
+                        "advanced" -> "高级校准 · 在普通同步基础上应用校准值"
+                        "extreme" -> "极限模式 · 录屏时实时校正"
+                        else -> "普通 · 录屏开始时自动对齐"
                     }
                     RecorderChoice("同步方式", summary, enabled) { open("sync_mode", mode) }
                     if (mode == "advanced") {
@@ -118,7 +118,7 @@ internal fun RecorderSettingsPage() {
                             val shift = when { us > 0 -> "提前"; us < 0 -> "延后"; else -> "偏移" }
                             "$fps 帧 · 声音$shift ${SyncFit.label(us)}"
                         }
-                        RecorderChoice("高级校准", if (saved.isEmpty()) "录一次测试视频即可，下次自动沿用" else saved.joinToString("，"), enabled) {
+                        RecorderChoice("高级校准", if (saved.isEmpty()) "录一段测试视频，测量声音和画面的时间差" else saved.joinToString("，"), enabled) {
                             context.startActivity(android.content.Intent(context, SyncActivity::class.java))
                         }
                         if (s.getString("sync_profiles", "").isNotEmpty()) {
@@ -126,17 +126,17 @@ internal fun RecorderSettingsPage() {
                         }
                     }
                 }
-                RecorderSwitch("降低 CPU 占用", "等待新画面时，减少编码线程的唤醒次数。", s.getBoolean("efficient_video", true), enabled) {
+                RecorderSwitch("降低 CPU 占用", "等待下一帧时，减少 CPU 唤醒次数。", s.getBoolean("efficient_video", true), enabled) {
                     save("efficient_video", if (it) "on" else "off")
                 }
-                Text(if (s.getBoolean("recording")) "录屏结束后可修改设置。" else "下次录屏生效。",
+                Text(if (s.getBoolean("recording")) "录屏结束后可修改设置。" else "下次录屏时生效。",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (vulkan) RecorderSection("Vulkan") {
-                RecorderChoice("画面等待上限", RecorderOptions.waitLabel(s.getInt("timeout_ms", 2000)), enabled) {
+                RecorderChoice("最长等待时间", RecorderOptions.waitLabel(s.getInt("timeout_ms", 2000)), enabled) {
                     open("timeout_ms", s.getInt("timeout_ms", 2000).toString())
                 }
-                RecorderSwitch("跳过超时帧", "关闭后，等待超时会结束录屏。", !s.getBoolean("timeout_fatal"), enabled) {
+                RecorderSwitch("跳过超时帧", "等待超时后继续录屏。关闭此选项后，超时会停止录屏。", !s.getBoolean("timeout_fatal"), enabled) {
                     save("timeout_fatal", if (it) "continue" else "stop")
                 }
             }
@@ -156,14 +156,14 @@ internal fun RecorderSettingsPage() {
                 if (s.getBoolean("root_fresh")) Text("当前使用 $current", style = MaterialTheme.typography.bodyMedium)
                 else Text(s.getString("root_status", "等待底层模块连接"), style = MaterialTheme.typography.bodySmall)
                 val message = s.getString("message", "")
-                Text(message.ifBlank { "此设置影响整个系统，重启手机后生效。" },
+                Text(message.ifBlank { "更改后需重启手机，对整个系统生效。" },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val failure = s.getString("selection_error", "")
                 if (failure.isNotBlank()) Text(failure, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
             RecorderSection("录屏") {
                 val keep = s.getBoolean("keep_hdr")
-                RecorderSwitch("保留 HDR（实验）", "尝试保留屏幕高光，并用 10 位编码录制。关闭后录制 SDR。", keep, enabled, divider = false) {
+                RecorderSwitch("保留 HDR（实验）", "录屏时尽量保留 HDR 画面的亮部细节。关闭后以 SDR 录制。", keep, enabled, divider = false) {
                     save("keep_hdr", if (it) "on" else "off")
                 }
                 val codecKey = if (keep) RecorderOptions.CODEC else RecorderOptions.SDR_CODEC
@@ -187,10 +187,10 @@ internal fun RecorderSettingsPage() {
                     Slider(value = value.toFloat(), valueRange = 10f..80f, steps = 69, enabled = enabled,
                         onValueChange = { value = it.roundToInt() },
                         onValueChangeFinished = { if (value != hs && enabled) save(RecorderOptions.HS, value.toString()) })
-                    Text("调整高光亮度上限，默认是 SDR 白色亮度的 2 倍。", style = MaterialTheme.typography.bodySmall)
-                    if (transfer == "hlg") Text("HLG 按 1000 尼特映射，高光上限约为 4.9 倍。", style = MaterialTheme.typography.bodySmall)
+                    Text("调高比例可保留更亮的高光。默认亮度上限为 SDR 白色的 2 倍。", style = MaterialTheme.typography.bodySmall)
+                    if (transfer == "hlg") Text("使用 HLG 时，亮度最高为 1000 尼特（约 4.9 倍）。", style = MaterialTheme.typography.bodySmall)
                 }
-                RecorderChoice("本机编解码器", "查看视频编码、解码能力和组件来源", inventory != null) { dialog = "inventory" }
+                RecorderChoice("本机编解码器", "查看手机支持的视频格式和编解码器厂商", inventory != null) { dialog = "inventory" }
                 val hdr = s.getString("hdr_status", "")
                 if (hdr.isNotBlank()) Text(hdr, style = MaterialTheme.typography.bodySmall)
             }
@@ -198,7 +198,7 @@ internal fun RecorderSettingsPage() {
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
     if (dialog == "inventory") {
-        WindowBlurDialog(title = "本机编解码器", text = "来源按组件名称识别，硬件和软件类型由系统提供。", confirmText = "关闭",
+        WindowBlurDialog(title = "本机编解码器", text = "厂商根据组件名称识别，软硬件类型由系统提供。", confirmText = "关闭",
             content = { inventory.orEmpty().forEach { Text(it, style = MaterialTheme.typography.bodySmall) } }) { dialog = "" }
     } else if (dialog == RecorderOptions.CODEC || dialog == RecorderOptions.SDR_CODEC) {
         val key = dialog
@@ -206,13 +206,13 @@ internal fun RecorderSettingsPage() {
         if (cpuChoice.isNotEmpty()) {
             AlertDialog(onDismissRequest = { cpuChoice = "" },
                 icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                title = { Text("CPU软件编码") },
-                text = { Text("使用该编码格式，可以支持更多编码方法，但是会极大增加手机负载，仍要启用吗？") },
+                title = { Text("要使用软件编码吗？") },
+                text = { Text("软件编码支持更多视频格式，但会增加 CPU 负载。录屏时手机可能发热，游戏也可能掉帧。") },
                 confirmButton = { TextButton(enabled = enabled, onClick = {
                     val selected = cpuChoice
                     cpuChoice = ""; dialog = ""
                     save(key, selected, cpuConfirmed = true)
-                }) { Text("确认") } },
+                }) { Text("仍要使用") } },
                 dismissButton = { TextButton(onClick = { cpuChoice = "" }) { Text("取消") } })
         } else {
             AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("录屏编码器") },
@@ -238,20 +238,20 @@ internal fun RecorderSettingsPage() {
         }
     } else if (dialog == "clear") {
         AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("清除全部校准数据？") },
-            text = { Text("小米原生和 Vulkan 的校准结果都会清除。") },
+            text = { Text("将清除小米原生和 Vulkan 模式下所有帧率的校准记录。") },
             confirmButton = { TextButton(enabled = enabled, onClick = { dialog = ""; save("clear_sync", "on") }) { Text("清除") } },
             dismissButton = { TextButton(onClick = { dialog = "" }) { Text("取消") } })
     } else if (dialog.isNotEmpty()) {
         val option = dialog
         val options = when (option) {
             RecorderOptions.TRANSFER -> listOf("auto", "pq", "hlg").map { it to RecorderCodecs.transferLabel(it) }
-            "sync_mode" -> listOf("normal" to "普通", "advanced" to "高级校准（固定偏移）", "extreme" to "极限模式（动态采集）")
+            "sync_mode" -> listOf("normal" to "普通", "advanced" to "高级校准（固定偏移）", "extreme" to "极限模式（实时校正）")
             "backend" -> listOf("gles" to "OpenGL ES（小米原生）", "vulkan" to "Vulkan（实验）")
             "system" -> listOf("default" to "系统默认", "gles" to "OpenGL ES", "vulkan" to "Vulkan")
             else -> listOf("500" to "0.5 秒", "1000" to "1 秒", "2000" to "2 秒（默认）", "5000" to "5 秒", "10000" to "10 秒")
         }
-        WindowBlurDialog(title = when (option) { RecorderOptions.TRANSFER -> "HDR 格式"; "sync_mode" -> "同步方式"; "backend" -> "录屏模式"; "system" -> "合成方式"; else -> "画面等待上限" },
-            text = when (option) { RecorderOptions.TRANSFER -> "自动模式先尝试 PQ，不支持时改用 HLG。"; "sync_mode" -> "高级校准只需录一次。极限模式在录制中自动调整，不使用校准值。"; "system" -> "此设置影响整个系统，重启手机后生效。"; "backend" -> "下次录屏生效。"; else -> "超过这个时间仍未收到新画面时，按超时设置处理。" },
+        WindowBlurDialog(title = when (option) { RecorderOptions.TRANSFER -> "HDR 格式"; "sync_mode" -> "同步方式"; "backend" -> "录屏模式"; "system" -> "合成方式"; else -> "最长等待时间" },
+            text = when (option) { RecorderOptions.TRANSFER -> "选择「自动」时优先使用 PQ，设备不支持时改用 HLG。"; "sync_mode" -> "高级校准会在普通同步的基础上应用已保存的校准值。极限模式会实时调整，无需提前校准。"; "system" -> "更改后需重启手机，对整个系统生效。"; "backend" -> "下次录屏时生效。"; else -> "设置录屏时等待单帧画面的最长时间。" },
             confirmText = "保存", dismissText = "取消", confirmEnabled = if (option == "system") systemEnabled else enabled,
             content = {
                 Column(Modifier.selectableGroup()) {

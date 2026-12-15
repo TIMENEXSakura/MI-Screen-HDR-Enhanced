@@ -34,7 +34,7 @@ final class RecorderHdr {
         result="正在检查录屏编码器";
     }
     private void status(){
-        RecorderHook.hdrStatus=(!hdr||displayReady?"":"未匹配到屏幕 HDR 开关。")+result;
+        RecorderHook.hdrStatus=(!hdr||displayReady?"":"无法控制屏幕 HDR 显示。")+result;
     }
     static void begin(Object owner,Bundle settings){
         RecorderHook.hdrStatus="";
@@ -54,7 +54,7 @@ final class RecorderHdr {
             NativeBridge.stop(state.engine);
             if(!state.surfaceReturned)state.output.release();
         }
-        if(!failed&&!state.attempted)state.fallback("当前录屏版本不支持指定编码器");
+        if(!failed&&!state.attempted)state.fallback("此版本的系统录屏不支持手动选择编码器");
     }
     static long take(Surface output){
         RecorderHdr state=preparing.get();
@@ -62,7 +62,7 @@ final class RecorderHdr {
         long handle=state.engine;state.engine=0;return handle;
     }
     private void fallback(String why){
-        result=why+"，本次按系统设置录制 SDR";status();
+        result=why+"，本次将按系统设置录制 SDR 视频。";status();
         RecorderHook.notifyError(result);
     }
     static void enter(Object owner){if(displayReady&&owners.containsKey(owner))lifecycle.set(owner);}
@@ -114,7 +114,7 @@ final class RecorderHdr {
                     p.attempted=true;
                     try {p.prepare();}catch(Throwable e){HookRuntime.log("HDR setup unavailable: "+e);}
                     if(p.codec!=null)c.setResult(p.codec);
-                    else p.fallback("当前录屏参数不支持所选编码器或格式");
+                    else p.fallback("所选编码器或格式不适用于当前录屏设置");
                 }
             });
             encoderReady=true;

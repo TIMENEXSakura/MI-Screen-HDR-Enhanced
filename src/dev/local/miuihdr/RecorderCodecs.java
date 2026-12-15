@@ -8,10 +8,10 @@ import static android.media.MediaCodecInfo.CodecProfileLevel.*;
 final class RecorderCodecs {
     static String label(String id) {
         return switch(id) {
-            case "hevc" -> "HEVC (H.265)";
+            case "hevc" -> "HEVC（H.265）";
             case "av1" -> "AV1";
             case "avc" -> "H.264";
-            case "vvc" -> "H.266 / VVC（实验）";
+            case "vvc" -> "H.266（VVC，实验）";
             default -> "自动";
         };
     }
@@ -90,7 +90,7 @@ final class RecorderCodecs {
     }
     static Map<String,String> options(boolean hdr){
         Map<String,String> rows=new LinkedHashMap<>();
-        rows.put("auto",hdr?"自动 · 优先 HEVC 硬件编码":"跟随系统");
+        rows.put("auto",hdr?"自动（优先使用 HEVC 硬件编码）":"跟随系统");
         List<Candidate> list=new ArrayList<>(Registry.all);
         list.sort(Comparator.comparingInt(RecorderCodecs::order));
         for(Candidate c:list)if(!hdr||c.profile!=0)rows.put(c.key(),c.title()+"\n"+c.name);
@@ -98,13 +98,13 @@ final class RecorderCodecs {
             if(id.equals("auto"))continue;
             boolean present=list.stream().anyMatch(c->c.id.equals(id));
             if(!present||hdr&&list.stream().noneMatch(c->c.id.equals(id)&&c.profile!=0))
-                rows.put("none:"+id,label(id)+(present?" · 无 10 位支持":" · 无编码器"));
+                rows.put("none:"+id,label(id)+(present?" · 不支持 10 位编码":" · 本机不支持编码"));
         }
         return rows;
     }
     static String description(String key,boolean hdr){
-        if(key.equals("auto"))return hdr?"自动 · 优先 HEVC 硬件编码":"跟随系统";
+        if(key.equals("auto"))return hdr?"自动（优先使用 HEVC 硬件编码）":"跟随系统";
         for(Candidate c:Registry.all)if(key.equals(c.key()))return c.title()+"\n"+c.name;
-        return "所选编码器不可用";
+        return "所选编码器已不可用，请重新选择";
     }
 }

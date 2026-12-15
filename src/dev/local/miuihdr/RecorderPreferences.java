@@ -50,7 +50,7 @@ final class RecorderPreferences {
             bind(loader,context,system,"system");add.invoke(group,system);
             Object status=statusConstructor.newInstance(context,null);key.set(status,"mi_hdr_recorder_status");title.invoke(status,"运行状态");add.invoke(group,status);
             Object special=categoryConstructor.newInstance(context,null);key.set(special,"mi_hdr_recorder_special");title.invoke(special,"Vulkan 设置");add.invoke(root,special);
-            Object wait=newList(context,"timeout_ms","画面等待上限",new String[]{"0.5 秒","1 秒","2 秒（默认）","5 秒","10 秒"},new String[]{"500","1000","2000","5000","10000"});
+            Object wait=newList(context,"timeout_ms","最长等待时间",new String[]{"0.5 秒","1 秒","2 秒（默认）","5 秒","10 秒"},new String[]{"500","1000","2000","5000","10000"});
             bind(loader,context,wait,"timeout_ms");add.invoke(special,wait);
             Object policy=newList(context,"timeout_fatal","画面等待超时",new String[]{"跳过超时帧，继续录屏（默认）","停止录屏"},new String[]{"continue","stop"});
             bind(loader,context,policy,"timeout_fatal");add.invoke(special,policy);
@@ -91,16 +91,16 @@ final class RecorderPreferences {
         Bundle s=RecorderCommunication.current();
         synchronized(rows){for(Rows r:rows.values())try {
             value.invoke(r.renderer,s.getString("backend","gles"));
-            summary.invoke(r.renderer,RecorderOptions.label(s.getString("backend","gles"))+"，下次录屏生效");
+            summary.invoke(r.renderer,RecorderOptions.label(s.getString("backend","gles"))+"，下次录屏时生效");
             boolean advanced=s.getBoolean("advanced_sync"),extreme=s.getBoolean("extreme_sync");
             value.invoke(r.sync,s.getBoolean("audio_sync",true)?(advanced?"advanced":extreme?"extreme":"on"):"off");
-            summary.invoke(r.sync,s.getBoolean("audio_sync",true)?(advanced?"高级校准，使用固定偏移":extreme?"极限模式，动态同步":"普通模式，仅用于系统声音"):"关闭");
+            summary.invoke(r.sync,s.getBoolean("audio_sync",true)?(advanced?"高级校准，使用已保存的校准值":extreme?"极限模式，实时校正":"普通模式，仅用于系统声音"):"关闭");
             value.invoke(r.efficient,s.getBoolean("efficient_video",true)?"on":"off");
-            summary.invoke(r.efficient,s.getBoolean("efficient_video",true)?"开启，等待新画面时减少唤醒":"关闭");
+            summary.invoke(r.efficient,s.getBoolean("efficient_video",true)?"已开启，等待下一帧时减少 CPU 唤醒次数":"关闭");
             value.invoke(r.system,s.getString("selected","default"));
             summary.invoke(r.system,s.getBoolean("system_saving")?"正在保存…":RecorderOptions.label(s.getString("selected","default"))+"，重启手机后生效");
             value.invoke(r.inputWait,Integer.toString(s.getInt("timeout_ms",2000)));
-            summary.invoke(r.inputWait,RecorderOptions.waitLabel(s.getInt("timeout_ms",2000))+"，下次录屏生效");
+            summary.invoke(r.inputWait,RecorderOptions.waitLabel(s.getInt("timeout_ms",2000))+"，下次录屏时生效");
             value.invoke(r.policy,s.getBoolean("timeout_fatal")?"stop":"continue");
             summary.invoke(r.policy,s.getBoolean("timeout_fatal")?"超时后结束录屏":"跳过超时帧，继续录屏");
             summary.invoke(r.status,RecorderCommunication.summary());

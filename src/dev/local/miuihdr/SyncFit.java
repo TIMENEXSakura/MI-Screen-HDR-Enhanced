@@ -22,9 +22,38 @@ final class SyncFit {
         }
         return Integer.MIN_VALUE;
     }
+    // Recorder versions before 174 read the effective advance preceding '@'.
+    // Only our named suffix carries a manual delay. Older numeric metadata is unrelated.
+    static int delayMs(String table,String key){
+        int effective=find(table,key);
+        if(effective==Integer.MIN_VALUE)return 0;
+        String prefix=key+"="+effective+"@delay:";
+        for(String row:table.split(",")){
+            if(!row.startsWith(prefix))continue;
+            try{
+                int ms=Integer.parseInt(row.substring(prefix.length()));
+                long base=effective+1000L*ms;
+                if(Math.abs(base)<=LIMIT&&Math.abs((long)ms)<=LIMIT/1000)return ms;
+            }catch(NumberFormatException ignored){}
+        }
+        return 0;
+    }
+    static int baseUs(String table,String key){
+        return find(table,key)+delayMs(table,key)*1000;
+    }
+    static int effectiveUs(int base,int delayMs){
+        long total=base-1000L*delayMs;
+        if(Math.abs((long)base)>LIMIT||Math.abs((long)delayMs)>LIMIT/1000||Math.abs(total)>LIMIT)
+            throw new IllegalArgumentException("调整后超出 200 ms 范围");
+        return (int)total;
+    }
     static String store(String table,String key,int us){
-        if(!keyOk(key)||us < -LIMIT||us>LIMIT)throw new IllegalArgumentException("校准数据超出范围");
-        StringBuilder result=new StringBuilder(key+"="+us);
+        return store(table,key,us,0);
+    }
+    static String store(String table,String key,int us,int delayMs){
+        if(!keyOk(key))throw new IllegalArgumentException("校准数据超出范围");
+        StringBuilder result=new StringBuilder(key+"="+effectiveUs(us,delayMs));
+        if(delayMs!=0)result.append("@delay:").append(delayMs);
         int rows=1;
         for(String row:table.split(",")){
             if(rows>=12)break;

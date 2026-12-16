@@ -63,7 +63,11 @@ final class RecorderSettings {
             if(request.containsKey("sync_key")){
                 String key=request.getString("sync_key","");
                 if(!key.startsWith(prefs.getString("backend","gles")+"."))throw new IllegalArgumentException("录屏模式已更改");
-                edit.putString(SyncFit.TABLE,SyncFit.store(prefs.getString(SyncFit.TABLE,""),key,request.getInt("sync_us",Integer.MIN_VALUE)));
+                String table=prefs.getString(SyncFit.TABLE,"");
+                int base=request.getInt("sync_us",Integer.MIN_VALUE);
+                if(request.getBoolean("trim_only")&&base!=SyncFit.baseUs(table,key))
+                    throw new IllegalStateException("校准记录已更改，请重新打开");
+                edit.putString(SyncFit.TABLE,SyncFit.store(table,key,base,request.getInt("sync_delay_ms",0)));
             }
             if(!edit.commit())throw new IllegalStateException("录屏设置未能保存，请重试");
             if(request.getBoolean("clear_sync"))context.getSharedPreferences("sync_markers",Context.MODE_PRIVATE).edit().clear().apply();

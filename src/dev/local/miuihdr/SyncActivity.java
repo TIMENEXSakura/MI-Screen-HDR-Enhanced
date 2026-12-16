@@ -171,12 +171,18 @@ public final class SyncActivity extends ComponentActivity implements Choreograph
         decoding=false;estimate=result;markerId=id;recordedOffset=recordedBase;
         ui.result(profile,result);
     }
-    void save(){
-        if(estimate==null||decoding)return;
+    void save(int delayMs){
+        if(estimate!=null&&!decoding)commitAdjustment(profile,estimate.applied(),delayMs,false);
+    }
+    void adjust(String key,int base,int delayMs){
+        if(!running&&!decoding&&!ready)commitAdjustment(key,base,delayMs,true);
+    }
+    private void commitAdjustment(String key,int base,int delayMs,boolean trimOnly){
         try{
-            Bundle b=new Bundle();b.putString("sync_key",profile);b.putInt("sync_us",estimate.applied());
+            Bundle b=new Bundle();b.putString("sync_key",key);b.putInt("sync_us",base);
+            b.putInt("sync_delay_ms",delayMs);b.putBoolean("trim_only",trimOnly);
             RecorderCommunication.save(this,b);
-            getSharedPreferences("sync_markers",MODE_PRIVATE).edit().putInt(markerId,recordedOffset).apply();
+            if(!trimOnly)getSharedPreferences("sync_markers",MODE_PRIVATE).edit().putInt(markerId,recordedOffset).apply();
             Toast.makeText(this,"校准结果已保存",Toast.LENGTH_SHORT).show();finish();
         }catch(RuntimeException e){ui.error("保存失败。请先停止录屏，并确认录屏模式与校准时一致。");}
     }

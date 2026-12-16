@@ -253,7 +253,9 @@ final class RecorderAudio {
                 long limit=endFrame;
                 boolean flush=submitted>=limit;
                 if(outputFrames>=limit)break;
-                if(flush?padding>=4:fifo.size()<AAC*BYTES){if(!drained)drain.invoke(owner);break;}
+                int silentFrames=(int)Math.min(AAC,Math.max(0L,clock.leadingSilence-submitted));
+                int pcmBytes=(AAC-silentFrames)*BYTES;
+                if(flush?padding>=4:fifo.size()<pcmBytes){if(!drained)drain.invoke(owner);break;}
                 int index=codec.dequeueInputBuffer(1000);
                 if(index<0){
                     retries++;drain.invoke(owner);drained=true;
@@ -263,13 +265,17 @@ final class RecorderAudio {
                 ByteBuffer in=codec.getInputBuffer(index);
                 if(in==null||in.capacity()<AAC*BYTES)throw new IllegalStateException("AAC input capacity");
                 in.clear();
-                if(flush)in.put(silence);else fifo.copy(in,AAC*BYTES);
+                if(flush)in.put(silence);
+                else{
+                    if(silentFrames>0)in.put(silence,0,silentFrames*BYTES);
+                    fifo.copy(in,pcmBytes);
+                }
                 long time=clock.micros(submitted+(long)padding*AAC);
                 codec.queueInputBuffer(index,0,AAC*BYTES,time,0);
                 // Zero input pushes delayed output out of the encoder, but
                 // no extra access unit past the video boundary is muxed.
                 if(flush)padding++;
-                else{submitted+=AAC;fifo.discard(AAC*BYTES);}
+                else{submitted+=AAC;fifo.discard(pcmBytes);}
                 pts.setLong(owner,time);
                 drain.invoke(owner);drained=true;
             }

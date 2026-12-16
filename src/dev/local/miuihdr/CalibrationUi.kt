@@ -3,6 +3,13 @@ package dev.local.miuihdr
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.*
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -19,7 +26,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -30,6 +36,7 @@ import androidx.core.view.WindowCompat
 internal class CalibrationUi(private val activity: SyncActivity) {
     private sealed interface Step {
         data object Intro : Step
+        data class Adjust(val key: String, val base: Int, val delay: Int) : Step
         data object Playing : Step
         data class Select(val key: String, val importing: Boolean) : Step
         data object Analyzing : Step
@@ -50,9 +57,20 @@ internal class CalibrationUi(private val activity: SyncActivity) {
                     Playback(count, activity::cancelTest)
                 } else {
                     key(current) {
-                        ManagerScaffold("高级校准", onBack = { activity.finish() }) {
+                        val back = { if (current is Step.Adjust) intro("") else activity.finish() }
+                        BackHandler(enabled = current is Step.Adjust) { back() }
+                        ManagerScaffold("高级校准", onBack = back) {
                             when (current) {
                                 Step.Intro -> Preparation()
+                                is Step.Adjust -> {
+                                    var delay by rememberSaveable { mutableIntStateOf(current.delay) }
+                                    Banner(profileLabel(current.key), shift(SyncFit.effectiveUs(current.base, delay)), "微调后的最终补偿")
+                                    DelayWheel(current.base, delay) { delay = it }
+                                    Notice(warning)
+                                    MainAction("保存微调", Icons.Default.Check) {
+                                        activity.adjust(current.key, current.base, delay)
+                                    }
+                                }
                                 is Step.Select -> ClipPicker(current)
                                 Step.Analyzing -> Analysis()
                                 is Step.Review -> Review(current)
@@ -84,6 +102,31 @@ internal class CalibrationUi(private val activity: SyncActivity) {
             }
         }
         var choose by remember { mutableStateOf(false) }
+        if (keys.isNotEmpty()) {
+            Panel {
+                Text("微调已保存的校准", style = MaterialTheme.typography.titleLarge)
+                keys.forEach { entry ->
+                    val base = SyncFit.baseUs(table, entry)
+                    val delay = SyncFit.delayMs(table, entry)
+                    Surface(onClick = {
+                        warning = ""
+                        step = Step.Adjust(entry, base, delay)
+                    }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                val fps = entry.substringBeforeLast('.')
+                                val tag = if (keys.count { it.substringBeforeLast('.') == fps } > 1)
+                                    " · " + entry.takeLast(4) else ""
+                                Text(profileLabel(entry) + tag, style = MaterialTheme.typography.titleMedium)
+                                Text(shift(SyncFit.find(table,entry)) + if (delay == 0) "" else " · 微调 ${if (delay > 0) "+" else ""}$delay ms",
+                                    style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Icon(Icons.Default.Tune, "调整延迟", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        }
         Banner(RecorderOptions.label(backend), "录制校准视频", "约 15 秒  ·  10 组提示音")
         Panel {
             GuideRow(1, "将录屏的声音来源设为「系统声音」")
@@ -184,14 +227,16 @@ internal class CalibrationUi(private val activity: SyncActivity) {
             residual < 0 -> "声音早了 " + SyncFit.label(residual)
             else -> "声音与画面同步"
         }
-        Banner(profileLabel(current.key), shift(fit.applied()), "保存后，在普通同步的基础上应用此调整")
+        var delay by rememberSaveable { mutableIntStateOf(0) }
+        Banner(profileLabel(current.key), shift(SyncFit.effectiveUs(fit.applied(), delay)), "微调后的最终补偿")
+        DelayWheel(fit.applied(), delay) { delay = it }
         Panel {
             Metric("本次偏差（中位数）", measured)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Metric("有效样本", "${fit.count()} / ${SyncFit.MS.size} 组")
         }
         Notice(warning)
-        MainAction("保存校准结果", Icons.Default.Check, activity::save)
+        MainAction("保存校准结果", Icons.Default.Check) { activity.save(delay) }
         TextButton(onClick = { details = true }, modifier = Modifier.fillMaxWidth()) {
             Text("查看测量明细")
         }
@@ -200,6 +245,74 @@ internal class CalibrationUi(private val activity: SyncActivity) {
                 confirmText = "关闭", content = {
                     Text(fit.details().trimEnd(), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }) { details = false }
+        }
+    }
+}
+
+@Composable
+private fun DelayWheel(base: Int, delay: Int, change: (Int) -> Unit) {
+    // Recorder offsets are advances in microseconds. The wheel is a delay in ms.
+    val low = maxOf(-200, (base - SyncFit.LIMIT) / 1000)
+    val high = minOf(200, (base + SyncFit.LIMIT) / 1000)
+    val gap = with(LocalDensity.current) { 9.dp.toPx() }
+    val colors = MaterialTheme.colorScheme
+    var dragPosition by remember { mutableFloatStateOf(delay.toFloat()) }
+    val update by rememberUpdatedState(change)
+    var remainder by remember { mutableFloatStateOf(0f) }
+    val drag = rememberDraggableState { delta ->
+        val position = (dragPosition - delta / gap).coerceIn(low.toFloat(), high.toFloat())
+        dragPosition = position
+        val next = position.roundToInt()
+        remainder = position - next
+        update(next)
+    }
+    val label = when {
+        delay > 0 -> "+$delay ms · 延后"
+        delay < 0 -> "$delay ms · 提前"
+        else -> "0 ms"
+    }
+    Panel {
+        Metric("自动校准", shift(base))
+        HorizontalDivider(color = colors.outlineVariant)
+        Text("额外声音延迟", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalIconButton(enabled = delay > low, onClick = { change(delay - 1) }) {
+                Icon(Icons.Default.Remove, "减少 1 毫秒")
+            }
+            Text(label, Modifier.weight(1f), textAlign = TextAlign.Center,
+                color = colors.primary, style = MaterialTheme.typography.titleLarge)
+            FilledTonalIconButton(enabled = delay < high, onClick = { change(delay + 1) }) {
+                Icon(Icons.Default.Add, "增加 1 毫秒")
+            }
+        }
+        Canvas(Modifier.fillMaxWidth().height(64.dp)
+            .background(colors.surfaceContainer, RoundedCornerShape(16.dp))
+            .semantics {
+                contentDescription = "额外声音延迟，每格 1 毫秒"
+                stateDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(delay.toFloat(), low.toFloat()..high.toFloat(), high-low-1)
+                setProgress { value -> change(value.roundToInt().coerceIn(low,high)); true }
+            }
+            .draggable(drag, Orientation.Horizontal, onDragStarted = { dragPosition = delay.toFloat() }, onDragStopped = { remainder = 0f })) {
+            val radius = (center.x / gap).toInt() + 1
+            for (i in -radius..radius) {
+                val tick = delay + i
+                if (tick !in low..high) continue
+                val dx = (i - remainder) * gap
+                val opacity = (1f - kotlin.math.abs(dx) / center.x).coerceIn(0f,1f)
+                if (opacity == 0f) continue
+                val h = when { tick == 0 -> 19.dp; tick % 10 == 0 -> 16.dp; tick % 5 == 0 -> 12.dp; else -> 7.dp }.toPx()
+                val x = center.x + dx
+                drawLine((if (tick == 0) colors.primary else colors.onSurfaceVariant).copy(alpha = opacity),
+                    Offset(x,center.y-h), Offset(x,center.y+h), 1.5.dp.toPx(), StrokeCap.Round)
+            }
+            drawLine(colors.primary, Offset(center.x,8.dp.toPx()), Offset(center.x,size.height-8.dp.toPx()),
+                3.dp.toPx(), StrokeCap.Round)
+        }
+        Text("每格 1 ms。声音比画面早就调到正值，比画面晚就调到负值。保存后从下次录屏生效。",
+            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        TextButton(onClick = { change(0) }, enabled = delay != 0, modifier = Modifier.fillMaxWidth()) {
+            Text("归零，恢复自动校准")
         }
     }
 }

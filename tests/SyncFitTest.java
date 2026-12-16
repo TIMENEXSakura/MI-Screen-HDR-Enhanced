@@ -57,6 +57,23 @@ public class SyncFitTest {
         String table="vulkan.120.abc=64900@0,gles.120.abc=-4700";
         check(SyncFit.find(table,vk)==64900);
         check(SyncFit.find(table,gl)==-4700);
+        check(SyncFit.delayMs(table,vk)==0&&SyncFit.baseUs(table,vk)==64900);
+        String trimmed=SyncFit.store(table,vk,92145,10);
+        check(SyncFit.find(trimmed,vk)==82145&&SyncFit.delayMs(trimmed,vk)==10);
+        check(SyncFit.baseUs(trimmed,vk)==92145&&SyncFit.find(trimmed,gl)==-4700);
+        check(trimmed.equals(SyncFit.store(trimmed,vk,SyncFit.baseUs(trimmed,vk),10)));
+        check(SyncFit.find(SyncFit.store(trimmed,vk,SyncFit.baseUs(trimmed,vk),0),vk)==92145);
+        check(SyncFit.effectiveUs(-4700,-10)==5300&&SyncFit.effectiveUs(0,200)==-200000);
+        check(SyncFit.effectiveUs(200000,200)==0);
+        for(int bad:new int[]{201,Integer.MAX_VALUE,Integer.MIN_VALUE,-1}){
+            try{SyncFit.effectiveUs(200000,bad);throw new AssertionError();}
+            catch(IllegalArgumentException expected){}
+        }
+        check(SyncFit.delayMs(vk+"=192000@delay:10",vk)==0);
+        CaptureClock late=clock(-200000);
+        check(late.calibrated&&late.start==0&&late.leadingSilence==late.frames(200000-110000-late.transport));
+        check(clock(10000).leadingSilence==0);
+        System.out.println("PASS manual delay profiles, reset, bounds and pre-roll");
         java.util.ArrayList<Long> bursts=new java.util.ArrayList<>();
         for(int rate:new int[]{44100,48000}){
             bursts.clear();

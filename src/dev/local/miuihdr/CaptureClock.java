@@ -11,7 +11,7 @@ final class CaptureClock {
     private final long[] origins=new long[7],heads=new long[7],arrivals=new long[7],work=new long[7];
     private int count,write,persistent;
     private long lastStamp,firstRead=Long.MAX_VALUE,base,arrival,origin,progress,step;
-    long start=-1,correction,transport;
+    long start=-1,correction,transport,leadingSilence;
     int rejected,losses;
     boolean timestamped;
     private boolean precise;
@@ -104,11 +104,16 @@ final class CaptureClock {
         long raw=videoUs-base+transport;
         // The calibrated residual is additional to the complete normal
         // anchor. Queue depth has already been included in raw, exactly once.
-        if(!precise&&timestamped&&calibration!=Integer.MIN_VALUE&&raw+calibration>=0){
+        long boundary=Math.max(0,raw);
+        if(!precise&&timestamped&&calibration!=Integer.MIN_VALUE){
             applied=calibration;
             calibrated=true;
+            boundary+=applied;
+            // Delays longer than the pre-roll need a silent prefix, including
+            // the fractional AAC packet. Keep the output timestamps unchanged.
+            if(boundary<0)leadingSilence=frames(-boundary);
         }
-        start=frames(Math.max(0,raw+applied));
+        start=frames(Math.max(0,boundary));
         return true;
     }
     long limit(long videoEndUs,long adjustment,long delivered){

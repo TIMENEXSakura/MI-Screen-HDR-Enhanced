@@ -1,0 +1,39 @@
+package dev.local.miuihdr;
+
+import android.os.Bundle;
+
+public class GlobalBufferTest {
+    private static final String CAP=AudioBufferPolicy.BUFFER, READ=AudioBufferPolicy.BLOCK;
+    private static void check(Bundle b,int capacity,int block){
+        if(b.getInt(CAP,-2)!=capacity||b.getInt(READ)!=block)throw new AssertionError("buffer state");
+    }
+    public static void main(String[] args){
+        var app=new RecorderColdStartTest.MockContext();
+        check(RecorderSettings.read(app),0,512);
+        Bundle settings=new Bundle();
+        settings.putInt(CAP,4096); settings.putInt(READ,256);
+        check(RecorderSettings.write(app,settings),4096,256);
+        for(String backend:new String[]{"vulkan","gles"})for(boolean sync:new boolean[]{true,false}){
+            Bundle next=new Bundle();
+            next.putString("backend",backend); next.putBoolean("audio_sync",sync);
+            next.putBoolean("fixed_fps",!sync); next.putBoolean("advanced_sync",sync);
+            next.putBoolean("clear_sync",true);
+            check(RecorderSettings.write(app,next),4096,256);
+        }
+        for(int n:new int[]{-5,255,44101,8192}){
+            Bundle bad=new Bundle();
+            bad.putInt(CAP,n);bad.putInt(READ,n==8192?128:512);
+            try{RecorderSettings.write(app,bad);throw new AssertionError("accepted invalid pair");}
+            catch(IllegalArgumentException expected){}
+            check(RecorderSettings.read(app),4096,256);
+        }
+        RecorderModuleBridge.busy=true;
+        settings.putInt(CAP,-1);settings.putInt(READ,1024);
+        try{RecorderSettings.write(app,settings);throw new AssertionError("changed active recording");}
+        catch(IllegalStateException expected){}
+        check(RecorderSettings.read(app),4096,256);
+        RecorderModuleBridge.busy=false;
+        check(RecorderSettings.write(app,settings),-1,1024);
+        System.out.println("PASS global audio preferences independent of backend, FPS mode, sync and calibration; validated and frozen while recording");
+    }
+}

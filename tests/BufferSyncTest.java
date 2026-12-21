@@ -5,7 +5,19 @@ public final class BufferSyncTest {
         if(!ok)throw new AssertionError(message);
     }
     private static void buffers(){
-        check(AudioBufferPolicy.readBytes(2048)==1024&&AudioBufferPolicy.readBytes(768)==768,"read cap");
+        for(int n:new int[]{256,512,1024})for(int channels:new int[]{1,2}){
+            check(AudioBufferPolicy.readBytes(16384,n,channels)==2*n*channels,"read frames");
+            check(AudioBufferPolicy.readBytes(511,n,channels)==(channels==1?510:508),"codec alignment");
+            check(AudioBufferPolicy.requestedBytes(4096,44100,512,channels)==8192*channels,"explicit global capacity");
+            check(AudioBufferPolicy.requestedBytes(0,4096,512,channels)==8192*channels,"automatic headroom");
+            check(AudioBufferPolicy.requestedBytes(-1,44100,768,channels)==768,"system minimum ignores reserve");
+            check(AudioBufferPolicy.requestedBytes(256,44100,3584*channels,channels)==3584*channels,"platform floor");
+            check(AudioBufferPolicy.requestedBytes(4096,0,-2,channels)==-2,"invalid format fallback");
+        }
+        for(int n:new int[]{-2,1,255,44101,Integer.MAX_VALUE})
+            check(!AudioBufferPolicy.validCapacity(n)&&AudioBufferPolicy.capacity(n)==0,"corrupt capacity");
+        check(AudioBufferPolicy.block(2048)==512&&AudioBufferPolicy.block(0)==512,"invalid block");
+        System.out.println("PASS global PCM capacity, explicit overrides, mono/stereo byte counts, floor and read limits");
         check(AudioBufferPolicy.reserve(0,3584,23000,0)==0,"unnecessary reserve");
         int next=AudioBufferPolicy.reserve(0,3584,715000,0);
         check(next>=31532&&next<44100,"stall margin");

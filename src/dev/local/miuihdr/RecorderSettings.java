@@ -13,6 +13,8 @@ final class RecorderSettings {
             Bundle reply=RecorderModuleBridge.snapshot();
             reply.putString("backend",p.getString("backend","gles"));
             for(String key:RecorderOptions.PICKS)reply.putString(key,RecorderOptions.pick(key,p.getString(key,"auto")));
+            reply.putInt(AudioBufferPolicy.BUFFER,AudioBufferPolicy.capacity(p.getInt(AudioBufferPolicy.BUFFER,AudioBufferPolicy.AUTO)));
+            reply.putInt(AudioBufferPolicy.BLOCK,AudioBufferPolicy.block(p.getInt(AudioBufferPolicy.BLOCK,AudioBufferPolicy.READ)));
             reply.putInt(RecorderOptions.HS,RecorderOptions.ratio(p.getInt(RecorderOptions.HS,RecorderOptions.DEFAULT_HS)));
             reply.putInt("timeout_ms",p.getInt("timeout_ms",2000));
             reply.putBoolean("timeout_fatal",p.getBoolean("timeout_fatal",false));
@@ -39,6 +41,13 @@ final class RecorderSettings {
                 if(choice.startsWith("sw:")&&!request.getBoolean("confirm_cpu"))
                     throw new IllegalArgumentException("请先确认是否使用软件编码");
                 edit.putString(key,choice);
+            }
+            if(request.containsKey(AudioBufferPolicy.BUFFER)||request.containsKey(AudioBufferPolicy.BLOCK)){
+                if(!(request.get(AudioBufferPolicy.BUFFER) instanceof Integer frames)
+                    ||!(request.get(AudioBufferPolicy.BLOCK) instanceof Integer block)
+                    ||!AudioBufferPolicy.validCapacity(frames)||AudioBufferPolicy.block(block)!=block)
+                    throw new IllegalArgumentException("录屏音频缓冲设置无效");
+                edit.putInt(AudioBufferPolicy.BUFFER,frames).putInt(AudioBufferPolicy.BLOCK,block);
             }
             if(request.containsKey(RecorderOptions.HS)){
                 int hs=request.getInt(RecorderOptions.HS,-1);

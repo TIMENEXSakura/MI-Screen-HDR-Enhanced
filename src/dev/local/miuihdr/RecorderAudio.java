@@ -10,10 +10,32 @@ import java.util.concurrent.TimeUnit;
 
 /** Xiaomi retains control of capture, permission, shutdown, muxer and output.
  * All codec operations below run on the original audio thread. Unsupported
- * input/mix/codec combinations keep the entire vendor path. */
+ * input/mix/codec combinations retain vendor encoding and timing. */
 final class RecorderAudio {
     private static final int AAC=CaptureClock.AAC, BYTES=2;
     private static volatile Session current;
+    private static volatile Object readOwner;
+    private static boolean supported(AudioRecord a){
+        return a!=null&&a.getState()==AudioRecord.STATE_INITIALIZED&&a.getSampleRate()==AudioBufferPolicy.RATE&&
+            a.getAudioFormat()==AudioFormat.ENCODING_PCM_16BIT&&(a.getChannelCount()==1||a.getChannelCount()==2);
+    }
+    // The vendor sizes both short[] mix inputs and the single-source byte[]
+    // from the same codec field immediately before the first read.
+    private static void configureReader(Object owner)throws IllegalAccessException{
+        AudioRecord tap=(AudioRecord)playback.get(owner),mic=(AudioRecord)other.get(owner);
+        if(tap==null&&mic==null)return;
+        if((tap!=null&&!supported(tap))||(mic!=null&&!supported(mic)))return;
+        int channels=(tap!=null?tap:mic).getChannelCount();
+        if(mic!=null&&mic.getChannelCount()!=channels)return;
+        int old=block.getInt(owner);
+        int size=AudioBufferPolicy.readBytes(old,RecorderReserve.plan(owner).block(),channels);
+        if(size<old)block.setInt(owner,size);
+        String source=tap==null?"麦克风":mic==null?"系统声音":"混录";
+        String capacity=tap==null?Integer.toString(mic.getBufferSizeInFrames()):
+            Integer.toString(tap.getBufferSizeInFrames())+(mic==null?"":" / "+mic.getBufferSizeInFrames());
+        RecorderHook.audioStatus=source+" · 实际缓冲 "+capacity+" 帧 · 每次读取 "+size/(2*channels)+" 帧";
+        RecorderCommunication.ping();
+    }
     private static volatile boolean installed;
     private static Field playback,other,codecField,block,mux,running,info,pts;
     private static Method drain;
@@ -53,12 +75,11 @@ final class RecorderAudio {
             if(Arrays.equals(m.getParameterTypes(),new Class<?>[]{present.getDeclaringClass(),long.class}))HookRuntime.deoptimize(m);
         HookRuntime.add(loop,new HookRuntime.Callback(){
             protected void before(HookRuntime.Call c)throws Exception{
+                Object owner=readOwner;
+                if(owner==null||c.thisObject!=Thread.currentThread())return;
                 Session s=current;
-                if(s==null||c.thisObject!=Thread.currentThread())return;
-                s.thread=Thread.currentThread();
-                // Read half an AAC unit at a time. The FIFO still submits full units.
-                int old=block.getInt(s.owner),size=AudioBufferPolicy.readBytes(old);
-                if(size<old)block.setInt(s.owner,size);
+                if(s!=null&&s.owner==owner)s.thread=Thread.currentThread();
+                configureReader(owner);
             }
         });
         HookRuntime.add(present,new HookRuntime.Callback(){
@@ -115,20 +136,22 @@ final class RecorderAudio {
         HookRuntime.add(end,new HookRuntime.Callback(){
             protected void before(HookRuntime.Call c){
                 Session s=current;
+                if(readOwner==c.thisObject)readOwner=null;
                 if(s!=null&&s.owner==c.thisObject)s.finish();
             }
             protected void after(HookRuntime.Call c){
                 Session s=current;if(s==null||s.owner!=c.thisObject)return;
                 try{
-                    if(!s.microphone&&s.packets>0)RecorderReserve.pressure(s.capacity,s.worstUs,s.clock.losses);
+                    if(!s.microphone&&s.packets>0)RecorderReserve.pressure(s.owner,s.capacity,s.worstUs,s.clock.losses);
                     s.report();
                 }finally{current=null;RecorderCommunication.ping();}
             }
         });
         HookRuntime.add(begin,new HookRuntime.Callback(){
             protected void before(HookRuntime.Call c)throws Exception{
-                if(!installed||!RecorderHook.audioSync){RecorderHook.audioStatus="沿用系统录音设置";return;}
                 current=null;RecorderHook.audioStatus="沿用系统录音设置";
+                readOwner=installed?c.thisObject:null;
+                if(!installed||!RecorderHook.audioSync)return;
                 AudioRecord tap=(AudioRecord)playback.get(c.thisObject);
                 MediaCodec codec=(MediaCodec)codecField.get(c.thisObject);
                 boolean mic=tap==null;
@@ -149,8 +172,8 @@ final class RecorderAudio {
                 RecorderHook.audioStatus=mic?"正在同步麦克风":"正在同步系统声音";
             }
             protected void after(HookRuntime.Call c)throws Exception{
+                if(c.hasThrowable()){current=null;readOwner=null;return;}
                 Session s=current;if(s==null||s.owner!=c.thisObject)return;
-                if(c.hasThrowable()){current=null;return;}
                 try{s.primed.await(85,TimeUnit.MILLISECONDS);}
                 catch(InterruptedException e){Thread.currentThread().interrupt();}
             }

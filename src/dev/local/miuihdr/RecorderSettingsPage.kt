@@ -11,6 +11,8 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -69,7 +71,7 @@ internal fun RecorderSettingsPage() {
             delay(2000)
         }
     }
-    fun save(option: String, selected: String, cpuConfirmed: Boolean = false) {
+    fun save(option: String, selected: String, cpuConfirmed: Boolean = false, readFrames: Int = AudioBufferPolicy.READ) {
         saving = true; error = ""
         scope.launch {
             try {
@@ -78,6 +80,10 @@ internal fun RecorderSettingsPage() {
                     else RecorderCommunication.save(context, Bundle().apply {
                         if (cpuConfirmed) putBoolean("confirm_cpu", true)
                         when (option) {
+                            AudioBufferPolicy.BUFFER -> {
+                                putInt(AudioBufferPolicy.BUFFER, selected.toInt())
+                                putInt(AudioBufferPolicy.BLOCK, readFrames)
+                            }
                             RecorderOptions.HS, "timeout_ms" -> putInt(option, selected.toInt())
                             "timeout_fatal" -> putBoolean(option, selected == "stop")
                             "sync_mode" -> {
@@ -113,7 +119,13 @@ internal fun RecorderSettingsPage() {
                 RecorderSwitch("固定帧率", "按系统录屏选择的帧率持续编码。缺帧或静止时重复上一帧，功耗会增加。", s.getBoolean("fixed_fps", true), enabled) {
                     save("fixed_fps", if (it) "on" else "off")
                 }
-                RecorderSwitch("音画同步", "自动对齐系统声音或单独麦克风，缩短单次读取。混录沿用系统设置。", s.getBoolean("audio_sync", true), enabled) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                RecorderChoice("全局音频缓冲", AudioBufferPolicy.summary(
+                    s.getInt(AudioBufferPolicy.BUFFER, AudioBufferPolicy.AUTO),
+                    s.getInt(AudioBufferPolicy.BLOCK, AudioBufferPolicy.READ)), enabled) {
+                    dialog = AudioBufferPolicy.BUFFER
+                }
+                RecorderSwitch("音画同步", "自动对齐系统声音或单独麦克风。混录沿用系统同步方式。", s.getBoolean("audio_sync", true), enabled) {
                     save("audio_sync", if (it) "on" else "off")
                 }
                 if (s.getBoolean("audio_sync", true)) {
@@ -268,6 +280,11 @@ internal fun RecorderSettingsPage() {
                     }
                 }, confirmButton = { TextButton(onClick = { dialog = "" }) { Text("取消") } })
         }
+    } else if (dialog == AudioBufferPolicy.BUFFER && s != null) {
+        GlobalBufferDialog(s, enabled, cancel = { dialog = "" }) { capacity, frames ->
+            dialog = ""
+            save(AudioBufferPolicy.BUFFER, capacity.toString(), readFrames = frames)
+        }
     } else if (dialog == "global_hdr") {
         AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("开启全局捕获 HDR？") },
             text = { Text("共享屏幕或投屏时，部分应用可能出现画面偏暗或颜色异常。视频能否保留 HDR 取决于应用本身。更改范围后需重新安装底层模块并重启手机。") },
@@ -339,5 +356,57 @@ private fun RecorderChoice(title: String, subtitle: String, enabled: Boolean, on
             }
             Icon(Icons.Default.ChevronRight, null)
         }
+    }
+}
+
+@Composable
+private fun GlobalBufferDialog(settings: Bundle, enabled: Boolean, cancel: () -> Unit, save: (Int, Int) -> Unit) {
+    val initial = settings.getInt(AudioBufferPolicy.BUFFER, AudioBufferPolicy.AUTO)
+    var mode by remember { mutableIntStateOf(if (initial > 0) 1 else initial) }
+    var custom by remember { mutableStateOf(if (initial > 0) initial.toString() else "4096") }
+    var block by remember { mutableIntStateOf(settings.getInt(AudioBufferPolicy.BLOCK, AudioBufferPolicy.READ)) }
+    val frames = if (mode == 1) custom.toIntOrNull() ?: 0 else mode
+    val valid = mode != 1 || frames in AudioBufferPolicy.MIN_CUSTOM..AudioBufferPolicy.RATE
+    WindowBlurDialog(title = "全局音频缓冲",
+        text = "下次录屏生效。系统声音、麦克风和混录共用，切换帧率、录屏模式或关闭音画同步都不会改变设置。",
+        confirmText = "保存", dismissText = "取消", confirmEnabled = enabled && valid,
+        content = {
+            Text("采集缓冲容量", style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.selectableGroup()) {
+                listOf(AudioBufferPolicy.AUTO to "自动", AudioBufferPolicy.MINIMUM to "系统最小值", 1 to "自定义").forEach { (id, label) ->
+                    BufferOption(label, mode == id) { mode = id }
+                }
+            }
+            if (mode == 1) {
+                OutlinedTextField(value = custom, onValueChange = { value ->
+                    if (value.length <= 5 && value.all { it in '0'..'9' }) custom = value
+                }, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = !valid,
+                    label = { Text("采样帧数") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    supportingText = { Text(if (valid) "约 " + AudioBufferPolicy.duration(frames) + " 容量" else "请输入 256 到 44100") })
+            }
+            Text(when (mode) {
+                AudioBufferPolicy.AUTO -> "从系统默认容量开始。遇到读取阻塞时，后续录制可增加缓冲。"
+                AudioBufferPolicy.MINIMUM -> "按系统允许的最小容量申请。设备繁忙时可能出现断音。"
+                else -> "系统可能按硬件下限调高容量。实际值请看录屏状态。"
+            }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HorizontalDivider()
+            Text("每次读取", style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.selectableGroup()) {
+                listOf(256, 512, 1024).forEach { n ->
+                    BufferOption("$n 帧 · " + AudioBufferPolicy.duration(n), block == n) { block = n }
+                }
+            }
+            Text("时长按 44.1 kHz 计算。读取越短，唤醒越频繁。", style = MaterialTheme.typography.bodySmall)
+        }) { confirmed ->
+            if (confirmed && valid) save(frames, block) else cancel()
+        }
+}
+
+@Composable
+private fun BufferOption(label: String, selected: Boolean, choose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = choose)
+        .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(selected = selected, onClick = null)
+        Text(label, Modifier.padding(start = 12.dp))
     }
 }

@@ -12,6 +12,7 @@ public class RecorderColdStartTest {
   public long getLong(String k,long d){return (Long)m.getOrDefault(k,d);} public Editor edit(){return this;}
   public Editor putString(String k,String v){m.put(k,v);return this;} public Editor putInt(String k,int v){m.put(k,v);return this;}
   public Editor putBoolean(String k,boolean v){m.put(k,v);return this;} public Editor putLong(String k,long v){m.put(k,v);return this;}
+  public Editor remove(String k){m.remove(k);return this;} public Editor clear(){m.clear();return this;} public void apply(){commit();}
   public boolean commit(){writes++;return true;}
  }
  static class MockContext extends Context {
@@ -41,12 +42,14 @@ public class RecorderColdStartTest {
   RecorderCommunication.recordingOptions(c);require(c.current().writes==1,"no repeat disk write");
   c.failure=new IllegalStateException("provider unavailable");a=RecorderCommunication.recordingOptions(c);
   require(a.getBoolean("settings_cached")&&"vulkan".equals(a.getString("backend"))&&a.getInt("timeout_ms")==5000&&a.getBoolean("timeout_fatal"),"offline snapshot");
+  require(a.getInt(AudioBufferPolicy.BUFFER,-2)==0&&a.getInt(AudioBufferPolicy.BLOCK)==512,"audio defaults after migration");
   require(a.getBoolean("audio_sync")&&a.getBoolean("efficient_video"),"migrate old confirmed settings");
   require(!a.getBoolean("extreme_sync",true)&&!a.getBoolean("advanced_sync",true),"never enable extra modes on upgrade");
   require(!a.getBoolean("keep_hdr",true)&&a.getInt(RecorderOptions.HS)==20,"HDR off on upgrade");
   require(RecorderOptions.ratio(9)==20&&RecorderOptions.ratio(81)==20&&RecorderOptions.ratio(10)==10&&RecorderOptions.ratio(80)==80,"HS bounds");
-  c.failure=null;c.reply=values("gles",1000,false,2);c.reply.putBoolean("fixed_fps",false);c.reply.putBoolean("keep_hdr",true);c.reply.putInt(RecorderOptions.HS,37);c.reply.putString(RecorderOptions.CODEC,"sw:av1:c2.android.av1.encoder");c.reply.putString(RecorderOptions.TRANSFER,"hlg");c.reply.putString(RecorderOptions.SDR_CODEC,"hw:avc:c2.qti.avc.encoder");c.reply.putBoolean("audio_sync",false);c.reply.putBoolean("efficient_video",true);a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&c.current().writes==2,"latest authoritative selection");
+  c.failure=null;c.reply=values("gles",1000,false,2);c.reply.putInt(AudioBufferPolicy.BUFFER,4096);c.reply.putInt(AudioBufferPolicy.BLOCK,256);c.reply.putBoolean("fixed_fps",false);c.reply.putBoolean("keep_hdr",true);c.reply.putInt(RecorderOptions.HS,37);c.reply.putString(RecorderOptions.CODEC,"sw:av1:c2.android.av1.encoder");c.reply.putString(RecorderOptions.TRANSFER,"hlg");c.reply.putString(RecorderOptions.SDR_CODEC,"hw:avc:c2.qti.avc.encoder");c.reply.putBoolean("audio_sync",false);c.reply.putBoolean("efficient_video",true);a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&c.current().writes==2,"latest authoritative selection");
   c.failure=new SecurityException("provider blocked");a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&a.getInt("timeout_ms")==1000,"never invent vk");
+  require(a.getInt(AudioBufferPolicy.BUFFER)==4096&&a.getInt(AudioBufferPolicy.BLOCK)==256,"buffers with sync off");
   require(!a.getBoolean("fixed_fps",true),"variable rate opt-out survives cold start");
   require(!a.getBoolean("audio_sync",true)&&a.getBoolean("efficient_video"),"explicit audio opt-out survives cold start");
   require("sw:av1:c2.android.av1.encoder".equals(a.getString(RecorderOptions.CODEC))&&"hlg".equals(a.getString(RecorderOptions.TRANSFER))&&"hw:avc:c2.qti.avc.encoder".equals(a.getString(RecorderOptions.SDR_CODEC))&&a.getBoolean("keep_hdr")&&a.getInt(RecorderOptions.HS)==37,"offline HDR selection");
@@ -54,10 +57,16 @@ public class RecorderColdStartTest {
   c.current().m.clear();require(RecorderCommunication.recordingOptions(c)==null,"missing cache");
   Application.process="com.miui.screenrecorder:other";require(RecorderCommunication.recordingOptions(c)==null,"other process");
   c.failure=null;c.reply=values("vulkan",2000,false,3);c.reply.putBoolean("extreme_sync",true);c.reply.putString("sync_profiles","vulkan.120.aa=7210");
+  c.reply.putInt(AudioBufferPolicy.BUFFER,-1);c.reply.putInt(AudioBufferPolicy.BLOCK,1024);
   RecorderCommunication.save(c,new Bundle());
+  c.reply=values("gles",1000,false,2);
+  Bundle newer=RecorderCommunication.settings(c,false);
+  require(newer.getInt(AudioBufferPolicy.BUFFER)==-1&&newer.getInt(AudioBufferPolicy.BLOCK)==1024,"stale heartbeat");
+
   c.hold=new java.util.concurrent.CountDownLatch(1);
   try{
    Bundle offline=RecorderCommunication.recordingOptions(c);
+   require(offline.getInt(AudioBufferPolicy.BUFFER)==-1&&offline.getInt(AudioBufferPolicy.BLOCK)==1024,"persist minimum and block");
    require(offline.getBoolean("extreme_sync")&&"vulkan.120.aa=7210".equals(offline.getString("sync_profiles")),"restore calibration");
    require(offline.getBoolean("settings_cached")&&"vulkan".equals(offline.getString("backend")),"provider stalled after save");
   }finally{c.hold.countDown();}

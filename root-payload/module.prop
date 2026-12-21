@@ -1,6 +1,6 @@
 id=mi_screen_hdr_enhanced
 name=MI Screen HDR Enhanced
-version=1.6.5
-versionCode=175
+version=1.6.6
+versionCode=176
 author=Local device fix
 description=Device-local HDR capture patch and tonemap flags, with original-library backup and error rollback. Unified APK provides Xiaomi screenshot hooks and controls.

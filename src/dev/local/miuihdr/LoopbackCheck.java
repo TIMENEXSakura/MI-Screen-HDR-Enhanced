@@ -15,10 +15,10 @@ final class LoopbackCheck {
         return System.currentTimeMillis()-SystemClock.elapsedRealtime();
     }
     private final long base=wallBase();
-    private int next=MixAlignment.WINDOW,tries;
+    private int next=MixAlignment.SHORT,tries;
     private volatile boolean busy,done,invalid;
     private volatile int offset;
-    private volatile String status="等待环回复核";
+    private volatile String status="尚无可靠复核，保留原估算";
     String status(){return invalid?"时钟变化，保留原估算":status;}
     int correction(){return invalid?0:offset;}
     void read(byte[] input,int bytes,int channels,CaptureClock clock,boolean armed){
@@ -28,9 +28,9 @@ final class LoopbackCheck {
         if(!armed||busy||mix.size()<next)return;
         if(!clock.timestamped||Math.abs(base-wallBase())>5){invalid=true;return;}
         int elapsed=mix.size();
-        long epoch=base+(clock.audioOriginUs+500)/1000+elapsed-MixAlignment.WINDOW;
         next=elapsed+MixAlignment.WINDOW;
         long[] power=mix.snapshot();
+        long epoch=base+(clock.audioOriginUs+500)/1000+elapsed-power.length;
         busy=true;
         int attempt=++tries;
         worker.execute(()->{
@@ -51,7 +51,7 @@ final class LoopbackCheck {
                 // The recording remains usable if the manager is offline.
             }finally{
                 if(!done&&attempt>=3){
-                    if(status.startsWith("等待"))status="环回复核不可用，保留原估算";
+                    if(status.startsWith("尚无"))status="环回复核不可用，保留原估算";
                     done=true;
                 }
                 busy=false;

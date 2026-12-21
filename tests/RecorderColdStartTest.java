@@ -41,6 +41,9 @@ public class RecorderColdStartTest {
   choice=new Bundle();choice.putBoolean("advanced_sync",true);
   selected=RecorderSettings.write(modes,choice);
   require(!selected.getBoolean("auto_sync")&&selected.getBoolean("advanced_sync")&&"vulkan.120.aa=7210".equals(selected.getString("sync_profiles")),"custom offsets survive mode change");
+  require(!selected.getBoolean("stereo_mic",true),"mic stereo must be opt-in");
+  Bundle stereoMic=new Bundle();stereoMic.putBoolean("stereo_mic",true);
+  require(RecorderSettings.write(modes,stereoMic).getBoolean("stereo_mic"),"mic stereo persisted");
   App.instance=c;
   require(RecorderContext.current(App.class)==c,"renamed getter");
   require(RecorderContext.current(Ambiguous.class)==null,"ambiguous getter");

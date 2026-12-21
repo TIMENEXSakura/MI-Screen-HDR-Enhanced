@@ -54,6 +54,8 @@ public final class BufferSyncTest {
         data=SyncFit.store(SyncFit.store(data,play,19000,7),mic,-4000);
         check(SyncFit.setting(data,play)==12000&&SyncFit.setting(data,mic)==-4000,"wrong source");
         check(SyncFit.setting(data,SyncFit.captureKey(route,true,4096))==Integer.MIN_VALUE,"wrong capacity");
+        String stereoMic=SyncFit.captureKey(route,true,3584,2);
+        check(SyncFit.keyOk(stereoMic)&&!stereoMic.equals(mic)&&SyncFit.setting(data,stereoMic)==Integer.MIN_VALUE,"separate stereo mic profile");
         String stereo=SyncFit.captureKey(route,false,3584,2);
         check(!play.equals(stereo)&&SyncFit.setting(data,stereo)==Integer.MIN_VALUE,"stereo isolation");
         check(SyncFit.setting(SyncFit.store(data,stereo,1800),stereo)==1800,"stereo profile");

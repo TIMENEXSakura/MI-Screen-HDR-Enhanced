@@ -40,7 +40,8 @@ final class RecorderPower {
         if(request==null||!acquire())return reply;
         long epoch=request.getLong("epoch"),age=System.currentTimeMillis()-epoch;
         long[] energy=request.getLongArray("power");
-        if(age<6500||age>11000||energy==null||energy.length!=MixAlignment.WINDOW)return reply;
+        if(energy==null||(energy.length!=MixAlignment.WINDOW&&energy.length!=MixAlignment.SHORT)||
+                age<energy.length-1500||age>energy.length+3000)return reply;
         Future<String> work=io.submit(RecorderPower::history);
         try{
             String history=work.get(2700,TimeUnit.MILLISECONDS);

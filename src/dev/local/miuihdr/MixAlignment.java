@@ -9,7 +9,7 @@ import java.util.Locale;
  * Positive lag means the recorded samples occur later than their reference.
  * The tap epoch already includes TeePatch, so only the residual is returned. */
 final class MixAlignment {
-    static final int WINDOW=8000,UNKNOWN=Integer.MIN_VALUE;
+    static final int SHORT=4500,WINDOW=8000,UNKNOWN=Integer.MIN_VALUE;
     private static final int LIMIT=240,BIN=50;
     private final long[] ring=new long[WINDOW+1];
     private int count,partial;
@@ -27,13 +27,16 @@ final class MixAlignment {
     }
     int size(){return count;}
     long[] snapshot(){
-        long[] data=new long[WINDOW];
-        int offset=(count-WINDOW)%ring.length,n=Math.min(WINDOW,ring.length-offset);
+        int length=count<WINDOW?SHORT:WINDOW;
+        long[] data=new long[length];
+        int offset=(count-length)%ring.length,n=Math.min(length,ring.length-offset);
         System.arraycopy(ring,offset,data,0,n);
-        System.arraycopy(ring,0,data,n,WINDOW-n);
+        System.arraycopy(ring,0,data,n,length-n);
         return data;
     }
     private static final class Reference {
+        final int length;
+        Reference(int length){this.length=length;}
         final int[] time=new int[WINDOW/BIN];
         final double[] power=new double[time.length];
         int n;
@@ -44,11 +47,11 @@ final class MixAlignment {
             long local=Instant.ofEpochMilli(epoch).atZone(clock.getZone()).toLocalTime().toNanoOfDay()/1000000;
             int t=(int)(stamp-local);
             if(t < -43200000)t+=86400000;
-            if(t>WINDOW||t< -500||!clock.format(Instant.ofEpochMilli(epoch+t)).equals(line.substring(0,18)))return;
+            if(t>length||t< -500||!clock.format(Instant.ofEpochMilli(epoch+t)).equals(line.substring(0,18)))return;
             for(String field:line.substring(19).trim().split("\\s+")){
                 if(field.equals("["))continue;
                 if(field.startsWith("]")||field.startsWith("sum"))break;
-                if(t>=LIMIT&&t+BIN+LIMIT<=WINDOW&&n<time.length&&(n==0||t>=time[n-1]+BIN-2)){
+                if(t>=LIMIT&&t+BIN+LIMIT<=length&&n<time.length&&(n==0||t>=time[n-1]+BIN-2)){
                     double db=Double.parseDouble(field);
                     if(Double.isFinite(db)&&db<=6&&db>=-120){
                         time[n]=t;power[n++]=Math.max(-65,db);
@@ -63,7 +66,7 @@ final class MixAlignment {
             double[] scores=new double[2*LIMIT+1];
             double top=0;
             int best=0;
-            // Compare changes as well as levels. A fade or one large edge
+            // Compare changes between adjacent bins. A fade or one large edge
             // alone must not outweigh all the musical transients.
             for(int lag=-LIMIT;lag<=LIMIT;lag++){
                 double xx=0,yy=0,xy=0,prevX=0,prevY=0;
@@ -83,7 +86,7 @@ final class MixAlignment {
                 scores[lag+LIMIT]=r;
                 if(r>top){top=r;best=lag;}
             }
-            if(top<0.82||Math.abs(best)>=LIMIT-3)return UNKNOWN;
+            if(top<(length<WINDOW?0.93:0.82)||Math.abs(best)>=LIMIT-3)return UNKNOWN;
             for(int lag=-LIMIT;lag<=LIMIT;lag++)
                 if(Math.abs(lag-best)>=25&&scores[lag+LIMIT]>top-0.12)return UNKNOWN;
             return best;
@@ -96,9 +99,9 @@ final class MixAlignment {
         }
     }
     static int match(long[] energy,long epoch,String history,ZoneId zone){
-        if(energy==null||energy.length!=WINDOW||history==null||history.length()>64000)return UNKNOWN;
-        long[] sum=new long[WINDOW+1];
-        for(int i=0;i<WINDOW;i++){
+        if(energy==null||(energy.length!=WINDOW&&energy.length!=SHORT)||history==null||history.length()>64000)return UNKNOWN;
+        long[] sum=new long[energy.length+1];
+        for(int i=0;i<energy.length;i++){
             if(energy[i]<0||energy[i]>(96L<<30))return UNKNOWN;
             sum[i+1]=sum[i]+energy[i];
         }
@@ -115,7 +118,7 @@ final class MixAlignment {
                         result=lag;
                     }
                 }
-                ref=new Reference();
+                ref=new Reference(energy.length);
             }else if(ref!=null){
                 try{ref.row(line,epoch,clock);}catch(RuntimeException ignored){ref=null;}
             }

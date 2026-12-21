@@ -5,9 +5,9 @@ import sys
 from pathlib import Path
 from zipfile import ZipFile, ZIP_STORED
 
-def check_authors(module):
+def check_authors(module, expected):
     authors = [line for line in module.read('module.prop').decode().splitlines() if line.startswith('author=')]
-    assert authors == ['author=TIMENEXSakura & Kudryavka'], authors
+    assert authors == ['author=' + expected], authors
 
 apk = Path(sys.argv[1])
 with ZipFile(apk) as archive:
@@ -48,7 +48,7 @@ with ZipFile(apk) as archive:
     assert b'native_init\0' in archive.read('lib/arm64-v8a/libmiuihdr.so')
     print('PASS all ARM64 native libraries and 16 KB ELF / APK alignment')
     with ZipFile(io.BytesIO(archive.read('assets/mount-template.zip'))) as template:
-        check_authors(template)
+        check_authors(template, 'TIMENEXSakura')
         assert 'bin/hdrpatch' in template.namelist()
         assert not any(name.endswith('.so') for name in template.namelist())
         assert 'version=1.6.9' in template.read('module.prop').decode()
@@ -69,7 +69,7 @@ with ZipFile(apk) as archive:
         handshake=template.read('module-info.sh')
     assert b'mi_recorder_submix' in archive.read('assets/module-query.sh')
     with ZipFile(io.BytesIO(archive.read('assets/submix-template.zip'))) as audio:
-        check_authors(audio)
+        check_authors(audio, 'TIMENEXSakura & Kudryavka')
         assert 'id=mi_recorder_submix\n' in audio.read('module.prop').decode()
         assert b'version=2.4\nversionCode=8\n' in audio.read('module.prop')
         assert audio.read('module-info.sh')==handshake

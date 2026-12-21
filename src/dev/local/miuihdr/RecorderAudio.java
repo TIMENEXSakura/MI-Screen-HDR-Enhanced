@@ -15,7 +15,9 @@ final class RecorderAudio {
     private static final int AAC=CaptureClock.AAC;
     private static volatile Session current;
     private static volatile Object readOwner;
-    private static final ThreadLocal<PcmGain> readerGain=new ThreadLocal<>();
+    // Keep the gain through the last read while finish() drains the encoder.
+    private record ReaderGain(Object owner,PcmGain processor){}
+    private static final ThreadLocal<ReaderGain> readerGain=new ThreadLocal<>();
     private static boolean supported(AudioRecord a){
         return a!=null&&a.getState()==AudioRecord.STATE_INITIALIZED&&a.getSampleRate()==AudioBufferPolicy.RATE&&
             a.getAudioFormat()==AudioFormat.ENCODING_PCM_16BIT&&(a.getChannelCount()==1||a.getChannelCount()==2);
@@ -29,7 +31,7 @@ final class RecorderAudio {
         int channels=(tap!=null?tap:mic).getChannelCount();
         if(mic!=null&&mic.getChannelCount()!=channels)return;
         int db=RecorderReserve.gain(owner);
-        if(db!=0)readerGain.set(new PcmGain(db));
+        if(db!=0)readerGain.set(new ReaderGain(owner,new PcmGain(db)));
         int old=block.getInt(owner);
         int size=AudioBufferPolicy.readBytes(old,RecorderReserve.block(owner),channels);
         if(size<old)block.setInt(owner,size);
@@ -126,9 +128,9 @@ final class RecorderAudio {
             protected void before(HookRuntime.Call c){
                 // Both the vendor encoder (including mixed audio and sync off)
                 // and our sync path receive this one post-mix buffer.
-                PcmGain gain=readerGain.get();
-                if(gain!=null&&c.thisObject==readOwner)
-                    c.args[0]=gain.process((byte[])c.args[0],(Integer)c.args[1]);
+                ReaderGain gain=readerGain.get();
+                if(gain!=null&&c.thisObject==gain.owner())
+                    c.args[0]=gain.processor().process((byte[])c.args[0],(Integer)c.args[1]);
                 Session s=current;if(s==null||s.owner!=c.thisObject||Thread.currentThread()!=s.thread)return;
                 try{
                     c.setResult(null);

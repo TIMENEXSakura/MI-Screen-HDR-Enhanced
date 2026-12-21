@@ -1,4 +1,6 @@
-小米截录增强 · MI Capture Plus · 当前正式版 v1.8.2（185）
+小米截录增强 · MI Capture Plus · 当前正式版 v1.8.2_a（186）
+
+修复了音频服务重启后，错误提示模块未成功加载的问题。
 
 更名说明
 「小米截屏 HDR 增强」现已更名为「小米截录增强」，英文名为 MI Capture Plus。
@@ -16,7 +18,7 @@ HDR 录屏目前仍不可用，日常录屏请关闭「保留 HDR」。HDR 截�
 其他更新包括内录双声道、麦克风立体声、录屏增益、全局音频缓冲和固定帧率，详见 CHANGELOG.md。
 
 正式下载
-https://github.com/TIMENEXSakura/MI-Capture-Plus/releases/tag/v1.8.2
+https://github.com/TIMENEXSakura/MI-Capture-Plus/releases/tag/v1.8.2_a
 
 使用要求
 Android 14 或更新版本、ARM64、小米原生截屏、Root，以及支持 API 102 的 LSPosed。
@@ -33,12 +35,12 @@ Android 14 或更新版本、ARM64、小米原生截屏、Root，以及支持 AP
 选择文件导出
 选择“选择 SO 文件并导出”，读取对应设备的原始 SO，点击“修补并导出”。
 只生成 ZIP，不与当前手机的库比较，不刷入当前设备。
-v1.8.2 导出的 ZIP 保存在 Download/MI-Capture-Plus/，在原始库对应的设备及系统版本上通过 Root 管理器安装。
+导出的 ZIP 保存在 Download/MI-Capture-Plus/，在原始库对应的设备及系统版本上通过 Root 管理器安装。
 安装包会在目标设备查找并验证对应运行库，再确定挂载位置。
 
 日志与反馈
 七个中文阶段显示安装进度；管理器刷入日志原样显示。
-v1.8.2 的完整日志自动保存到 Download/MI-Capture-Plus/logs/。
+完整日志自动保存到 Download/MI-Capture-Plus/logs/。
 反馈入口：https://github.com/TIMENEXSakura/MI-Capture-Plus/issues
 
 停用

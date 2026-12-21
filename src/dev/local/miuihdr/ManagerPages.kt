@@ -50,7 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val RELEASE = "1.8.2"
+private const val RELEASE = "1.8.2_a"
 private const val PROJECT = "https://github.com/TIMENEXSakura/MI-Capture-Plus"
 
 @Composable
@@ -138,7 +138,7 @@ internal fun ManagerHome(onModuleInstall: (Boolean) -> Unit, onInstall: () -> Un
         ModulePanel(onModuleInstall)
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceBright) {
             Column {
-                InfoRow(appText(R.string.ui_app_version), "$RELEASE · 185")
+                InfoRow(appText(R.string.ui_app_version), "$RELEASE · 186")
                 InfoRow(appText(R.string.ui_framework), "LSPosed · API 102")
                 InfoRow(appText(R.string.ui_device), Build.MODEL)
                 InfoRow(appText(R.string.ui_system), "Android ${Build.VERSION.RELEASE}")

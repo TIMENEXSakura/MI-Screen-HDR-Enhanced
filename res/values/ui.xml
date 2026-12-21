@@ -290,7 +290,7 @@
     <string name="ui_confirm_and_export" formatted="false">"Confirm and export"</string>
     <string name="ui_export_report" formatted="false">"Export report"</string>
     <string name="ui_location_1_s_2_s" formatted="false">"Location %1$s · %2$s"</string>
-    <string name="ui_mi_capture_plus_1_8_2" formatted="false">"MI Capture Plus 1.8.2 · Patch analysis"</string>
+    <string name="ui_patch_analysis_title" formatted="false">"MI Capture Plus 1.8.2_a · Patch analysis"</string>
     <string name="ui_show_details" formatted="false">"Show details"</string>
     <string name="ui_hide_details" formatted="false">"Hide details"</string>
     <string name="ui_location_1_s_2_s_2" formatted="false">"Location %1$s · %2$s"</string>

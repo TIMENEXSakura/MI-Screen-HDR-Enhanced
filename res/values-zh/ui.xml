@@ -290,7 +290,7 @@
     <string name="ui_confirm_and_export" formatted="false">"确认并导出"</string>
     <string name="ui_export_report" formatted="false">"导出分析报告"</string>
     <string name="ui_location_1_s_2_s" formatted="false">"位置 %1$s  %2$s"</string>
-    <string name="ui_mi_capture_plus_1_8_2" formatted="false">"小米截录增强 1.8.2 · 修补位置分析"</string>
+    <string name="ui_patch_analysis_title" formatted="false">"小米截录增强 1.8.2_a · 修补位置分析"</string>
     <string name="ui_show_details" formatted="false">"查看详情"</string>
     <string name="ui_hide_details" formatted="false">"收起详情"</string>
     <string name="ui_location_1_s_2_s_2" formatted="false">"位置 %1$s  ·  %2$s"</string>

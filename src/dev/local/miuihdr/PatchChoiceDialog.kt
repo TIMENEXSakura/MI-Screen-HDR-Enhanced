@@ -81,7 +81,7 @@ internal fun PatchChoiceDialog(prompt: MountJob.Decision, export: (String) -> Un
                 }
                 OutlinedButton(onClick = {
                     export(buildString {
-                        appendLine(appText(R.string.ui_mi_capture_plus_1_8_2))
+                        appendLine(appText(R.string.ui_patch_analysis_title))
                         options.forEachIndexed { i, item ->
                             appendLine()
                             appendLine(appText(R.string.ui_location_1_s_2_s, i+1, item.note(previous)))

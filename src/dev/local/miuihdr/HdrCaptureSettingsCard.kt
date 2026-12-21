@@ -103,7 +103,7 @@ internal fun HdrCaptureSettingsCard(unlocked: Boolean) {
                     try {
                         val latest = withContext(Dispatchers.IO) {
                             val data = context.contentResolver.call(uri,"hdr_capture_settings",null,null) ?: error(appText(R.string.ui_no_diagnostics_received))
-                            val body = JSONObject().put("version", "1.8.2").put("mode", data.getString("hdr_capture_mode"))
+                            val body = JSONObject().put("version", "1.8.2_a").put("mode", data.getString("hdr_capture_mode"))
                                 .put("rgb", data.getBoolean("hdr_capture_rgb")).put("captures", JSONArray(data.getString("hdr_capture_history", "[]"))).toString(2)
                             val name = "hdr-capture-${SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())}.json"
                             val values = ContentValues().apply {

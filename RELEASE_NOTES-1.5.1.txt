@@ -34,6 +34,6 @@ MI Screen HDR Enhanced
 
 下载与反馈
 
-正式版：https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/releases/tag/v1.5.1
-反馈：https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/issues
+正式版：https://github.com/TIMENEXSakura/MI-Captures-Plus/releases/tag/v1.5.1
+反馈：https://github.com/TIMENEXSakura/MI-Captures-Plus/issues
 反馈时请提供设备型号、系统及小米截屏版本、Root / LSPosed 版本、复现步骤和相关日志。

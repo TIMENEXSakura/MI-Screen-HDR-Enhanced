@@ -4,7 +4,7 @@
 
 为小米系统截屏保留 HDR 高光，支持裁切、带壳保存和预览。普通录屏可调节音画同步、声道、增益、音频缓冲和帧率。
 
-[下载 v1.8.1 APK](https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/releases/download/v1.8.1/MI-Screen-HDR-Enhanced-1.8.1.apk) · [发布页](https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/releases/tag/v1.8.1) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/issues)
+[下载 v1.8.1 APK](https://github.com/TIMENEXSakura/MI-Captures-Plus/releases/download/v1.8.1/MI-Screen-HDR-Enhanced-1.8.1.apk) · [发布页](https://github.com/TIMENEXSakura/MI-Captures-Plus/releases/tag/v1.8.1) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/TIMENEXSakura/MI-Captures-Plus/issues)
 
 > [!WARNING]
 > **HDR 录屏目前仍不可用。** 日常录屏请关闭「保留 HDR」。HDR 截屏可以继续使用。
@@ -15,7 +15,7 @@
 
 感谢 [@Kudryavka03](https://github.com/Kudryavka03) 提供新版全自动同步（实时校正）方案。**已移除「极限模式」，原「高级同步」改为自定义模式。** 新版自动同步随 APK 提供，无需另装同步模块。
 
-在「录屏 → 常规」打开「音画同步」，点「同步方式」选择下列选项。
+请先按[安装与使用](#安装与使用)中的说明，在 LSPosed 作用域中**同时勾选小米录屏和小米截屏**。再到「录屏 → 常规」打开「音画同步」，点「同步方式」选择下列选项。
 
 | 同步方式 | 适合的情况 | 工作方式 |
 | --- | --- | --- |
@@ -78,13 +78,17 @@
 
 ## 安装与使用
 
-1. 安装上方 APK，在 LSPosed 中启用模块，作用域选择 **小米截屏（`com.miui.screenshot`）**。
+1. 安装上方 APK 后，在 LSPosed 中启用本模块，进入「作用域」，**同时勾选小米录屏和小米截屏**。
+
+   - **小米录屏**（系统中可能显示为「屏幕录制」）`com.miui.screenrecorder`
+   - **小米截屏** `com.miui.screenshot`
+
 2. 打开应用，点按**主页「截屏增强」状态卡 → 安装**。
 3. 选择**自动识别并安装**，点「安装」。需要为其他设备准备模块时，选择**选择 SO 文件并导出**，再点「修补并导出」。
 4. 授予 Root 权限。自动模式会生成并刷入本机模块；选择文件只导出 ZIP，由你在对应设备的 Root 管理器中安装。刷入完成后**手动重启手机**以加载底层修复。
 5. 打开底部的「设置」调整辉光和 HDR 比例，在「测试」中检查效果。
 
-使用录屏功能时，在 LSPosed 作用域中勾选「屏幕录制」（`com.miui.screenrecorder`），然后在底部「录屏」里选择模式。调整后重新打开系统录屏。混录沿用小米系统时序。单独更改「系统合成」需要重启手机。
+在应用底部的「录屏」页选择模式。调整后重新打开系统录屏。混录沿用小米系统时序。单独更改「系统合成」需要重启手机。
 
 更新 APK 会保留已安装的挂载包。需要更新底层截屏修复时，请在首页重新安装模块并手动重启。Ultra HDR 开关写入持久属性，停用或卸载模块不会自动撤销。
 
@@ -100,7 +104,7 @@
 Download/MI-Screen-HDR-Enhanced/logs/
 ```
 
-也可在安装记录页右上角手动保存。提交 [Issue](https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/issues) 时，请附设备型号、系统与小米截屏版本、Root / LSPosed 版本、复现步骤及相关日志。
+也可在安装记录页右上角手动保存。提交 [Issue](https://github.com/TIMENEXSakura/MI-Captures-Plus/issues) 时，请附设备型号、系统与小米截屏版本、Root / LSPosed 版本、复现步骤及相关日志。
 
 ## 许可证与来源
 

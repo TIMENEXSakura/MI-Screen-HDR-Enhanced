@@ -34,5 +34,5 @@ persist.sys.support_ultra_hdr 是持久系统设置，停用或卸载挂载模�
 实验性路径的实际效果仍需结合具体内容、固件和显示环境验证，不将合成测试等同于所有场景实测。
 APK 由通过 CI 的同一提交产物签名，随 Release 提供源码、构建信息和校验值；不分发专有系统 SO。
 
-项目：https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced
-反馈：https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/issues
+项目：https://github.com/TIMENEXSakura/MI-Captures-Plus
+反馈：https://github.com/TIMENEXSakura/MI-Captures-Plus/issues

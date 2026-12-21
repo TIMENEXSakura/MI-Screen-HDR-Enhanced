@@ -4,18 +4,20 @@ HDR 录屏目前仍不可用，日常录屏请关闭「保留 HDR」。HDR 截�
 新版全自动同步仅在高通设备上测试过，其他平台尚未验证。
 
 录屏音画同步
-在 LSPosed 中勾选「屏幕录制」（com.miui.screenrecorder），重新打开系统录屏。
+在 LSPosed 的模块作用域中同时勾选小米录屏和小米截屏，然后重新打开系统录屏。
 在「录屏 → 常规」开启「音画同步」，进入「同步方式」。
 移除「极限模式」，原「高级同步」改为自定义模式，界面显示「自定义修改（固定偏移）」。
 新版「全自动同步（实时校正）」由 @Kudryavka 提供，无需预先校准。
 其他更新包括内录双声道、麦克风立体声、录屏增益、全局音频缓冲和固定帧率，详见 CHANGELOG.md。
 
 正式下载
-https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/releases/tag/v1.8.1
+https://github.com/TIMENEXSakura/MI-Captures-Plus/releases/tag/v1.8.1
 
 使用要求
 Android 14 或更新版本、ARM64、小米原生截屏、Root，以及支持 API 102 的 LSPosed。
-在 LSPosed 中启用本模块，作用域选择“小米截屏”（com.miui.screenshot）。
+在 LSPosed 中启用本模块，进入「作用域」，同时勾选小米录屏和小米截屏。
+- 小米录屏（系统中可能显示为「屏幕录制」）com.miui.screenrecorder
+- 小米截屏 com.miui.screenshot
 
 安装底层修复
 打开应用主页的安装入口，选择“自动识别并安装”，点击“安装”。
@@ -31,7 +33,7 @@ ZIP 保存在 Download/MI-Screen-HDR-Enhanced/，在原始库对应的设备及�
 日志与反馈
 七个中文阶段显示安装进度；管理器刷入日志原样显示。
 完整日志自动保存到 Download/MI-Screen-HDR-Enhanced/logs/。
-反馈入口：https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced/issues
+反馈入口：https://github.com/TIMENEXSakura/MI-Captures-Plus/issues
 
 停用
 在 LSPosed 中停用模块，再重新加载系统截屏，可关闭截图增强。

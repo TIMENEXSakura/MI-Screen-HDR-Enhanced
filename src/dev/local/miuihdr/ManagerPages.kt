@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val RELEASE = "1.8.1"
-private const val PROJECT = "https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced"
+private const val PROJECT = "https://github.com/TIMENEXSakura/MI-Captures-Plus"
 
 @Composable
 internal fun ManagerScaffold(title: String, onBack: (() -> Unit)? = null,

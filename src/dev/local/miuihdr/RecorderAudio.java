@@ -16,7 +16,7 @@ final class RecorderAudio {
     private static volatile Session current;
     private static volatile Object readOwner;
     // Keep the gain through the last read while finish() drains the encoder.
-    private record ReaderGain(Object owner,PcmGain processor){}
+    private record ReaderGain(Object owner,PcmGain processor,boolean duplicate){}
     private static final ThreadLocal<ReaderGain> readerGain=new ThreadLocal<>();
     private static boolean supported(AudioRecord a){
         return a!=null&&a.getState()==AudioRecord.STATE_INITIALIZED&&(a.getSampleRate()==AudioBufferPolicy.RATE||a.getSampleRate()==RecorderRate.RATE)&&
@@ -31,7 +31,8 @@ final class RecorderAudio {
         int channels=(tap!=null?tap:mic).getChannelCount();
         if(mic!=null&&mic.getChannelCount()!=channels)return;
         int db=RecorderReserve.gain(owner);
-        if(db!=0)readerGain.set(new ReaderGain(owner,new PcmGain(db)));
+        boolean duplicate=channels==1&&RecorderReserve.outputChannels(owner,channels)==2;
+        if(db!=0||duplicate)readerGain.set(new ReaderGain(owner,db==0?null:new PcmGain(db),duplicate));
         int old=block.getInt(owner);
         int size=AudioBufferPolicy.readBytes(old,RecorderReserve.block(owner),channels);
         if(size<old)block.setInt(owner,size);
@@ -132,9 +133,23 @@ final class RecorderAudio {
                 // Both the vendor encoder (including mixed audio and sync off)
                 // and our sync path receive this one post-mix buffer.
                 ReaderGain gain=readerGain.get();
-                if(gain!=null&&c.thisObject==gain.owner())
+                if(gain!=null&&c.thisObject==gain.owner()&&gain.processor()!=null)
                     c.args[0]=gain.processor().process((byte[])c.args[0],(Integer)c.args[1]);
-                Session s=current;if(s==null||s.owner!=c.thisObject||Thread.currentThread()!=s.thread)return;
+                Session s=current;
+                if(s==null||s.owner!=c.thisObject||Thread.currentThread()!=s.thread){
+                    // An unexpected vendor codec may keep the encoder even
+                    // after configuring stereo on a mono microphone.
+                    if(gain!=null&&gain.duplicate()&&c.thisObject==gain.owner()){
+                        int bytes=(Integer)c.args[1];
+                        if(bytes>0&&bytes<=((byte[])c.args[0]).length&&(bytes&1)==0){
+                            PcmFifo copy=new PcmFifo(2*bytes);
+                            copy.appendMonoAsStereo((byte[])c.args[0],bytes);
+                            ByteBuffer out=ByteBuffer.allocate(2*bytes);
+                            copy.copy(out,2*bytes);c.args[0]=out.array();c.args[1]=2*bytes;
+                        }
+                    }
+                    return;
+                }
                 try{
                     c.setResult(null);
                     s.owned=true;

@@ -41,7 +41,7 @@ final class RecorderWarmup {
             for(int n=0;!done&&n<6&&SystemClock.elapsedRealtime()<deadline&&active(tap);n++){
                 if(n>0)SystemClock.sleep(20);
                 if(done||!active(tap)||SystemClock.elapsedRealtime()>=deadline)break;
-                TeePatch.Result next=TeePatch.estimate(tap,RecorderHook.context);
+                TeePatch.Result next=TeePatch.estimate(tap,RecorderHook.context,silence);
                 // Match both period and rate information, not just rounded ms.
                 if(next.delayUs()>=0&&next.equals(previous)){
                     route=next;

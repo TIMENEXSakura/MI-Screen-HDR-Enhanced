@@ -111,7 +111,11 @@ final class AacPriming {
                 if(in>=0){
                     boolean end=sent==input.size();
                     int bytes=end?0:input.get(sent).length;
-                    if(!end)codec.getInputBuffer(in).clear().put(input.get(sent));
+                    if(!end){
+                        ByteBuffer slot=codec.getInputBuffer(in);
+                        slot.clear();
+                        slot.put(input.get(sent));
+                    }
                     codec.queueInputBuffer(in,0,bytes,sent*1024_000_000L/rate,end?MediaCodec.BUFFER_FLAG_END_OF_STREAM:0);
                     sent++;
                 }

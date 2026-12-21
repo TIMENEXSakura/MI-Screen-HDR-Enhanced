@@ -5,6 +5,7 @@ import android.media.AudioAttributes;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.AudioRecord;
+import android.media.AudioTrack;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.Parcel;
@@ -107,12 +108,28 @@ final class TeePatch {
         catch(ReflectiveOperationException ignored){} // A unique period is still usable.
         return new Snapshot(candidates,captures,latency);
     }
-    static Result estimate(AudioRecord tap,Context app){
+    // STREAM_MUSIC may identify a deep buffer rather than the low-latency
+    // playback route. Match the running keep-alive mixer when possible. Never
+    // add the latency value itself to the digital period calculation.
+    private static TeePatchMath.Output playback(Snapshot view,AudioTrack keepAlive){
+        if(keepAlive!=null)try{
+            int ms=(int)get(keepAlive,"getLatency");
+            int frames=keepAlive.getBufferCapacityInFrames();
+            int rate=keepAlive.getSampleRate();
+            int mixer=rate>0&&frames>0?ms-(int)(1000L*frames/rate):0;
+            if(mixer>0){
+                TeePatchMath.Output hinted=TeePatchMath.source(view.outputs(),mixer);
+                if(hinted!=null&&hinted.latencyMs()==mixer)return hinted;
+            }
+        }catch(Exception ignored){}
+        return view.source();
+    }
+    static Result estimate(AudioRecord tap,Context app,AudioTrack keepAlive){
         if(tap==null)return missing("内录未启动");
         try{
             Snapshot view=snapshot(tap,app);
             if(view.sinks().size()!=1)return missing("内录输出不唯一");
-            TeePatchMath.Output source=view.source(),sink=view.sinks().get(0);
+            TeePatchMath.Output source=playback(view,keepAlive),sink=view.sinks().get(0);
             long delay=TeePatchMath.estimateUs(source,sink,tap.getSampleRate());
             if(delay<=0)return missing("混音周期不明确");
             return new Result(delay,String.format(Locale.ROOT,"环回预估 %.2f ms (%d@%d + 2×%d@%d)",

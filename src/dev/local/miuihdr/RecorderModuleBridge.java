@@ -22,6 +22,10 @@ final class RecorderModuleBridge {
                 case "recording"->5;case "error"->4;case "unsupported"->3;case "prepared"->2;case "idle"->1;default->0;
             }).thenComparingLong(c->c.time)).orElse(null);
     }
+    static synchronized boolean activeRecorder(int pid){
+        Child c=children.get(pid);
+        return c!=null&&"recording".equals(c.phase)&&SystemClock.elapsedRealtime()-c.time<30000;
+    }
     static synchronized boolean recording() {
         return children.values().stream().anyMatch(c->RecorderOptions.recording(c.phase)&&SystemClock.elapsedRealtime()-c.time<30000);
     }

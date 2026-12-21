@@ -12,6 +12,8 @@ python3 tests/test_patch_migration.py
 python3 tests/test_ultra_hdr_property.py
 python3 tests/test_module_migration.py
 mkdir -p build/host-tests
+javac -d build/host-tests src/dev/local/miuihdr/MixAlignment.java tests/MixAlignmentTest.java
+java -cp build/host-tests dev.local.miuihdr.MixAlignmentTest
 javac -d build/host-tests src/dev/local/miuihdr/Mp4Timeline.java tests/TimelineTest.java
 java -cp build/host-tests dev.local.miuihdr.TimelineTest
 python3 tests/test_mirror_build.py

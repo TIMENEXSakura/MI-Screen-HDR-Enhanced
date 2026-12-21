@@ -19,6 +19,7 @@ final class RecorderEdits {
     private ParcelFileDescriptor handle;
     private TimelineFile file;
     private Mp4Timeline.Start timing;
+    private LoopbackCheck loopback;
     private RecorderEdits(ParcelFileDescriptor fd){handle=fd;}
     private void close(){
         try{handle.close();}catch(Exception ignored){}
@@ -54,14 +55,14 @@ final class RecorderEdits {
         HookRuntime.add(MediaMuxer.class.getConstructor(String.class,int.class),constructed);
         muxer=field;
     }
-    static boolean begin(Object owner,Mp4Timeline.Start start){
+    static boolean begin(Object owner,Mp4Timeline.Start start,LoopbackCheck loopback){
         try{
             if(muxer==null)return false;
             synchronized(files){
                 RecorderEdits target=files.get(muxer.get(owner));
                 if(target==null||target.timing!=null)return false;
                 target.prepare();
-                target.timing=start;
+                target.timing=start;target.loopback=loopback;
             }
             RecorderHook.editStatus="MP4 同步标记待写入";
             return true;
@@ -89,9 +90,12 @@ final class RecorderEdits {
         try{
             if(start==null)return;
             if(!stopped)throw new java.io.IOException("Muxer did not finalize");
+            int lag=target.loopback==null?0:target.loopback.correction();
+            if(lag!=0)start=new Mp4Timeline.Start(start.audio(),start.video(),0,start.warmup(),true,lag);
             Mp4Timeline.Result result=Mp4Timeline.apply(target.file,start);
             RecorderHook.editStatus=String.format(Locale.ROOT,"已写入 MP4 同步标记 · 音频跳过 %.3f ms · 画面跳过 %.3f ms · 校准 %+.2f ms",
-                result.audioMs(),result.videoMs(),start.calibration()/1000d);
+                result.audioMs(),result.videoMs(),(start.calibration()+result.residual())/1000d)
+                +(lag!=result.residual()?" · 文件时序不兼容，仅保留预热补偿":"");
         }catch(Throwable failure){
             RecorderHook.editStatus="MP4 标记写入失败，原始音轨未对齐";
             HookRuntime.log("MP4 timeline not applied: "+failure);

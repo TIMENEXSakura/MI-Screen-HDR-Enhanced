@@ -18,6 +18,11 @@ public final class OptionsProvider extends ContentProvider {
   }
   if(method.startsWith("recorder_")){
    if(!own&&!recorder)throw new SecurityException("Caller is not the recorder app");
+   if("recorder_loopback".equals(method)){
+    if(!recorder||!RecorderModuleBridge.activeRecorder(Binder.getCallingPid())||
+        !RecorderSettings.read(getContext()).getBoolean("auto_sync"))return new Bundle();
+    return RecorderPower.compare(extras);
+   }
    if("recorder_settings".equals(method)){
     if(extras!=null&&extras.getBoolean("refresh",false))RecorderModuleBridge.refresh();
     return RecorderSettings.read(getContext());

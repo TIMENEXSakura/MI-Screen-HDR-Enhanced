@@ -93,7 +93,7 @@ internal fun RecorderSettingsPage() {
                                 putBoolean("advanced_sync", selected == "advanced")
                                 putBoolean("auto_sync", selected == "automatic")
                             }
-                            "mp4_edit_list", "keep_hdr", "fixed_fps", "stereo_playback", "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
+                            "mp4_edit_list", "keep_hdr", "fixed_fps", "stereo_playback", "stereo_mic", "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
                             else -> putString(option, selected)
                         }
                     })
@@ -132,8 +132,13 @@ internal fun RecorderSettingsPage() {
                 RecorderChoice("录屏增益", PcmGain.label(gain) + if (gain == 0) " · 原始音量" else " · 仅影响录制文件", enabled) {
                     dialog = PcmGain.KEY
                 }
+                if (remember(context) { MicStereo.available(context) }) {
+                    RecorderSwitch("麦克风录制（立体声）", "仅单独录制麦克风时尝试左右双声道。无法初始化时沿用原输入。", s.getBoolean("stereo_mic"), enabled) {
+                        save("stereo_mic", if (it) "on" else "off")
+                    }
+                }
                 val autoStereo = s.getBoolean("audio_sync", true) && s.getBoolean("auto_sync") && !s.getBoolean("advanced_sync")
-                RecorderSwitch("内录双声道", if (autoStereo) "全自动同步优先使用双声道，切换模式后恢复原设置。" else "单独录制系统声音时保留左右声道。关闭后录制单声道。麦克风和混录沿用系统声道。", autoStereo || s.getBoolean("stereo_playback", true), enabled && !autoStereo) {
+                RecorderSwitch("内录双声道", if (autoStereo) "全自动同步优先使用双声道，切换模式后恢复原设置。" else "单独录制系统声音时保留左右声道。关闭后录制单声道。混录沿用系统声道。", autoStereo || s.getBoolean("stereo_playback", true), enabled && !autoStereo) {
                     save("stereo_playback", if (it) "on" else "off")
                 }
                 RecorderSwitch("音画同步", "自动对齐系统声音或单独麦克风。混录沿用系统同步方式。", s.getBoolean("audio_sync", true), enabled) {
@@ -152,7 +157,7 @@ internal fun RecorderSettingsPage() {
                     }
                     RecorderChoice("同步方式", summary, enabled) { open("sync_mode", mode) }
                     if (mode == "automatic") {
-                        Text("优先使用 48 kHz 双声道，内录会估算环回延迟。单声道麦克风复制到左右声道。录完自动写入 AAC 预热标记。混录沿用系统时序。",
+                        Text("优先使用 48 kHz 双声道，内录先估算环回延迟，再用系统输出音量复核。信号不足时保留估算。录完写入同步标记。混录沿用系统时序。",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (mode == "advanced") {

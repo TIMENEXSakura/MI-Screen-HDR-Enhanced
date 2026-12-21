@@ -2,7 +2,7 @@ package dev.local.miuihdr;
 
 /** Shared values for both settings surfaces. Protocol keys stay stable. */
 final class RecorderOptions {
-    static final java.util.List<String> SWITCHES=java.util.List.of("mp4_edit_list","audio_sync","efficient_video","auto_sync","advanced_sync","keep_hdr","fixed_fps","stereo_playback");
+    static final java.util.List<String> SWITCHES=java.util.List.of("mp4_edit_list","audio_sync","efficient_video","auto_sync","advanced_sync","keep_hdr","fixed_fps","stereo_playback","stereo_mic");
     static final String CODEC="hdr_codec";
     static final java.util.List<String> CODECS=java.util.List.of("auto","hevc","av1","avc","vvc");
     static final String SDR_CODEC="sdr_codec", TRANSFER="hdr_transfer";

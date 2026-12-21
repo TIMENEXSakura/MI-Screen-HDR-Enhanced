@@ -36,7 +36,7 @@ final class RecorderAudio {
         int old=block.getInt(owner);
         int size=AudioBufferPolicy.readBytes(old,RecorderReserve.block(owner),channels);
         if(size<old)block.setInt(owner,size);
-        String source=tap==null?"麦克风":mic==null?(channels==2?"内录双声道":"内录单声道"):"混录";
+        String source=tap==null?(channels==2?"麦克风双声道":"麦克风"):mic==null?(channels==2?"内录双声道":"内录单声道"):"混录";
         String capacity=tap==null?Integer.toString(mic.getBufferSizeInFrames()):
             Integer.toString(tap.getBufferSizeInFrames())+(mic==null?"":" / "+mic.getBufferSizeInFrames());
         RecorderHook.audioStatus=source+RecorderReserve.target(owner,tap!=null)+" · 录屏增益 "+PcmGain.label(db)+" · 实际缓冲 "+capacity+" 帧 · 每次读取 "+size/(2*channels)+" 帧";
@@ -193,7 +193,7 @@ final class RecorderAudio {
                     if(source!=MediaRecorder.AudioSource.MIC&&source!=MediaRecorder.AudioSource.DEFAULT)return;
                 }
                 if(codec==null||tap.getState()!=AudioRecord.STATE_INITIALIZED||
-                        (tap.getChannelCount()!=1&&(mic||tap.getChannelCount()!=2))||tap.getAudioFormat()!=AudioFormat.ENCODING_PCM_16BIT||
+                        (tap.getChannelCount()!=1&&tap.getChannelCount()!=2)||tap.getAudioFormat()!=AudioFormat.ENCODING_PCM_16BIT||
                         (tap.getSampleRate()!=44100&&tap.getSampleRate()!=48000)||tap.getBufferSizeInFrames()<=0)return;
                 // This AAC-LC implementation was measured with a known continuous
                 // marker. Other encoders have different priming and must be profiled.
@@ -227,6 +227,7 @@ final class RecorderAudio {
         final boolean automatic;
         final int rate;
         final RecorderWarmup warmup;
+        final LoopbackCheck loopback;
         int primingFrames=2*AAC;
         boolean measured;
         String routeInfo="";
@@ -257,10 +258,11 @@ final class RecorderAudio {
             inputBytes=2*a.getChannelCount();
             frameBytes=automatic?2*RecorderReserve.outputChannels(o,a.getChannelCount()):inputBytes;
             warmup=automatic&&!mic?new RecorderWarmup(a):null;
+            loopback=automatic&&!mic&&rate==48000?new LoopbackCheck():null;
             if(automatic)AacPriming.prepare(rate,frameBytes/2);
             owner=o;tap=a;codec=c;
             capacity=a.getBufferSizeInFrames();
-            source=(mic?(inputBytes!=frameBytes?"麦克风单声道复制到双声道":"麦克风"):frameBytes==4?"内录双声道":"内录单声道")+RecorderReserve.target(o,!mic)+" · 录屏增益 "+PcmGain.label(RecorderReserve.gain(o));
+            source=(mic?(inputBytes==4?"麦克风双声道":inputBytes!=frameBytes?"麦克风单声道复制到双声道":"麦克风"):frameBytes==4?"内录双声道":"内录单声道")+RecorderReserve.target(o,!mic)+" · 录屏增益 "+PcmGain.label(RecorderReserve.gain(o));
             silence=new byte[AAC*frameBytes];
             clock=new CaptureClock(a.getSampleRate(),capacity,mic);
             if(automatic)clock.automatic(-1);
@@ -299,7 +301,7 @@ final class RecorderAudio {
             Mp4Timeline.Start timeline=edits;
             // Retain the actual recording interval. Calibration affects only
             // the edit list and must never change the number of PCM frames.
-            long target=automatic?clock.limit(videoEndUs,0,delivered):
+            long target=automatic?clock.limit(videoEndUs+(loopback==null?0:Math.max(0,loopback.correction())),0,delivered):
                 timeline==null?clock.limit(videoEndUs,adjusted,delivered):
                 clock.limit(videoEndUs+timeline.video()-timeline.audio(),0,delivered);
             endFrame=endFrame==Long.MAX_VALUE?target:Math.max(endFrame,target);
@@ -331,6 +333,7 @@ final class RecorderAudio {
                 int rc=tap.getTimestamp(stamp,AudioTimestamp.TIMEBASE_BOOTTIME);
                 clock.observe(readFrames,t,rc==AudioRecord.SUCCESS?stamp.framePosition:0,rc==AudioRecord.SUCCESS?stamp.nanoTime/1000:0);
             }
+            if(loopback!=null)loopback.read(input,bytes,inputBytes/2,clock,edits!=null);
             headUs=t;
             if(clock.samples()>=2)primed.countDown();
             if(bytes/inputBytes>fifo.space()/frameBytes)throw new IllegalStateException("Audio encoder blocked for 2 seconds");
@@ -356,7 +359,7 @@ final class RecorderAudio {
                 long a=clock.audioOriginUs-begin,b=v-begin;
                 if((automatic||clock.timestamped&&videoStart!=0&&v==videoStart)&&Math.abs(a)<=3000000&&Math.abs(b)<=3000000){
                     Mp4Timeline.Start candidate=new Mp4Timeline.Start(a,b,clock.applied,primingFrames,automatic);
-                    if(RecorderEdits.begin(owner,candidate))edits=candidate;
+                    if(RecorderEdits.begin(owner,candidate,loopback))edits=candidate;
                 }
                 if(edits==null){
                     if(!measured||primingFrames%AAC!=0){primingFrames=2*AAC;measured=false;}
@@ -406,7 +409,7 @@ final class RecorderAudio {
             if(reads%88==0||ready)report();
             if(ready){
                 announced=true;
-                if(advanced)RecorderCommunication.ping();
+                if(advanced||automatic)RecorderCommunication.ping();
             }
         }
         void packet(HookRuntime.Call c)throws Exception{
@@ -432,7 +435,7 @@ final class RecorderAudio {
         }
         void report(){
             String label=automatic?"全自动同步 · "+routeInfo+" · AAC "+primingFrames+(measured?" 帧实测":" 帧回退")+
-                " · 阶跃修正 "+clock.phase.events+" 次":edits!=null?"自定义修改 · 保留原始音轨":advanced?
+                " · 阶跃修正 "+clock.phase.events+" 次"+(loopback!=null&&edits!=null?" · "+loopback.status():""):edits!=null?"自定义修改 · 保留原始音轨":advanced?
                 (setting==Integer.MIN_VALUE?"自定义修改 · 未设置偏移":clock.calibrated?
                 "自定义修改 · 声音"+(clock.applied<0?"延后 ":"提前 ")+SyncFit.label(clock.applied):"自定义修改 · 本次未采用校准值")
                 :"已按采样时钟对齐";

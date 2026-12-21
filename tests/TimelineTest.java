@@ -151,6 +151,13 @@ public class TimelineTest {
             vendorEdits(wide,two,false);
             vendorEdits(wide,two,true);
         }
+        for(int lag:new int[]{106000,-78000,0}){
+            Memory copy=new Memory();
+            Mp4Timeline.Result r=Mp4Timeline.apply(copy,new Mp4Timeline.Start(10000,151000,0,2048,true,lag));
+            require(r.residual()==lag&&Math.abs(r.audioMs()-(2048/44.1+Math.max(0,lag)/1000.0))<.02);
+            require(Math.abs(r.videoMs()-Math.max(0,-lag)/1000.0)<.01);
+            require(Arrays.equals(media,copy.read(0,media.length)));
+        }
         longV1();
         System.out.println("PASS automatic v0/v1 MP4 headers, existing edits, empty gap, untouched CTTS video, long duration and no double trim");
         automatic(33030,137465,2048,10240);

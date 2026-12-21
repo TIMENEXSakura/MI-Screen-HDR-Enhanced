@@ -17,10 +17,11 @@ final class Mp4Timeline {
     }
     // Microseconds relative to the same recording epoch. Positive calibration
     // moves audio earlier. Start playback at the later of the two origins.
-    record Start(long audio,long video,int calibration,int warmup,boolean aligned) {
+    record Start(long audio,long video,int calibration,int warmup,boolean aligned,int residual) {
+        Start(long audio,long video,int calibration,int warmup,boolean aligned){this(audio,video,calibration,warmup,aligned,0);}
         Start(long audio,long video,int calibration,int warmup){this(audio,video,calibration,warmup,false);}
         long difference(){return video-audio+calibration;}
-        long skipUs(boolean audioTrack){return aligned?0:Math.max(0,audioTrack?difference():-difference());}
+        long skipUs(boolean audioTrack){long delta=aligned?residual:difference();return Math.max(0,audioTrack?delta:-delta);}
     }
     private static void check(boolean valid)throws IOException{
         if(!valid)throw new IOException("Unsupported or incomplete MP4 timeline");
@@ -82,7 +83,7 @@ final class Mp4Timeline {
     }
     // Xiaomi may have already emitted an empty edit followed by one media
     // segment. mdhd may include the empty interval: trim only that segment.
-    private long patchAudioEdit(int edts,int movie,int scale,int warmup)throws IOException{
+    private long patchAudioEdit(int edts,int movie,int scale,int warmup,long skip)throws IOException{
         int elst=one(edts,"elst");
         boolean wide=wide(elst,true);
         int width=wide?8:4,stride=2*width+4;
@@ -98,15 +99,15 @@ final class Mp4Timeline {
         long segment=readDuration(entry,wide);
         long previous=wide?b.getLong(entry+width):b.getInt(entry+width);
         check(b.getInt(entry+2*width)==65536&&(previous==0||previous==warmup));
-        if(previous==0){
-            segment-=(long)warmup*movie/scale;
+        if(previous!=skip){
+            segment-=(skip-previous)*movie/scale;
             putDuration(entry,wide,segment);
-            putDuration(entry+width,wide,warmup);
+            putDuration(entry+width,wide,skip);
         }
         check(segment>0&&gap<=Long.MAX_VALUE-segment);
         return gap+segment;
     }
-    record Result(double audioMs,double videoMs){}
+    record Result(double audioMs,double videoMs,int residual){}
     private Result result;
     private record Roll(int insert,int mdia,int minf,int stbl,byte[] data){}
     private record Edit(int track,int insert,byte[] data,long length,double skipMs,Roll roll){}
@@ -139,6 +140,7 @@ final class Mp4Timeline {
         // existing composition offsets and video edits byte for byte.
         int composition=child(stbl,"ctts",false);
         if(start.aligned&&!audio&&(existing>=0||composition>=0)){
+            check(start.skipUs(false)==0);
             long length=readDuration(trackDuration,b.get(tk+8)==1);
             check(length>0);
             return new Edit(p,end(tk),new byte[0],length,0,null);
@@ -154,7 +156,7 @@ final class Mp4Timeline {
         long playable;
         byte[] data;
         if(existing>=0){
-            playable=patchAudioEdit(existing,movie,scale,start.warmup);
+            playable=patchAudioEdit(existing,movie,scale,start.warmup,skip);
             data=new byte[0];
         }else{
             long rounding=start.aligned?scale-1:scale/2;
@@ -168,7 +170,8 @@ final class Mp4Timeline {
     }
     byte[] rewrite(Start start)throws IOException{
         check(start.audio>=-3000000&&start.audio<=3000000&&start.video>=-3000000&&start.video<=3000000
-            &&Math.abs((long)start.calibration)<=200000&&start.warmup>0&&start.warmup<=4096&&(!start.aligned||start.calibration==0));
+            &&Math.abs((long)start.calibration)<=200000&&start.warmup>0&&start.warmup<=4096&&(!start.aligned||start.calibration==0)
+            &&(start.residual==0||start.aligned&&Math.abs((long)start.residual)<=240000));
         check(b.capacity()>=8&&end(0)==b.capacity()&&b.getInt(4)==code("moov"));
         absent(0,"mvex");
         int mv=one(0,"mvhd"),movieDuration=durationAt(mv,false,start.aligned),movie=scaleBefore(movieDuration);
@@ -184,10 +187,10 @@ final class Mp4Timeline {
         // No wall clock, device identifiers or file paths.
         ByteBuffer info=ByteBuffer.allocate(52);
         info.putInt(info.capacity()).putInt(code("uuid")).putLong(0x8a33f4099a2e447eL).putLong(0xad289f22ba97bf6bL)
-            .putInt(start.aligned?2:1).putLong(start.audio).putLong(start.video).putInt(start.calibration).putInt(start.warmup);
+            .putInt(start.residual!=0?3:start.aligned?2:1).putLong(start.audio).putLong(start.video).putInt(start.calibration+start.residual).putInt(start.warmup);
         Edit audio=edits[0].roll!=null?edits[0]:edits[1];
         Edit video=audio==edits[0]?edits[1]:edits[0];
-        result=new Result(audio.skipMs,video.skipMs);
+        result=new Result(audio.skipMs,video.skipMs,start.residual);
         ByteBuffer out=ByteBuffer.allocate(b.capacity()+info.capacity()+edits[0].data.length+edits[1].data.length
                 +audio.roll.data.length);
         b.putInt(0,out.capacity());
@@ -222,7 +225,15 @@ final class Mp4Timeline {
         }
         check(moov>=0&&data);
         Mp4Timeline timeline=new Mp4Timeline(f.read(moov,(int)length));
-        byte[] replacement=timeline.rewrite(start);
+        byte[] replacement;
+        try{replacement=timeline.rewrite(start);}
+        catch(IOException unsupported){
+            // Retry the unmodified header only before any writes. Never erase
+            // a vendor composition offset to apply a negative residual.
+            if(start.residual==0||!start.aligned)throw unsupported;
+            timeline=new Mp4Timeline(f.read(moov,(int)length));
+            replacement=timeline.rewrite(new Start(start.audio,start.video,start.calibration,start.warmup,true));
+        }
         check(f.size()==size);
         // Fully persist and verify the replacement before retiring the old index.
         boolean committing=false;

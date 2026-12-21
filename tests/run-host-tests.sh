@@ -59,3 +59,9 @@ python3 tests/test_module_query.py
 python3 tests/test_locales.py
 javac -d build/host-tests src/dev/local/miuihdr/Lang.java src/dev/local/miuihdr/ModuleCatalog.java tests/ModuleCatalogTest.java
 java -cp build/host-tests dev.local.miuihdr.ModuleCatalogTest dist/unsigned.apk
+
+mkdir -p build/entry
+javac -d build/entry src/dev/local/miuihdr/{Lang,ModuleCatalog,ModuleEntry}.java \
+  tests/recorder-cache-stubs/android/{content/{Context,ContentResolver,SharedPreferences},os/{Bundle,Looper},net/Uri}.java \
+  $(find tests/entry-stubs -name '*.java') tests/ModuleEntryTest.java
+java -cp build/entry dev.local.miuihdr.ModuleEntryTest

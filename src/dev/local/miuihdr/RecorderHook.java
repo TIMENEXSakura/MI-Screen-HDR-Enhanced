@@ -1,6 +1,5 @@
 package dev.local.miuihdr;
 
-import android.app.Application;
 import android.content.Context;
 import android.os.*;
 import android.view.Surface;

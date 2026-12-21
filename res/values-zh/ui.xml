@@ -461,4 +461,5 @@
     <string name="ui_show_an_animated_glow_around_the" formatted="false">"在截图预览周围显示流动光效。"</string>
     <string name="ui_glow_border" formatted="false">"辉光边框"</string>
     <string name="ui_preview" formatted="false">"预览效果"</string>
+    <string name="module_hdr_scope">系统合成与 HDR 捕获</string>
 </resources>

@@ -150,6 +150,9 @@ internal fun ModuleNotice(vararg ids: String) {
                     r.current == null -> R.string.module_missing
                     else -> R.string.module_failed
                 }
+                if (id == ModuleCatalog.HDR && ModuleCatalog.AUDIO in ids) {
+                    Text(appText(R.string.module_hdr_scope), style = MaterialTheme.typography.labelLarge)
+                }
                 Text(appText(message, name), style = MaterialTheme.typography.bodyMedium)
             }
         }

@@ -8,7 +8,7 @@ import static android.media.MediaCodecInfo.CodecProfileLevel.*;
 final class RecorderCodecs {
     static String label(String id) {
         return switch(id) {
-            case "hevc" -> "HEVC（H.265）";
+            case "hevc" -> "HEVC (H.265)";
             case "av1" -> "AV1";
             case "avc" -> "H.264";
             case "vvc" -> Lang.pick("H.266（VVC，实验）","H.266 (VVC, experimental)");
@@ -49,7 +49,7 @@ final class RecorderCodecs {
                     boolean hard=info.isHardwareAccelerated()&&!info.isSoftwareOnly();
                     for(String mime:info.getSupportedTypes()){
                         if(!mime.startsWith("video/"))continue;
-                        String kind=(hard?Lang.pick("硬件","Hardware"):Lang.pick("软件","Software"))+(info.isEncoder()?Lang.pick("编码","Encoder"):Lang.pick("解码","Decoder"));
+                        String kind=(hard?Lang.pick("硬件","Hardware"):Lang.pick("软件","Software"))+(info.isEncoder()?Lang.pick("编码"," encoder"):Lang.pick("解码"," decoder"));
                         details.add(kind+" · "+RecorderOptions.vendor(info.getCanonicalName())+" · "+mime.substring(6)+"\n"+info.getName());
                         if(!info.isEncoder())continue;
                         String id=switch(mime){

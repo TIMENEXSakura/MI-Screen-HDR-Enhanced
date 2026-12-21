@@ -32,7 +32,7 @@ final class ShellMode {
   String label=state==OFF?Lang.pick("带壳","Device frame"):state==JPEG?Lang.pick("带壳 · JPG","Frame · JPG"):hdr?Lang.pick("带壳 · PNG HDR","Frame · PNG HDR"):Lang.pick("带壳 · PNG","Frame · PNG");
   String next=state==OFF?Lang.pick("点击使用 JPG 带壳","Tap for JPG with device frame"):state==JPEG?Lang.pick("点击切换透明 PNG","Tap for transparent PNG"):Lang.pick("点击关闭加壳","Tap to remove device frame");
   // Xiaomi keeps two labels in the same slot; both must size to the current text.
-  for(TextView text:new TextView[]{on,off}){text.setText(label);text.setContentDescription(label+"，"+next+Lang.pick("，按钮",", button"));}
+  for(TextView text:new TextView[]{on,off}){text.setText(label);text.setContentDescription(label+Lang.pick("，",", ")+next+Lang.pick("，按钮",", button"));}
   button.setStateDescription(label);
   button.setTooltipText(next);
  }

@@ -195,12 +195,12 @@ public final class RootSetup {
   }
   void describeLibrary(Log log){
    String bits=field(elf,"class");
-   log.user(Lang.pick("库信息：","Library: ")+(bits==null?Lang.pick("位数不可用","Unknown bitness"):bits+Lang.pick(" 位","-bit"))+Lang.pick("；架构 ",", architecture: ")+valueOrUnavailable(field(elf,"machine"))+Lang.pick("；类型 ",", type: ")+valueOrUnavailable(field(elf,"type"))+"。");
+   log.user(Lang.pick("库信息：","Library: ")+(bits==null?Lang.pick("位数不可用","Unknown bitness"):bits+Lang.pick(" 位","-bit"))+Lang.pick("；架构 ",", architecture: ")+valueOrUnavailable(field(elf,"machine"))+Lang.pick("；类型 ",", type: ")+valueOrUnavailable(field(elf,"type"))+Lang.pick("。","."));
    String buildId=field(build,"value");
-   log.user(buildId==null?Lang.pick("Build ID：未读取到有效构建标识。","Build ID unavailable."):"Build ID："+buildId);
+   log.user(buildId==null?Lang.pick("Build ID：未读取到有效构建标识。","Build ID unavailable."):Lang.pick("Build ID：","Build ID: ")+buildId);
    String method=field(match,"method");
    String description="symbol-dataflow".equals(method)?Lang.pick("函数符号与指令数据流","Function symbols and instruction data flow"):"legacy-exact".equals(method)?Lang.pick("精确特征码","Exact signature"):valueOrUnavailable(method);
-   log.user(Lang.pick("匹配方式：","Match method: ")+description+(method==null?"":"（"+method+"）")+"。");
+   log.user(Lang.pick("匹配方式：","Match method: ")+description+(method==null?"":Lang.pick("（"," (")+method+Lang.pick("）",")"))+Lang.pick("。","."));
    log.user("true".equals(field(rgb,"supported"))?Lang.pick("RGB 算法：库指纹已验证，将启用同帧红、绿、蓝独立增益，并备份原始算法。","Verified RGB algorithm. Backing up and enabling separate RGB gains."):Lang.pick("未匹配到已验证的 RGB 增益图算法。","No verified RGB gain map algorithm found."));
    if("true".equals(field(mirror,"supported"))){
     if("global".equals(field(mirrorScope,"effective")))log.user(Lang.pick("已匹配全局捕获 HDR，安装并重启后生效。","Global HDR capture matched. Restart after installation to activate."));
@@ -219,7 +219,7 @@ public final class RootSetup {
   PatchChoice.Site site=PatchChoice.resolve(sites,log.answer,log::line);
   if(sites.size()>1){
    log.site=site.offset();
-   log.user(Lang.pick("已重新核对 ","Verified ")+site.path()+Lang.pick("，本次只修补 ",". Patching only ")+site.offset()+"。");
+   log.user(Lang.pick("已重新核对 ","Verified ")+site.path()+Lang.pick("，本次只修补 ",". Patching only ")+site.offset()+Lang.pick("。","."));
   }
   return site;
  }
@@ -255,7 +255,7 @@ public final class RootSetup {
   if(first.startsWith("LOADED_LIBRARY_UNAVAILABLE:"))return Lang.pick("已加载库不可读或已被替换，已停止修补。","The loaded library is unreadable or has changed. Stopped.");
   if(first.startsWith("ROOT_INSTALL_FAILED")){
    Matcher exit=Pattern.compile("root_install exit=([0-9]+)").matcher(message);
-   return Lang.pick("Root 安装器未能完成刷入","The root installer failed")+(exit.find()?Lang.pick("（退出码 "," (exit code ")+exit.group(1)+"）":"")+Lang.pick("，生成的 ZIP 已保留，具体原因请查看完整日志。",". The ZIP was saved. See the full log for details.");
+   return Lang.pick("Root 安装器未能完成刷入","The root installer failed")+(exit.find()?Lang.pick("（退出码 "," (exit code ")+exit.group(1)+Lang.pick("）",")"):"")+Lang.pick("，生成的 ZIP 已保留，具体原因请查看完整日志。",". The ZIP was saved. See the full log for details.");
   }
   if(first.startsWith("probe_import "))return Lang.pick("导入库未通过实现校验，未开始修补；具体原因请查看完整日志。","Imported library verification failed. See the full log.");
   return first.length()>220?first.substring(0,220)+"…":first;
@@ -300,7 +300,7 @@ public final class RootSetup {
     found=true;log.line("PATCH_RUNTIME pid="+item.pid+" path="+m.path+" file_offset="+hex(offset)+
       " runtime_address="+hex(address)+" mapped_range="+hex(m.start)+"-"+hex(m.end)+
       " snapshot_ms="+item.capturedAt+" source=proc_maps_snapshot note=address_at_snapshot_only");
-    if(showUser)log.user(Lang.pick("运行时地址：","Runtime address: ")+hex(address)+"（SurfaceFlinger PID "+item.pid+Lang.pick(" 的映射快照，设备号和 inode 已验证）。",", device and inode verified)."));
+    if(showUser)log.user(Lang.pick("运行时地址：","Runtime address: ")+hex(address)+Lang.pick("（SurfaceFlinger PID "," (SurfaceFlinger PID ")+item.pid+Lang.pick(" 的映射快照，设备号和 inode 已验证）。",", device and inode verified)."));
    }
    if(!found){
     log.line("PATCH_RUNTIME path="+candidate.target+" file_offset="+hex(offset)+
@@ -420,7 +420,7 @@ public final class RootSetup {
    String selectedDetail=selectedInfo==null?null:selectedInfo.patch;
    if(selectedDetail!=null){
     log.line("SELECTED_OFFSET "+selectedDetail.substring("PATCH_DETAIL ".length()));
-    log.user(Lang.pick("修补位置：文件偏移 ","File offset: ")+valueOrUnavailable(field(selectedDetail,"file_offset"))+Lang.pick("；ELF 虚拟地址 ",", ELF virtual address: ")+valueOrUnavailable(field(selectedDetail,"elf_va"))+"。");
+    log.user(Lang.pick("修补位置：文件偏移 ","File offset: ")+valueOrUnavailable(field(selectedDetail,"file_offset"))+Lang.pick("；ELF 虚拟地址 ",", ELF virtual address: ")+valueOrUnavailable(field(selectedDetail,"elf_va"))+Lang.pick("。","."));
     runtimeDetails(log,mappings,target,true).accept(selectedDetail);
    }
    else{
@@ -489,7 +489,7 @@ public final class RootSetup {
    log.stage("offset");
    if(info.patch==null)throw new IOException(Lang.pick("IMPORT_INVALID: 未返回可验证的修补位置，已取消导出","IMPORT_INVALID: No verified patch location. Export canceled."));
    log.line("SELECTED_OFFSET "+info.patch.substring("PATCH_DETAIL ".length()));
-   log.user(Lang.pick("修补位置：文件偏移 ","File offset: ")+valueOrUnavailable(field(info.patch,"file_offset"))+Lang.pick("；ELF 虚拟地址 ",", ELF virtual address: ")+valueOrUnavailable(field(info.patch,"elf_va"))+"。");
+   log.user(Lang.pick("修补位置：文件偏移 ","File offset: ")+valueOrUnavailable(field(info.patch,"file_offset"))+Lang.pick("；ELF 虚拟地址 ",", ELF virtual address: ")+valueOrUnavailable(field(info.patch,"elf_va"))+Lang.pick("。","."));
    log.progress(62,Lang.pick("所选库的修补位置已确认","Patch location confirmed"));
    log.stage("patch");log.progress(65,Lang.pick("正在修补所选库的工作副本","Patching a copy of the selected library"));
    log.user(Lang.pick("正在修补所选文件的副本，原文件保持不变。","Patching a copy. The original will stay unchanged."));

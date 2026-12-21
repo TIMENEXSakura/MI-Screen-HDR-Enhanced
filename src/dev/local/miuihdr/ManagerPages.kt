@@ -389,7 +389,7 @@ internal fun ManagerAbout(onBack: () -> Unit) {
                 Credit("SukiSU Nova", appText(R.string.ui_parts_of_home_installation_logs_about))
                 Credit("LSPosed", appText(R.string.ui_module_api_102_see_the_repository))
                 Credit("MaterialKolor · libjpeg-turbo", appText(R.string.ui_dynamic_colors_and_high_quality_jpeg))
-                Credit(appText(R.string.ui_hdr_test_photo), "Mishaal Rahman · Ultra HDR Samples（CC BY 4.0）。")
+                Credit(appText(R.string.ui_hdr_test_photo), "Mishaal Rahman · Ultra HDR Samples (CC BY 4.0)")
             }
         }
         Segments {

@@ -461,4 +461,5 @@
     <string name="ui_show_an_animated_glow_around_the" formatted="false">"Show an animated glow around the preview."</string>
     <string name="ui_glow_border" formatted="false">"Glow border"</string>
     <string name="ui_preview" formatted="false">"Preview"</string>
+    <string name="module_hdr_scope">System rendering and HDR capture</string>
 </resources>

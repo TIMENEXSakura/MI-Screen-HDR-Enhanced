@@ -69,13 +69,14 @@ internal fun RecorderSettingsPage() {
         inventory = withContext(Dispatchers.IO) { RecorderCodecs.inventory() }
     }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(resumed, saving) {
+    LaunchedEffect(resumed, saving, audioReady, hdrReady) {
         while (resumed && !saving) {
             try {
-                withContext(Dispatchers.IO) { RecorderCommunication.settings(context, true) }
+                withContext(Dispatchers.IO) { RecorderCommunication.settings(context, audioReady && hdrReady) }
                 state = RecorderCommunication.current()
             } catch (e: CancellationException) { throw e }
               catch (e: Exception) { error = e.message ?: appText(R.string.ui_couldn_t_load_recording_settings) }
+            if (!audioReady) break
             delay(2000)
         }
     }
@@ -117,7 +118,8 @@ internal fun RecorderSettingsPage() {
     val vulkan = s?.getString("backend") == "vulkan"
     fun open(option: String, current: String) { choice = current; dialog = option }
     ManagerScaffold(appText(R.string.ui_record), bottomSpace = 108) {
-        ModuleNotice(ModuleCatalog.AUDIO, ModuleCatalog.HDR)
+        if (audioReady) ModuleNotice(ModuleCatalog.AUDIO, ModuleCatalog.HDR)
+        else ModuleNotice(ModuleCatalog.AUDIO)
         if (s == null) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             Text(appText(R.string.ui_loading_settings), style = MaterialTheme.typography.bodyMedium)

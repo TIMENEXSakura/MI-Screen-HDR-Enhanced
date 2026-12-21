@@ -41,7 +41,7 @@ final class AudioBufferPolicy {
     static String summary(int capacity,int block){return summary(capacity,block,RATE);}
     static String summary(int capacity,int block,int rate){
         String desc=capacity==AUTO?Lang.pick("自动","Auto"):capacity==MINIMUM?Lang.pick("系统最小值","System minimum"):Lang.pick("目标 ","Target ")+capacity+Lang.pick(" 帧"," frames");
-        return desc+Lang.pick(" · 每次读取 "," · Read ")+block+Lang.pick(" 帧（"," frames (")+duration(block,rate)+"）";
+        return desc+Lang.pick(" · 每次读取 "," · Read ")+block+Lang.pick(" 帧（"," frames (")+duration(block,rate)+Lang.pick("）",")");
     }
     // Keep timestamp observations on the old 1024-frame grid. Splitting one
     // mixer delivery into two reads must not double-count its queued samples.

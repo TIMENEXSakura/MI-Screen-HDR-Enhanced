@@ -11,7 +11,7 @@ public final class OptionsProvider extends ContentProvider {
   if(packages!=null)for(String name:packages){if("com.miui.screenshot".equals(name))screenshot=true;if("com.miui.screenrecorder".equals(name))recorder=true;}
   if("module_active".equals(method)){
    boolean audio=ModuleCatalog.AUDIO.equals(arg);
-   if(audio?!recorder:!screenshot||!ModuleCatalog.HDR.equals(arg))
+   if(audio ? !recorder : !screenshot || !ModuleCatalog.HDR.equals(arg))
     throw new SecurityException("Unexpected module status request");
    Bundle reply=new Bundle();
    reply.putBoolean("active",ModuleAccess.check(getContext(),arg));

@@ -28,7 +28,9 @@ public final class ModuleEntry extends XposedModule {
   // without registering a single host hook, then query off the UI thread.
   Handler main=new Handler(Looper.getMainLooper());
   main.post(()->{
-   Context app=HookObjects.currentApplication();
+   Context app;
+   try{app=HookObjects.currentApplication();}
+   catch(RuntimeException unavailable){detach();return;}
    if(app==null){detach();return;}
    new Thread(()->{
     boolean active=false;

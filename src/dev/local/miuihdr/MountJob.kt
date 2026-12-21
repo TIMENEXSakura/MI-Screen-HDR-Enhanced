@@ -124,7 +124,7 @@ internal object MountJob {
     }
     private fun publishLog(context: Context): String {
         val folder = "${Environment.DIRECTORY_DOWNLOADS}/MI-Screen-HDR-Enhanced/logs"
-        val name = "$mode-1.7.1-${SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())}.txt"
+        val name = "$mode-1.7.2-${SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())}.txt"
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)

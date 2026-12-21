@@ -151,7 +151,7 @@ internal fun RecorderSettingsPage() {
                     }
                     RecorderChoice("同步方式", summary, enabled) { open("sync_mode", mode) }
                     if (mode == "advanced") {
-                        RecorderSwitch("MP4 同步标记（实验）", "保留开头的声音和画面。录制结束后，将实测启动时间和校准值写入 MP4。部分播放器会忽略标记，可能出现音画偏差。", s.getBoolean("mp4_edit_list", false), enabled) {
+                        RecorderSwitch("MP4 同步标记（实验）", "按实测起点和校准值分别标记音轨与画面的播放起点。原始内容保留，支持的播放器会跳过开头未对齐的部分。", s.getBoolean("mp4_edit_list", false), enabled) {
                             save("mp4_edit_list", if (it) "on" else "off")
                         }
                         val entries = s.getString("sync_profiles", "").split(",").filter { it.startsWith(if (vulkan) "vulkan." else "gles.") }

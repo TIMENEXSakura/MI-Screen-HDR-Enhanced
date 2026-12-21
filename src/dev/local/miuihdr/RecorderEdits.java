@@ -89,9 +89,9 @@ final class RecorderEdits {
         try{
             if(start==null)return;
             if(!stopped)throw new java.io.IOException("Muxer did not finalize");
-            Mp4Timeline.apply(target.file,start);
-            RecorderHook.editStatus=String.format(Locale.ROOT,"已写入 MP4 同步标记 · 音频起点 %.2f ms · 画面起点 %.2f ms · 校准 %+.2f ms",
-                start.audio()/1000d,start.video()/1000d,start.calibration()/1000d);
+            Mp4Timeline.Result result=Mp4Timeline.apply(target.file,start);
+            RecorderHook.editStatus=String.format(Locale.ROOT,"已写入 MP4 同步标记 · 音频跳过 %.3f ms · 画面跳过 %.3f ms · 校准 %+.2f ms",
+                result.audioMs(),result.videoMs(),start.calibration()/1000d);
         }catch(Throwable failure){
             RecorderHook.editStatus="MP4 标记写入失败，原始音轨未对齐";
             HookRuntime.log("MP4 timeline not applied: "+failure);

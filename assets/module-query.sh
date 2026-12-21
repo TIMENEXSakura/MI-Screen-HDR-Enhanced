@@ -2,6 +2,22 @@
 [ "$(id -u)" = 0 ] && [ -r /data/adb/modules ] || exit 10
 base=/data/adb
 boot=$(cat /proc/sys/kernel/random/boot_id) || exit 11
+# A whitelist edit can restart either service. The boot marker records the
+# original PIDs for diagnostics only. Check the registered HAL's live mapping.
+audio_loaded() {
+    pid=$(dumpsys --pid android.hardware.audio.core.IModule/r_submix) || return 1
+    server=$(pidof audioserver) || return 1
+    case "$pid" in ''|0|*[!0-9]*) return 1;; esac
+    case "$server" in ''|0|*[!0-9]*) return 1;; esac
+    image=$(stat -c '%d:%i' "$dir/lib-submix.so") || return 1
+    dev=${image%:*}
+    ino=${image#*:}
+    # /proc maps uses hexadecimal major:minor, stat returns Linux dev_t.
+    device=$(printf '%02x:%02x' "$(((dev >> 8) & 0xfff))" "$(((dev & 0xff) | ((dev >> 12) & 0xfff00)))")
+    awk -v d="$device" -v i="$ino" '
+        $2~/x/ && $4==d && ($5 "")==(i "") && $NF!="(deleted)" {seen=1}
+        END {exit !seen}' "/proc/$pid/maps"
+}
 query() {
     dir=$1
     slot=$2
@@ -37,14 +53,13 @@ query() {
         state=$(head -n1 "$dir/status")
         case "$state" in
             hal_loaded)
-                pid=$(dumpsys --pid android.hardware.audio.core.IModule/r_submix)
-                ino=$(stat -c %i "$dir/lib-submix.so")
-                if [ -f "$dir/loaded" ] && [ "$(cat "$dir/loaded")" != "$boot $pid $(pidof audioserver)" ]; then
+                if [ -f "$dir/loaded" ] && [ "$(cut -d' ' -f1 "$dir/loaded")" != "$boot" ]; then
                     state=stale
-                fi
-                case "$pid:$ino" in *[!0-9:]*|:*|*:) state=stale;; *)
-                    awk -v i="$ino" '$5==i && $2~/x/{seen=1}END{exit !seen}' "/proc/$pid/maps" || state=stale;;
-                esac;;
+                elif ! audio_loaded; then
+                    # Package startup may overlap a service restart.
+                    sleep 1
+                    audio_loaded || state=stale
+                fi;;
             waiting_for_reboot) state=reboot;;
             mounted) state=waiting;;
             *) state=failed;;

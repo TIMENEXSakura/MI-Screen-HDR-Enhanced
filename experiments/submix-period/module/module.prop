@@ -2,5 +2,5 @@ id=mi_recorder_submix
 name=小米录屏增强 · 内录缓冲周期
 version=2.4
 versionCode=8
-author=Local device build
+author=TIMENEXSakura & Kudryavka
 description=与 1.8.0 应用内的全自动同步和 HDR 录屏配套，动态匹配 ARM64 AIDL 内录周期。缓冲设置影响共用该路径的应用。禁用后重启恢复。

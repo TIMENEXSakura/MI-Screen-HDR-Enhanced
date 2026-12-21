@@ -11,7 +11,7 @@ struct FenceWaitResult { FenceState state; int error; short events; int elapsedM
 // Absolute deadline: signals must not restart the entire timeout. Short waits
 // also let stop/pause cancel promptly without ever reading an unfinished image.
 template<class Cancelled>
-FenceWaitResult waitCaptureFence(int fd,int timeoutMs,Cancelled cancelled) {
+FenceWaitResult waitCaptureFence(int fd,int timeoutMs,Cancelled cancelled,int pollMs=50) {
     using Clock=std::chrono::steady_clock;
     const auto started=Clock::now(), deadline=started+std::chrono::milliseconds(timeoutMs);
     auto result=[&](FenceState state,int error=0,short events=0) {
@@ -21,7 +21,7 @@ FenceWaitResult waitCaptureFence(int fd,int timeoutMs,Cancelled cancelled) {
         if(cancelled()) return result(FenceState::Cancelled);
         auto remaining=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-Clock::now()).count();
         pollfd fence{fd,POLLIN,0};
-        int ready=poll(&fence,1,static_cast<int>(std::clamp<int64_t>(remaining,0,50)));
+        int ready=poll(&fence,1,static_cast<int>(std::clamp<int64_t>(remaining,0,pollMs)));
         if(ready<0) { if(errno==EINTR)continue; return result(FenceState::Failed,errno); }
         if(ready>0) {
             if(fence.revents&(POLLERR|POLLHUP|POLLNVAL))return result(FenceState::Failed,(fence.revents&POLLNVAL)?EBADF:EIO,fence.revents);

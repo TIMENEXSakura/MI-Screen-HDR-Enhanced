@@ -8,7 +8,7 @@ import java.util.*;
 
 /** Native Xiaomi rows and dropdowns, sharing confirmed settings with the manager. */
 final class RecorderPreferences {
-    private record Rows(Object status,Object renderer,Object system,Object inputWait,Object policy,Object sync,Object efficient){}
+    private record Rows(Object status,Object renderer,Object system,Object inputWait,Object policy,Object sync,Object efficient,Object fixed){}
     private static final Map<Object,Rows> rows=Collections.synchronizedMap(new WeakHashMap<>());
     private static Class<?> preference,list,change;
     private static Method title,summary,entries,values,value,listen,add,screen;
@@ -39,11 +39,13 @@ final class RecorderPreferences {
             Context context=(Context)getContext.invoke(root);
             RecorderCommunication.ping();
             Object group=categoryConstructor.newInstance(context,null);key.set(group,"mi_hdr_recorder_group");title.invoke(group,"录屏增强");add.invoke(root,group);
-            Object renderer=newList(context,"backend","录屏模式",new String[]{"OpenGL ES（小米原生）","Vulkan（实验）"},new String[]{"gles","vulkan"});
+            Object renderer=newList(context,"backend","录屏模式",new String[]{"OpenGL ES","Vulkan（实验）"},new String[]{"gles","vulkan"});
             bind(loader,context,renderer,"backend");add.invoke(group,renderer);
             String[] labels={"开启","关闭"},keys={"on","off"};
             Object sync=newList(context,"audio_sync","音画同步",new String[]{"普通","高级校准","极限模式","关闭"},new String[]{"on","advanced","extreme","off"});
             bind(loader,context,sync,"audio_sync");add.invoke(group,sync);
+            Object fixed=newList(context,"fixed_fps","固定帧率",labels,keys);
+            bind(loader,context,fixed,"fixed_fps");add.invoke(group,fixed);
             Object efficient=newList(context,"efficient_video","降低 CPU 占用",labels,keys);
             bind(loader,context,efficient,"efficient_video");add.invoke(group,efficient);
             Object system=newList(context,"system","系统合成方式",new String[]{"系统默认","OpenGL ES","Vulkan"},new String[]{"default","gles","vulkan"});
@@ -54,7 +56,7 @@ final class RecorderPreferences {
             bind(loader,context,wait,"timeout_ms");add.invoke(special,wait);
             Object policy=newList(context,"timeout_fatal","画面等待超时",new String[]{"跳过超时帧，继续录屏（默认）","停止录屏"},new String[]{"continue","stop"});
             bind(loader,context,policy,"timeout_fatal");add.invoke(special,policy);
-            rows.put(call.thisObject,new Rows(status,renderer,system,wait,policy,sync,efficient));refresh();
+            rows.put(call.thisObject,new Rows(status,renderer,system,wait,policy,sync,efficient,fixed));refresh();
         }});
         HookRuntime.add(destroy,new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call call){rows.remove(call.thisObject);}});
         HookRuntime.add(resume,new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call call){refresh();RecorderCommunication.ping();}});
@@ -74,7 +76,7 @@ final class RecorderPreferences {
                 Bundle request=new Bundle();
                 switch(option){
                     case "audio_sync"->{request.putBoolean("audio_sync",!mode.equals("off"));request.putBoolean("extreme_sync",mode.equals("extreme"));request.putBoolean("advanced_sync",mode.equals("advanced"));}
-                    case "efficient_video"->request.putBoolean(option,mode.equals("on"));
+                    case "efficient_video","fixed_fps"->request.putBoolean(option,mode.equals("on"));
                     case "timeout_ms"->request.putInt(option,Integer.parseInt(mode));
                     case "timeout_fatal"->request.putBoolean(option,mode.equals("stop"));
                     default->request.putString(option,mode);
@@ -94,7 +96,9 @@ final class RecorderPreferences {
             summary.invoke(r.renderer,RecorderOptions.label(s.getString("backend","gles"))+"，下次录屏时生效");
             boolean advanced=s.getBoolean("advanced_sync"),extreme=s.getBoolean("extreme_sync");
             value.invoke(r.sync,s.getBoolean("audio_sync",true)?(advanced?"advanced":extreme?"extreme":"on"):"off");
-            summary.invoke(r.sync,s.getBoolean("audio_sync",true)?(advanced?"高级校准，使用已保存的校准值":extreme?"极限模式，实时校正":"普通模式，仅用于系统声音"):"关闭");
+            summary.invoke(r.sync,s.getBoolean("audio_sync",true)?(advanced?"高级校准，使用已保存的校准值":extreme?"极限模式，实时校正":"普通模式，支持系统声音或单独麦克风"):"关闭");
+            value.invoke(r.fixed,s.getBoolean("fixed_fps",true)?"on":"off");
+            summary.invoke(r.fixed,s.getBoolean("fixed_fps",true)?"持续按设定帧率编码，静止或缺帧时重复上一帧":"跟随画面更新");
             value.invoke(r.efficient,s.getBoolean("efficient_video",true)?"on":"off");
             summary.invoke(r.efficient,s.getBoolean("efficient_video",true)?"已开启，等待下一帧时减少 CPU 唤醒次数":"关闭");
             value.invoke(r.system,s.getString("selected","default"));

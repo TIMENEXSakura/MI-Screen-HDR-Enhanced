@@ -5,8 +5,10 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
-using ImagePtr = std::unique_ptr<AImage, decltype(&AImage_delete)>;
-inline ImagePtr imagePtr(AImage* p = nullptr) { return ImagePtr(p, AImage_delete); }
+// Static scenes reuse the most recent acquired image. Keep it out of
+// the producer pool until BOTH the cadence loop and all GPU slots let go.
+using ImagePtr = std::shared_ptr<AImage>;
+inline ImagePtr imagePtr(AImage* p = nullptr) { return p ? ImagePtr(p, AImage_delete) : ImagePtr{}; }
 inline void require(bool ok, const std::string& message) { if (!ok) throw std::runtime_error(message); }
 #include <android/data_space.h>
 inline int colorSource(AImage* image) {

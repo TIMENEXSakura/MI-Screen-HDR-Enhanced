@@ -84,7 +84,7 @@ internal fun RecorderSettingsPage() {
                                 putBoolean("advanced_sync", selected == "advanced")
                                 putBoolean("extreme_sync", selected == "extreme")
                             }
-                            "keep_hdr", "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
+                            "keep_hdr", "fixed_fps", "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
                             else -> putString(option, selected)
                         }
                     })
@@ -109,6 +109,9 @@ internal fun RecorderSettingsPage() {
             RecorderSection("常规") {
                 RecorderChoice("录屏模式", RecorderOptions.label(s.getString("backend", "gles")), enabled) {
                     open("backend", s.getString("backend", "gles"))
+                }
+                RecorderSwitch("固定帧率", "按系统录屏选择的帧率持续编码。缺帧或静止时重复上一帧，功耗会增加。", s.getBoolean("fixed_fps", true), enabled) {
+                    save("fixed_fps", if (it) "on" else "off")
                 }
                 RecorderSwitch("音画同步", "自动对齐系统声音或单独麦克风，缩短单次读取。混录沿用系统设置。", s.getBoolean("audio_sync", true), enabled) {
                     save("audio_sync", if (it) "on" else "off")

@@ -26,6 +26,7 @@ public class RecorderColdStartTest {
  static class Ambiguous {static Context x(){return App.instance;}static Context y(){return App.instance;}}
  static class Owner {private Context c;Owner(Context value){c=value;}}
  public static void main(String[] args)throws Exception{
+  require(RecorderOptions.defaultOn("fixed_fps"),"fixed cadence default");
   MockContext c=new MockContext();c.reply=values("vulkan",5000,true,1);
   require("auto".equals(RecorderOptions.pick(RecorderOptions.TRANSFER,"wrong"))&&"auto".equals(RecorderOptions.pick(RecorderOptions.CODEC,"av1")),"invalid selection");
   require("高通".equals(RecorderOptions.vendor("c2.qti.hevc.encoder.hdr"))&&"高通".equals(RecorderOptions.vendor("OMX.qcom.video.encoder.hevc")),"Qualcomm names");
@@ -44,8 +45,9 @@ public class RecorderColdStartTest {
   require(!a.getBoolean("extreme_sync",true)&&!a.getBoolean("advanced_sync",true),"never enable extra modes on upgrade");
   require(!a.getBoolean("keep_hdr",true)&&a.getInt(RecorderOptions.HS)==20,"HDR off on upgrade");
   require(RecorderOptions.ratio(9)==20&&RecorderOptions.ratio(81)==20&&RecorderOptions.ratio(10)==10&&RecorderOptions.ratio(80)==80,"HS bounds");
-  c.failure=null;c.reply=values("gles",1000,false,2);c.reply.putBoolean("keep_hdr",true);c.reply.putInt(RecorderOptions.HS,37);c.reply.putString(RecorderOptions.CODEC,"sw:av1:c2.android.av1.encoder");c.reply.putString(RecorderOptions.TRANSFER,"hlg");c.reply.putString(RecorderOptions.SDR_CODEC,"hw:avc:c2.qti.avc.encoder");c.reply.putBoolean("audio_sync",false);c.reply.putBoolean("efficient_video",true);a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&c.current().writes==2,"latest authoritative selection");
+  c.failure=null;c.reply=values("gles",1000,false,2);c.reply.putBoolean("fixed_fps",false);c.reply.putBoolean("keep_hdr",true);c.reply.putInt(RecorderOptions.HS,37);c.reply.putString(RecorderOptions.CODEC,"sw:av1:c2.android.av1.encoder");c.reply.putString(RecorderOptions.TRANSFER,"hlg");c.reply.putString(RecorderOptions.SDR_CODEC,"hw:avc:c2.qti.avc.encoder");c.reply.putBoolean("audio_sync",false);c.reply.putBoolean("efficient_video",true);a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&c.current().writes==2,"latest authoritative selection");
   c.failure=new SecurityException("provider blocked");a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&a.getInt("timeout_ms")==1000,"never invent vk");
+  require(!a.getBoolean("fixed_fps",true),"variable rate opt-out survives cold start");
   require(!a.getBoolean("audio_sync",true)&&a.getBoolean("efficient_video"),"explicit audio opt-out survives cold start");
   require("sw:av1:c2.android.av1.encoder".equals(a.getString(RecorderOptions.CODEC))&&"hlg".equals(a.getString(RecorderOptions.TRANSFER))&&"hw:avc:c2.qti.avc.encoder".equals(a.getString(RecorderOptions.SDR_CODEC))&&a.getBoolean("keep_hdr")&&a.getInt(RecorderOptions.HS)==37,"offline HDR selection");
   c.current().m.put("wait_ms",42);require(RecorderCommunication.recordingOptions(c)==null,"corrupt cache");

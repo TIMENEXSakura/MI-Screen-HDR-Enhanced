@@ -55,7 +55,7 @@ final class RecorderHook {
         synchronized String stats() {return closed?"{}":NativeBridge.stats(handle);}
         synchronized void close() {
             if(closed)return;closed=true;
-            if(!hdr.isEmpty())try{report(new JSONObject(NativeBridge.stats(handle)));}catch(Exception ignored){}
+            try{detail=NativeBridge.stats(handle);report(new JSONObject(detail));}catch(Exception ignored){}
             long closing=handle;handle=0;NativeBridge.requestStop(closing);
             // Xiaomi stops its encoder drain loop before releasing its renderer.
             // Return to that cleanup promptly so codec.stop can unblock the WSI.
@@ -145,21 +145,23 @@ final class RecorderHook {
                 advanced=audioSync&&options.getBoolean("advanced_sync",false);
                 extreme=audioSync&&!advanced&&options.getBoolean("extreme_sync",false);
                 long ready=RecorderHdr.take((Surface)c.args[0]);
-                if(!advanced&&!vk&&ready==0)return;
+                boolean fixed=options.getBoolean("fixed_fps",true);
+                if(!advanced&&!vk&&!fixed&&ready==0)return;
                 int rate=0;
                 if(advanced||ready==0)try{rate=(Integer)fps.invoke(settings.get(recorder));}
-                catch(Throwable e){if(ready==0){if(vk)throw e;return;}}
+                catch(Throwable e){if(ready==0){if(vk||fixed)throw e;return;}}
                 if(advanced){
                     try{
                         syncKey=SyncRoute.key(app,vk?"vulkan":"gles",rate,width.getInt(c.thisObject),height.getInt(c.thisObject));
                         syncProfiles=options.getString(SyncFit.TABLE,"");
                     }catch(Exception ignored){syncKey="";}
                 }
-                if(!vk&&ready==0)return;
-                long handle=ready!=0?ready:NativeBridge.create((Surface)c.args[0],width.getInt(c.thisObject),height.getInt(c.thisObject),rate,true);
+                if(!vk&&!fixed&&ready==0)return;
+                long handle=ready!=0?ready:NativeBridge.create((Surface)c.args[0],width.getInt(c.thisObject),height.getInt(c.thisObject),rate,vk);
                 try {
                     NativeBridge.setInputWait(handle,options.getInt("timeout_ms",2000),options.getBoolean("timeout_fatal",false));
                     NativeBridge.configure(handle,false,0);
+                    NativeBridge.setFixedRate(handle,fixed);
                     Session session=new Session(handle,NativeBridge.inputSurface(handle),recorder);
                     session.backend=vk?"vulkan":"gles";
                     if(ready!=0){
@@ -169,9 +171,9 @@ final class RecorderHook {
                     sessions.put(c.thisObject,session); input.set(c.thisObject,session.input);
                 }catch(Throwable e){NativeBridge.stop(handle);throw e;}
                 c.setResult(null);phase="prepared";actual=vk?"vulkan":"gles";detail=ready!=0?hdrStatus:options.getBoolean("settings_cached",false)
-                    ?"Vulkan 已就绪。暂时无法读取最新设置，已沿用上次的配置。":"Vulkan 已就绪";
+                    ?"录屏已就绪，暂时沿用上次的配置。":fixed?"固定帧率已就绪":"Vulkan 已就绪";
             }catch(Throwable e){
-                phase="error";actual="idle";detail=e.toString();HookRuntime.log("Vulkan initialization failed: "+e);
+                phase="error";actual="idle";detail=e.toString();HookRuntime.log("Recorder initialization failed: "+e);
                 c.setThrowable(new IllegalStateException("无法启动所选录屏模式，请检查录屏设置",e));notifyError(detail);
             }
         }});

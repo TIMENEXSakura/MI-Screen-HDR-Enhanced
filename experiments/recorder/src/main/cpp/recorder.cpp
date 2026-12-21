@@ -1,5 +1,6 @@
 #include "graphics.h"
 #include "frame_gate.h"
+#include "fixed_cadence.h"
 #include "fence_wait.h"
 #include "capture_frame.h"
 #include <android/native_window_jni.h>
@@ -42,7 +43,11 @@ class Engine {
     int64_t baseTimestamp=0, firstTimestamp=0, firstCaptureUs=0;
     std::string error, driver;
     uint64_t acquired=0, rendered=0, rateLimited=0, badTimestamps=0;
-    uint64_t fenceTimeouts=0;
+    uint64_t fenceTimeouts=0, repeated=0, missed=0, generation=0;
+    bool fixedRate=false;
+    static int64_t nowNs(){
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count();
+    }
     int fenceTimeoutMs=2000;
     bool fatalTimeout=false;
     std::string warning;
@@ -64,8 +69,54 @@ class Engine {
             renderer->init(encoder,width,height);
             { std::lock_guard<std::mutex> lock(mutex); driver=renderer->description; initialized=true; wake.notify_all(); }
             FrameGate gate(fps);
+            FixedCadence cadence(fps);
+            ImagePtr held;
+            int heldColor=0;
+            uint64_t epoch=0;
+            bool fixed=false;
+            int64_t previousInput=0;
+            auto submit=[&](ImagePtr image,int encoding,int64_t pts,bool duplicate){
+                {std::lock_guard<std::mutex> lock(mutex);
+                 if(quitting||!active||epoch!=generation)return;}
+                auto start=Clock::now();
+                renderer->render(std::move(image),pts);
+                double ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
+                std::lock_guard<std::mutex> lock(mutex);
+                rendered++;if(duplicate)repeated++;
+                source=encoding;if(encoding>=1&&encoding<=3)hdrFrames++;
+                totalMs+=ms;maxMs=std::max(maxMs,ms);
+            };
+            auto repeat=[&](){
+                if(held)submit(held,heldColor,cadence.take(),true);
+            };
             while(true) {
-                { std::unique_lock<std::mutex> lock(mutex); wake.wait(lock,[&]{return quitting||available;}); if(quitting) break; available=false; }
+                {
+                    std::unique_lock<std::mutex> lock(mutex);
+                    if(epoch!=generation){
+                        epoch=generation;held.reset();previousInput=0;gate.reset();
+                    }
+                    fixed=fixedRate&&active;
+                    if(fixed&&held){
+                        // A steady deadline drives the encoder even when the screen
+                        // stops producing callbacks. Never sleep relative to render time.
+                        auto due=Clock::time_point(std::chrono::nanoseconds(cadence.deadline()));
+                        wake.wait_until(lock,due,[&]{return quitting||generation!=epoch;});
+                    }else wake.wait(lock,[&]{return quitting||available||generation!=epoch;});
+                    if(quitting)break;
+                    if(generation!=epoch)continue;
+                    available=false;
+                }
+                if(held){
+                    const auto now=nowNs();
+                    auto lost=cadence.recover(now);
+                    if(lost){
+                        std::lock_guard<std::mutex> lock(mutex);
+                        missed+=lost;warning="Encoder fell behind fixed cadence";
+                    }
+                    // Give a new capture its own current slot after a scheduling
+                    // stall. Do not compress the wall-clock gap into one frame.
+                    for(auto n=cadence.backlog(now);n>0;--n)repeat();
+                }
                 // Acquire each image/fence pair separately. Some implementations
                 // of acquireLatestImageAsync reuse the newest fd while releasing
                 // older images; never rely on that path for fence ownership.
@@ -76,15 +127,20 @@ class Engine {
                     require(result==AMEDIA_OK&&raw,"Cannot acquire capture image: "+std::to_string(result));
                     return PendingImage{raw,fence};
                 },6);
-                if(!pending)continue;
+                if(!pending){repeat();continue;}
                 // A bounded drain may leave queued input; probe it once more even
                 // if the producer has stopped sending onImageAvailable callbacks.
-                {std::lock_guard<std::mutex> lock(mutex);available=true;}
+                if(!fixed){std::lock_guard<std::mutex> lock(mutex);available=true;}
                 const int fence=pending.fence;
                 if(fence>=0) {
                     int limit;bool fatal;
                     {std::lock_guard<std::mutex> lock(mutex);limit=fenceTimeoutMs;fatal=fatalTimeout;}
-                    auto waited=waitCaptureFence(fence,limit,[&]{std::lock_guard<std::mutex> lock(mutex);return quitting||!active;});
+                    auto waited=waitCaptureFence(fence,limit,[&]{
+                        {std::lock_guard<std::mutex> lock(mutex);if(quitting||!active||generation!=epoch)return true;}
+                        // Never read pixels while their producer is still writing.
+                        if(held&&nowNs()>=cadence.deadline()+1'000'000'000LL/fps)repeat();
+                        return false;
+                    },held?std::max(1,500/fps):50);
                     if(waited.state==FenceState::Cancelled)continue;
                     if(waited.state==FenceState::TimedOut) {
                         uint64_t count;
@@ -100,12 +156,14 @@ class Engine {
                 require(AImage_getTimestamp(image.get(),&timestamp)==AMEDIA_OK,"Missing capture timestamp");
                 int64_t outputTimestamp=timestamp;
                 { std::lock_guard<std::mutex> lock(mutex);
-                  if(!active) continue;
+                  if(!active||generation!=epoch) continue;
                   if(baseTimestamp>0) { if(firstTimestamp==0) firstTimestamp=timestamp; outputTimestamp=baseTimestamp+timestamp-firstTimestamp; }
                 }
-                FrameGate::Result decision=gate.accept(timestamp);
+                FrameGate::Result decision=fixed?
+                    (timestamp>previousInput?FrameGate::Accepted:FrameGate::Invalid):gate.accept(timestamp);
                 { std::lock_guard<std::mutex> lock(mutex); acquired++; if(decision==FrameGate::RateLimited) rateLimited++; if(decision==FrameGate::Invalid) badTimestamps++; }
-                if(decision!=FrameGate::Accepted) continue;
+                if(decision!=FrameGate::Accepted){repeat();continue;}
+                previousInput=timestamp;
                 // Capture the first accepted frame, not the time the encoder was configured.
                 if(!firstCaptureUs) {
                     timespec boot{};clock_gettime(CLOCK_BOOTTIME,&boot);
@@ -117,9 +175,12 @@ class Engine {
                 int encoding=hs?colorSource(image.get()):0;
                 require((hs&&(desc.format==AHARDWAREBUFFER_FORMAT_R10G10B10A2_UNORM||desc.format==AHARDWAREBUFFER_FORMAT_R16G16B16A16_FLOAT))||desc.format==AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM || desc.format==AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM,"Unsupported capture buffer format");
                 AImageCropRect crop{}; require(AImage_getCropRect(image.get(),&crop)==AMEDIA_OK && crop.left>=0 && crop.top>=0 && crop.right>crop.left && crop.bottom>crop.top && crop.right<=static_cast<int32_t>(desc.width) && crop.bottom<=static_cast<int32_t>(desc.height),"Invalid capture crop");
-                auto start=Clock::now(); renderer->render(std::move(image),outputTimestamp);
-                double ms=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
-                { std::lock_guard<std::mutex> lock(mutex); rendered++; source=encoding; if(encoding>=1&&encoding<=3)hdrFrames++; totalMs+=ms; maxMs=std::max(maxMs,ms); }
+                if(fixed){
+                    if(!held)cadence.begin(nowNs(),outputTimestamp);
+                    held=image;heldColor=encoding;
+                    outputTimestamp=cadence.take();
+                }
+                submit(std::move(image),encoding,outputTimestamp,false);
             }
             renderer->finish();
         } catch(const std::exception& e) {
@@ -146,8 +207,15 @@ public:
     }
     ANativeWindow* window() const { return input; }
     void configure(bool enabled,int64_t base) {
-        std::lock_guard<std::mutex> lock(mutex); active=enabled;
+        std::lock_guard<std::mutex> lock(mutex);
+        if(active!=enabled||(base>0&&baseTimestamp!=base))++generation;
+        active=enabled;
         if(base>0 && baseTimestamp!=base) { baseTimestamp=base; firstTimestamp=0; }
+        wake.notify_all();
+    }
+    void setFixedRate(bool fixed){
+        std::lock_guard<std::mutex> lock(mutex);
+        fixedRate=fixed;++generation;wake.notify_all();
     }
     void setInputWait(int milliseconds,bool fatal) {
         require(milliseconds==500||milliseconds==1000||milliseconds==2000||milliseconds==5000||milliseconds==10000,"Invalid frame wait duration");
@@ -163,6 +231,7 @@ public:
         std::ostringstream out;
         out<<"{\"backend\":"<<jsonString(vulkan?"vulkan":"gles")<<",\"driver\":"<<jsonString(driver)
            <<",\"hs\":"<<hs<<",\"source\":"<<source<<",\"hdr_frames\":"<<hdrFrames
+           <<",\"fixed_fps\":"<<(fixedRate?fps:0)<<",\"repeated\":"<<repeated<<",\"missed\":"<<missed
            <<",\"acquired\":"<<acquired<<",\"first_capture_us\":"<<firstCaptureUs<<",\"submitted\":"<<rendered<<",\"rate_limited\":"<<rateLimited
            <<",\"invalid_timestamps\":"<<badTimestamps<<",\"submit_and_wait_ms_mean\":"<<(rendered?totalMs/rendered:0)
            <<",\"submit_and_wait_ms_max\":"<<maxMs<<",\"fence_timeouts\":"<<fenceTimeouts<<",\"fence_timeout_ms\":"<<fenceTimeoutMs
@@ -210,4 +279,8 @@ extern "C" JNIEXPORT void JNICALL Java_dev_local_recorderlab_NativeBridge_reques
 extern "C" JNIEXPORT void JNICALL Java_dev_local_recorderlab_NativeBridge_setInputWait(JNIEnv* env,jclass,jlong handle,jint milliseconds,jboolean fatal) {
     try {require(handle!=0,"No capture engine");reinterpret_cast<Engine*>(handle)->setInputWait(milliseconds,fatal);}
     catch(const std::exception& e){fail(env,e.what());}
+}
+
+extern "C" JNIEXPORT void JNICALL Java_dev_local_recorderlab_NativeBridge_setFixedRate(JNIEnv*,jclass,jlong handle,jboolean fixed) {
+    if(handle) reinterpret_cast<Engine*>(handle)->setFixedRate(fixed);
 }

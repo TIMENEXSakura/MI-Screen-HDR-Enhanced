@@ -149,6 +149,9 @@ public:
         // A delayed encoder may hold us in acquire/present. Return the
         // previous camera-independent display buffer before that wait.
         Frame& prev=frames[(frame+1)%2];
+        // The previous submission must have returned foreign ownership
+        // before the same held capture is imported for a repeated slot.
+        if(prev.submitted&&prev.input==input)wait(prev);
         if(prev.submitted&&vkGetFenceStatus(device,prev.fence)==VK_SUCCESS){
             prev.submitted=false;
             prev.input.reset();

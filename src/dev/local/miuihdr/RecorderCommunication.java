@@ -150,8 +150,12 @@ final class RecorderCommunication {
         };
     }
     static String timeoutSummary(Bundle s) {
-        try {long count=new JSONObject(s.getString("recorder_detail","")).optLong("fence_timeouts");
-            return count>0?"本次录屏有 "+count+" 帧等待超时":"";
+        try {
+            JSONObject stats=new JSONObject(s.getString("recorder_detail",""));
+            long count=stats.optLong("fence_timeouts"),fps=stats.optLong("fixed_fps");
+            String line=fps>0?"固定 "+fps+" FPS · 已提交 "+stats.optLong("submitted")+" 帧，其中重复 "+stats.optLong("repeated")+" 帧":"";
+            if(stats.optLong("missed")>0)line+=" · 编码过载，缺 "+stats.optLong("missed")+" 帧";
+            return count>0?line+"  等待超时 "+count+" 帧":line;
         }catch(Exception ignored){return "";}
     }
     static String summary() {

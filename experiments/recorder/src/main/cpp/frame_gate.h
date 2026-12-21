@@ -7,6 +7,7 @@ class FrameGate {
     int64_t next=0, previous=0;
 public:
     explicit FrameGate(int fps):period(1'000'000'000LL/fps), early(std::min<int64_t>(4'000'000, period*2/5)) {}
+    void reset(){next=previous=0;}
     enum Result { Accepted, RateLimited, Invalid };
     Result accept(int64_t timestamp) {
         if(timestamp<=0 || timestamp<=previous) return Invalid;

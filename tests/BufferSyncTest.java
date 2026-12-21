@@ -42,6 +42,9 @@ public final class BufferSyncTest {
         data=SyncFit.store(SyncFit.store(data,play,19000,7),mic,-4000);
         check(SyncFit.setting(data,play)==12000&&SyncFit.setting(data,mic)==-4000,"wrong source");
         check(SyncFit.setting(data,SyncFit.captureKey(route,true,4096))==Integer.MIN_VALUE,"wrong capacity");
+        String stereo=SyncFit.captureKey(route,false,3584,2);
+        check(!play.equals(stereo)&&SyncFit.setting(data,stereo)==Integer.MIN_VALUE,"stereo isolation");
+        check(SyncFit.setting(SyncFit.store(data,stereo,1800),stereo)==1800,"stereo profile");
         check(!SyncFit.keyOk(route+".m0")&&!SyncFit.keyOk(play+".m123"),"invalid key");
         CaptureClock c=new CaptureClock(44100,3584,true);
         for(int n=1;n<=6;n++){
@@ -76,7 +79,29 @@ public final class BufferSyncTest {
         SyncFit.Estimate e=SyncFit.measure(video,audio,0);
         check(e.count()==10&&e.residual()==4350,"ten pairs, no buffer subtraction");
     }
+    static void stereo(){
+        for(int n:new int[]{256,512,1024}){
+            PcmFifo queue=new PcmFifo(5116);
+            java.nio.ByteBuffer samples=java.nio.ByteBuffer.allocate(4*n);
+            java.nio.ByteBuffer packet=java.nio.ByteBuffer.allocate(4096);
+            int first=0,read=0;
+            for(int i=0;i<64;i++){
+                samples.clear();
+                for(int j=0;j<n;j++,first++)samples.putShort((short)first).putShort((short)~first);
+                queue.append(samples.array(),samples.capacity());
+                if(queue.size()<4096)continue;
+                packet.clear();queue.copy(packet,4096);queue.discard(4096);packet.flip();
+                for(int j=0;j<1024;j++,read++){
+                    check(packet.getShort()==(short)read,"left interleaving");
+                    check(packet.getShort()==(short)~read,"right interleaving");
+                }
+            }
+            check(read==first&&read==64*n&&queue.size()==0,"stereo duration");
+        }
+        System.out.println("PASS stereo L/R isolation, interleaved FIFO wrap and time accounting at 256/512/1024 frames");
+    }
     public static void main(String[] args){
+        stereo();
         buffers();profiles();drift(1);drift(-1);markers();
         System.out.println("PASS 512-frame reads, stall recovery policy, mic and playback profiles, +/-100 ppm over 90 minutes, 10 raw VFR marker pairs");
     }

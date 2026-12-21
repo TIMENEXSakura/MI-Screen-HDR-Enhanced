@@ -10,8 +10,9 @@ public class GlobalBufferTest {
     public static void main(String[] args){
         var app=new RecorderColdStartTest.MockContext();
         check(RecorderSettings.read(app),0,512);
+        if(!RecorderSettings.read(app).getBoolean("stereo_playback"))throw new AssertionError("stereo default");
         Bundle settings=new Bundle();
-        settings.putInt(CAP,4096); settings.putInt(READ,256);
+        settings.putBoolean("stereo_playback",false);settings.putInt(CAP,4096); settings.putInt(READ,256);
         check(RecorderSettings.write(app,settings),4096,256);
         for(String backend:new String[]{"vulkan","gles"})for(boolean sync:new boolean[]{true,false}){
             Bundle next=new Bundle();
@@ -19,6 +20,7 @@ public class GlobalBufferTest {
             next.putBoolean("fixed_fps",!sync); next.putBoolean("advanced_sync",sync);
             next.putBoolean("clear_sync",true);
             check(RecorderSettings.write(app,next),4096,256);
+            if(RecorderSettings.read(app).getBoolean("stereo_playback"))throw new AssertionError("mono selection");
         }
         for(int n:new int[]{-5,255,44101,8192}){
             Bundle bad=new Bundle();

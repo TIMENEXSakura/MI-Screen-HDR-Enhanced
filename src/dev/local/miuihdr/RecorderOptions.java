@@ -2,7 +2,7 @@ package dev.local.miuihdr;
 
 /** Shared values for both settings surfaces. Protocol keys stay stable. */
 final class RecorderOptions {
-    static final java.util.List<String> SWITCHES=java.util.List.of("audio_sync","efficient_video","extreme_sync","advanced_sync","keep_hdr","fixed_fps");
+    static final java.util.List<String> SWITCHES=java.util.List.of("audio_sync","efficient_video","extreme_sync","advanced_sync","keep_hdr","fixed_fps","stereo_playback");
     static final String CODEC="hdr_codec";
     static final java.util.List<String> CODECS=java.util.List.of("auto","hevc","av1","avc","vvc");
     static final String SDR_CODEC="sdr_codec", TRANSFER="hdr_transfer";
@@ -34,7 +34,7 @@ final class RecorderOptions {
     static final String HS="hs_ratio_tenths";
     static final int DEFAULT_HS=20;
     static int ratio(int value){return value>=10&&value<=80?value:DEFAULT_HS;}
-    static boolean defaultOn(String key){return "fixed_fps".equals(key)||"audio_sync".equals(key)||"efficient_video".equals(key);}
+    static boolean defaultOn(String key){return "stereo_playback".equals(key)||"fixed_fps".equals(key)||"audio_sync".equals(key)||"efficient_video".equals(key);}
     static String label(String value) {
         return switch(value) {
             case "gles" -> "OpenGL ES";

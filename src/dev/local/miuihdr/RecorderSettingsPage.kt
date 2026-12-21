@@ -90,7 +90,7 @@ internal fun RecorderSettingsPage() {
                                 putBoolean("advanced_sync", selected == "advanced")
                                 putBoolean("extreme_sync", selected == "extreme")
                             }
-                            "keep_hdr", "fixed_fps", "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
+                            "keep_hdr", "fixed_fps", "stereo_playback", "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
                             else -> putString(option, selected)
                         }
                     })
@@ -124,6 +124,9 @@ internal fun RecorderSettingsPage() {
                     s.getInt(AudioBufferPolicy.BUFFER, AudioBufferPolicy.AUTO),
                     s.getInt(AudioBufferPolicy.BLOCK, AudioBufferPolicy.READ)), enabled) {
                     dialog = AudioBufferPolicy.BUFFER
+                }
+                RecorderSwitch("内录双声道", "单独录制系统声音时保留左右声道。关闭后录制单声道。麦克风和混录沿用系统声道。", s.getBoolean("stereo_playback", true), enabled) {
+                    save("stereo_playback", if (it) "on" else "off")
                 }
                 RecorderSwitch("音画同步", "自动对齐系统声音或单独麦克风。混录沿用系统同步方式。", s.getBoolean("audio_sync", true), enabled) {
                     save("audio_sync", if (it) "on" else "off")
@@ -386,7 +389,7 @@ private fun GlobalBufferDialog(settings: Bundle, enabled: Boolean, cancel: () ->
             }
             Text(when (mode) {
                 AudioBufferPolicy.AUTO -> "从系统默认容量开始。遇到读取阻塞时，后续录制可增加缓冲。"
-                AudioBufferPolicy.MINIMUM -> "按系统允许的最小容量申请。设备繁忙时可能出现断音。"
+                AudioBufferPolicy.MINIMUM -> "按实际声道数申请最小容量。系统可能调高，录屏状态显示申请值和实际值。"
                 else -> "系统可能按硬件下限调高容量。实际值请看录屏状态。"
             }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             HorizontalDivider()

@@ -14,6 +14,7 @@ final class RecorderDex extends ScreenshotDex {
     private final List<Node> nodes=new ArrayList<>();
     private static final class Node {
         final Hit h;
+        Hit permissionFlag;
         final List<Hit> calls=new ArrayList<>(),reads=new ArrayList<>(),writes=new ArrayList<>();
         final Set<Hit> playbackFields=new HashSet<>();
         final Set<String> strings=new HashSet<>();
@@ -51,11 +52,15 @@ final class RecorderDex extends ScreenshotDex {
         boolean thread=sig.equals("()V")&&r.str(r.i(m+4)).equals("run");
         if(!full&&!thread&&!sig.equals("(J)V")&&!sig.equals("(Z)V"))return;
         Node n=new Node(new Hit(owner,r.str(r.i(m+4)),sig));
-        Hit last=null;int built=-1;boolean playback=false;
+        Hit last=null,lastFlag=null;int built=-1;boolean playback=false;
         for(int p=code+16,end=p+2*r.i(code+12);p<end;){
             int op=r.b[p]&255;
             if(op==0&&r.b[p+1]!=0)break;
-            if(op==0x1a||op==0x1b)n.strings.add(r.str(op==0x1a?r.u(p+2):r.i(p+2)));
+            if(op==0x1a||op==0x1b){
+                String value=r.str(op==0x1a?r.u(p+2):r.i(p+2));
+                n.strings.add(value);
+                if("android.permission.RECORD_AUDIO".equals(value))n.permissionFlag=lastFlag;
+            }
             if(op==0x0c&&last!=null&&last.owner().equals("Landroid/media/AudioRecord$Builder;")
                     &&last.name().equals("build")&&playback)built=r.b[p+1]&255;
             if((op>=0x6e&&op<=0x72)||(op>=0x74&&op<=0x78)){
@@ -68,6 +73,7 @@ final class RecorderDex extends ScreenshotDex {
             if(op>=0x52&&op<=0x5f){
                 int f=r.i(84)+8*r.u(p+2);
                 Hit field=new Hit(r.type(r.u(f)),r.str(r.i(f+4)),r.type(r.u(f+2)));
+                if(op==0x55)lastFlag=field;
                 if(op<=0x58)n.reads.add(field);
                 else{
                     n.writes.add(field);
@@ -185,6 +191,21 @@ final class RecorderDex extends ScreenshotDex {
         for(String role:new String[]{"audioRunning","audioMux","audioCodec","audioPts","playbackInput","otherInput"})unique(role,null);
         for(Hit f:drain.reads)if(f.proto().equals("Landroid/media/MediaCodec$BufferInfo;"))add("audioInfo",f);
         for(Hit f:start.writes)if(f.proto().equals("I"))add("audioBlock",f);
+        // Only change playback channels if both the microphone branch
+        // and the matching AAC initializer are identified on this build.
+        if(init.permissionFlag!=null&&init.calls("Landroid/content/Context;","checkSelfPermission")
+            &&init.calls(RECORD,"<init>")&&init.permissionFlag.proto().equals("Z")){
+            for(Node n:nodes){
+                if(n.h.equals(unique("audioLoop",null))&&n.reads.contains(init.permissionFlag))
+                    add("micEnabled",init.permissionFlag);
+                if(n.h.owner().equals(audio)&&n.h.proto().equals("(I)V")&&init.calls.contains(n.h)
+                        &&n.calls("Landroid/media/MediaFormat;","createAudioFormat")
+                        &&n.calls(CODEC,"configure")&&n.strings.contains("audio/mp4a-latm")
+                        &&n.strings.contains("channel-mask")&&n.strings.contains("max-input-size"))
+                    for(Hit field:n.writes)if(field.proto().equals("I")&&submit.reads.contains(field))
+                        add("aacChannels",n.h);
+            }
+        }
         Hit info=unique("audioInfo",null);
         for(Node n:nodes){
             if(n.h.proto().equals("(I)V")&&drain.calls.contains(n.h)&&n.reads.contains(info)

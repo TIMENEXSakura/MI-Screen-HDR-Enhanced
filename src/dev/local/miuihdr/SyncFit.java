@@ -9,10 +9,13 @@ final class SyncFit {
     static final String TABLE = "sync_profiles";
     static final int[] MS = {1200, 2330, 3710, 4950, 6460, 7790, 8910, 10370, 11650, 13110};
     static boolean keyOk(String key) {
-        return key != null && key.matches("(vulkan|gles)\\.[1-9][0-9]{0,2}\\.[0-9a-f]{1,16}(?:\\.[pm][1-9][0-9]{0,6})?");
+        return key != null && key.matches("(vulkan|gles)\\.[1-9][0-9]{0,2}\\.[0-9a-f]{1,16}(?:\\.[pms][1-9][0-9]{0,6})?");
     }
     static String captureKey(String route,boolean mic,int capacity){
-        String key=route+(mic?".m":".p")+capacity;
+        return captureKey(route,mic,capacity,1);
+    }
+    static String captureKey(String route,boolean mic,int capacity,int channels){
+        String key=route+(mic?".m":channels==2?".s":".p")+capacity;
         return keyOk(key)?key:"";
     }
     static int setting(String table,String key){
@@ -25,7 +28,7 @@ final class SyncFit {
     static String sourceLabel(String key){
         String[] parts=key.split("[.]");
         if(parts.length!=4)return "系统声音 · 旧版";
-        return (parts[3].startsWith("m")?"麦克风":"系统声音")+" · 缓冲 "+parts[3].substring(1)+" 帧";
+        return (parts[3].startsWith("m")?"麦克风":parts[3].startsWith("s")?"内录双声道":"内录单声道")+" · 缓冲 "+parts[3].substring(1)+" 帧";
     }
     static int find(String table,String key) {
         if(!keyOk(key)||table==null||table.length()>1024)return Integer.MIN_VALUE;

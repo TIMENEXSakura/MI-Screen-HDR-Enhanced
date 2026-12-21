@@ -65,7 +65,7 @@ with ZipFile(apk) as archive:
     assert b'mi_recorder_submix' in archive.read('assets/module-query.sh')
     with ZipFile(io.BytesIO(archive.read('assets/submix-template.zip'))) as audio:
         assert 'id=mi_recorder_submix\n' in audio.read('module.prop').decode()
-        assert b'version=1.2\nversionCode=3\n' in audio.read('module.prop')
+        assert b'version=2.4\nversionCode=8\n' in audio.read('module.prop')
         assert audio.read('module-info.sh')==handshake
         assert 'match.sh' in audio.namelist() and 'bin/hdrpatch' not in audio.namelist()
         assert not any(name.endswith('.so') for name in audio.namelist())

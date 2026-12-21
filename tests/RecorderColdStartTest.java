@@ -33,6 +33,14 @@ public class RecorderColdStartTest {
   require("高通".equals(RecorderOptions.vendor("c2.qti.hevc.encoder.hdr"))&&"高通".equals(RecorderOptions.vendor("OMX.qcom.video.encoder.hevc")),"Qualcomm names");
   require("联发科".equals(RecorderOptions.vendor("OMX.MTK.VIDEO.DECODER.AVC"))&&"联发科".equals(RecorderOptions.vendor("c2.mtk.hevc.encoder")),"MTK names");
   require("小米".equals(RecorderOptions.vendor("c2.xiaomi.av1.decoder"))&&"OPPO".equals(RecorderOptions.vendor("OMX.OPPO.av1.decoder"))&&"Google".equals(RecorderOptions.vendor("OMX.google.av1.decoder"))&&"未知".equals(RecorderOptions.vendor("c2.other.google.encoder")),"software component vendors");
+  MockContext modes=new MockContext();
+  modes.getSharedPreferences("recorder_test",0).edit().putBoolean("advanced_sync",true).putString("sync_profiles","vulkan.120.aa=7210").commit();
+  Bundle choice=new Bundle();choice.putBoolean("auto_sync",true);
+  Bundle selected=RecorderSettings.write(modes,choice);
+  require(!selected.getBoolean("advanced_sync")&&selected.getBoolean("auto_sync"),"automatic excludes calibration");
+  choice=new Bundle();choice.putBoolean("advanced_sync",true);
+  selected=RecorderSettings.write(modes,choice);
+  require(!selected.getBoolean("auto_sync")&&selected.getBoolean("advanced_sync")&&"vulkan.120.aa=7210".equals(selected.getString("sync_profiles")),"custom offsets survive mode change");
   App.instance=c;
   require(RecorderContext.current(App.class)==c,"renamed getter");
   require(RecorderContext.current(Ambiguous.class)==null,"ambiguous getter");
@@ -44,7 +52,7 @@ public class RecorderColdStartTest {
   require(a.getBoolean("settings_cached")&&"vulkan".equals(a.getString("backend"))&&a.getInt("timeout_ms")==5000&&a.getBoolean("timeout_fatal"),"offline snapshot");
   require(a.getInt(AudioBufferPolicy.BUFFER,-2)==0&&a.getInt(AudioBufferPolicy.BLOCK)==512,"audio defaults after migration");
   require(a.getBoolean("audio_sync")&&a.getBoolean("efficient_video"),"migrate old confirmed settings");
-  require(!a.getBoolean("extreme_sync",true)&&!a.getBoolean("advanced_sync",true),"never enable extra modes on upgrade");
+  require(!a.getBoolean("auto_sync",true)&&!a.getBoolean("advanced_sync",true),"never enable extra modes on upgrade");
   require(!a.getBoolean("keep_hdr",true)&&a.getInt(RecorderOptions.HS)==20,"HDR off on upgrade");
   require(RecorderOptions.ratio(9)==20&&RecorderOptions.ratio(81)==20&&RecorderOptions.ratio(10)==10&&RecorderOptions.ratio(80)==80,"HS bounds");
   c.failure=null;c.reply=values("gles",1000,false,2);c.reply.putInt(PcmGain.KEY,-5);c.reply.putInt(AudioBufferPolicy.BUFFER,4096);c.reply.putInt(AudioBufferPolicy.BLOCK,256);c.reply.putBoolean("fixed_fps",false);c.reply.putBoolean("keep_hdr",true);c.reply.putInt(RecorderOptions.HS,37);c.reply.putString(RecorderOptions.CODEC,"sw:av1:c2.android.av1.encoder");c.reply.putString(RecorderOptions.TRANSFER,"hlg");c.reply.putString(RecorderOptions.SDR_CODEC,"hw:avc:c2.qti.avc.encoder");c.reply.putBoolean("audio_sync",false);c.reply.putBoolean("efficient_video",true);a=RecorderCommunication.recordingOptions(c);require("gles".equals(a.getString("backend"))&&c.current().writes==2,"latest authoritative selection");
@@ -57,7 +65,7 @@ public class RecorderColdStartTest {
   c.current().m.put("wait_ms",42);require(RecorderCommunication.recordingOptions(c)==null,"corrupt cache");
   c.current().m.clear();require(RecorderCommunication.recordingOptions(c)==null,"missing cache");
   Application.process="com.miui.screenrecorder:other";require(RecorderCommunication.recordingOptions(c)==null,"other process");
-  c.failure=null;c.reply=values("vulkan",2000,false,3);c.reply.putBoolean("extreme_sync",true);c.reply.putString("sync_profiles","vulkan.120.aa=7210");
+  c.failure=null;c.reply=values("vulkan",2000,false,3);c.reply.putBoolean("auto_sync",true);c.reply.putString("sync_profiles","vulkan.120.aa=7210");
   c.reply.putInt(AudioBufferPolicy.BUFFER,-1);c.reply.putInt(AudioBufferPolicy.BLOCK,1024);
   RecorderCommunication.save(c,new Bundle());
   c.reply=values("gles",1000,false,2);
@@ -68,7 +76,7 @@ public class RecorderColdStartTest {
   try{
    Bundle offline=RecorderCommunication.recordingOptions(c);
    require(offline.getInt(AudioBufferPolicy.BUFFER)==-1&&offline.getInt(AudioBufferPolicy.BLOCK)==1024,"persist minimum and block");
-   require(offline.getBoolean("extreme_sync")&&"vulkan.120.aa=7210".equals(offline.getString("sync_profiles")),"restore calibration");
+   require(offline.getBoolean("auto_sync")&&"vulkan.120.aa=7210".equals(offline.getString("sync_profiles")),"restore calibration");
    require(offline.getBoolean("settings_cached")&&"vulkan".equals(offline.getString("backend")),"provider stalled after save");
   }finally{c.hold.countDown();}
   require(RecorderSnapshot.validate("vulkan",2000,false,-1)==null&&RecorderSnapshot.validate("evil",2000,false,1)==null,"validation");

@@ -34,12 +34,14 @@ final class AudioBufferPolicy {
         if(channels<1||channels>2||vendorBytes<channels*2)return vendorBytes;
         return Math.min(vendorBytes/(channels*2),block(frames))*channels*2;
     }
-    static String duration(int frames){
-        return String.format(java.util.Locale.ROOT,"%.2f ms",frames*1000.0/RATE);
+    static String duration(int frames){return duration(frames,RATE);}
+    static String duration(int frames,int rate){
+        return String.format(java.util.Locale.ROOT,"%.2f ms",frames*1000.0/rate);
     }
-    static String summary(int capacity,int block){
+    static String summary(int capacity,int block){return summary(capacity,block,RATE);}
+    static String summary(int capacity,int block,int rate){
         String desc=capacity==AUTO?"自动":capacity==MINIMUM?"系统最小值":"目标 "+capacity+" 帧";
-        return desc+" · 每次读取 "+block+" 帧（"+duration(block)+"）";
+        return desc+" · 每次读取 "+block+" 帧（"+duration(block,rate)+"）";
     }
     // Keep timestamp observations on the old 1024-frame grid. Splitting one
     // mixer delivery into two reads must not double-count its queued samples.

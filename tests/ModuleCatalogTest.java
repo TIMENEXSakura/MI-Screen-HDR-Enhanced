@@ -20,7 +20,8 @@ public class ModuleCatalogTest {
         var s=ModuleCatalog.parse(a,audio,n,both);
         check(r.current.code==173&&r.pending==null&&r.canUpdate());
         check(s.current==null&&s.pending.code==2&&s.canUpdate());
-        check(!ModuleCatalog.parse(a,audio,n,pending.replace("1.1|2","1.2|3")+enda).canUpdate());
+        check(ModuleCatalog.parse(a,audio,n,pending.replace("1.1|2","1.2|3")+enda).canUpdate());
+        check(!ModuleCatalog.parse(a,audio,n,pending.replace("1.1|2","2.4|8")+enda).canUpdate());
         check(!ModuleCatalog.parse(h,hdr,n,live.replace("173","999")+endh).canUpdate());
         check(!ModuleCatalog.parse(h,hdr,n,live.replace("ready","disabled")+endh).canUpdate());
         check(!ModuleCatalog.parse(a,audio,n,n+"|"+a+"|error\n"+enda).canUpdate());

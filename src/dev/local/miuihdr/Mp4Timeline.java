@@ -6,7 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /** A single non-fragmented Xiaomi MP4. Neither media data nor sample tables
- * are moved. Both tracks start at movie time zero with one media edit each. */
+ * are moved. Aligned recordings retain any existing track start offsets. */
 final class Mp4Timeline {
     interface File {
         long size() throws Exception;
@@ -17,9 +17,10 @@ final class Mp4Timeline {
     }
     // Microseconds relative to the same recording epoch. Positive calibration
     // moves audio earlier. Start playback at the later of the two origins.
-    record Start(long audio,long video,int calibration,int warmup) {
+    record Start(long audio,long video,int calibration,int warmup,boolean aligned) {
+        Start(long audio,long video,int calibration,int warmup){this(audio,video,calibration,warmup,false);}
         long difference(){return video-audio+calibration;}
-        long skipUs(boolean audioTrack){return Math.max(0,audioTrack?difference():-difference());}
+        long skipUs(boolean audioTrack){return aligned?0:Math.max(0,audioTrack?difference():-difference());}
     }
     private static void check(boolean valid)throws IOException{
         if(!valid)throw new IOException("Unsupported or incomplete MP4 timeline");
@@ -45,9 +46,65 @@ final class Mp4Timeline {
     }
     private int one(int pos,String name)throws IOException{return child(pos,name,true);}
     private void absent(int pos,String name)throws IOException{check(child(pos,name,false)<0);}
-    private int scale(int pos)throws IOException{
-        check(b.getInt(pos)>=32&&b.get(pos+8)==0);
-        int scale=b.getInt(pos+20);check(scale>0&&scale<=1000000);return scale;
+    private boolean wide(int pos,boolean aligned)throws IOException{
+        check(b.getInt(pos)>=12);
+        int version=b.get(pos+8)&255;
+        check(version==0||(aligned&&version==1));
+        return version==1;
+    }
+    private int durationAt(int pos,boolean track,boolean aligned)throws IOException{
+        boolean wide=wide(pos,aligned);
+        int offset=(track?28:24)+(wide?8:0);
+        check(b.getInt(pos)>=Math.max(32,offset+(wide?8:4)));
+        return pos+offset;
+    }
+    private int scaleBefore(int durationAt)throws IOException{
+        int scale=b.getInt(durationAt-4);check(scale>0&&scale<=1000000);return scale;
+    }
+    private long readDuration(int at,boolean wide)throws IOException{
+        long value=wide?b.getLong(at):Integer.toUnsignedLong(b.getInt(at));
+        check(value>=0&&(wide||value!=0xffffffffL));return value;
+    }
+    private void putDuration(int at,boolean wide,long value)throws IOException{
+        check(value>0);
+        if(wide)b.putLong(at,value);else b.putInt(at,duration(value));
+    }
+    private byte[] singleEdit(long playable,long skip,boolean aligned)throws IOException{
+        boolean wide=playable>=0xffffffffL;
+        check(playable>0&&(!wide||aligned)&&skip<=Integer.MAX_VALUE);
+        int size=wide?44:36;
+        ByteBuffer ed=ByteBuffer.allocate(size);
+        ed.putInt(size).putInt(code("edts")).putInt(size-8).putInt(code("elst"))
+            .putInt(wide?1<<24:0).putInt(1);
+        if(wide)ed.putLong(playable).putLong(skip);
+        else ed.putInt(duration(playable)).putInt((int)skip);
+        return ed.putInt(65536).array();
+    }
+    // Xiaomi may have already emitted an empty edit followed by one media
+    // segment. mdhd may include the empty interval: trim only that segment.
+    private long patchAudioEdit(int edts,int movie,int scale,int warmup)throws IOException{
+        int elst=one(edts,"elst");
+        boolean wide=wide(elst,true);
+        int width=wide?8:4,stride=2*width+4;
+        check(b.getInt(elst)>=16);
+        int count=b.getInt(elst+12),entry=elst+16;
+        check((count==1||count==2)&&b.getInt(elst)==16+count*stride);
+        long gap=0;
+        if(count==2){
+            gap=readDuration(entry,wide);
+            check((wide?b.getLong(entry+width):b.getInt(entry+width))==-1&&b.getInt(entry+2*width)==65536);
+            entry+=stride;
+        }
+        long segment=readDuration(entry,wide);
+        long previous=wide?b.getLong(entry+width):b.getInt(entry+width);
+        check(b.getInt(entry+2*width)==65536&&(previous==0||previous==warmup));
+        if(previous==0){
+            segment-=(long)warmup*movie/scale;
+            putDuration(entry,wide,segment);
+            putDuration(entry+width,wide,warmup);
+        }
+        check(segment>0&&gap<=Long.MAX_VALUE-segment);
+        return gap+segment;
     }
     record Result(double audioMs,double videoMs){}
     private Result result;
@@ -69,37 +126,52 @@ final class Mp4Timeline {
         return new Roll(end(stbl),mdia,minf,stbl,data.array());
     }
     private Edit track(int p,int movie,Start start)throws IOException{
-        absent(p,"edts");
+        int existing=child(p,"edts",false);
+        check(start.aligned||existing<0);
         int tk=one(p,"tkhd"),mdia=one(p,"mdia"),md=one(mdia,"mdhd"),handler=one(mdia,"hdlr");
-        check(b.getInt(tk)>=32&&b.get(tk+8)==0&&b.getInt(handler)>=20);
+        int trackDuration=durationAt(tk,true,start.aligned),mediaDuration=durationAt(md,false,start.aligned);
+        check(b.getInt(handler)>=20);
         boolean audio=b.getInt(handler+16)==code("soun");
         check(audio||b.getInt(handler+16)==code("vide"));
-        int scale=scale(md),minf=one(mdia,"minf"),stbl=one(minf,"stbl");
+        int scale=scaleBefore(mediaDuration),minf=one(mdia,"minf"),stbl=one(minf,"stbl");
         check(end(tk)<=mdia);
-        // The verified Xiaomi video path has no composition reordering.
-        // Never invent a composition delay or copy one from another file.
-        absent(stbl,"ctts");
+        // Automatic mode aligns PCM to the vendor video timeline. Preserve
+        // existing composition offsets and video edits byte for byte.
+        int composition=child(stbl,"ctts",false);
+        if(start.aligned&&!audio&&(existing>=0||composition>=0)){
+            long length=readDuration(trackDuration,b.get(tk+8)==1);
+            check(length>0);
+            return new Edit(p,end(tk),new byte[0],length,0,null);
+        }
+        check(composition<0);
         if(audio){
             int desc=one(stbl,"stsd");
-            check(scale==44100&&b.getInt(desc)>=24&&b.getInt(desc+12)==1&&b.getInt(desc+20)==code("mp4a"));
+            check((scale==44100||scale==48000)&&b.getInt(desc)>=24&&b.getInt(desc+12)==1&&b.getInt(desc+20)==code("mp4a"));
         }
-        long media=Integer.toUnsignedLong(b.getInt(md+24));
+        long media=readDuration(mediaDuration,b.get(md+8)==1);
         long skip=ticks(start.skipUs(audio),scale)+(audio?start.warmup:0);
-        check(media>skip&&media!=0xffffffffL&&skip<=Integer.MAX_VALUE);
-        long playable=((media-skip)*movie+scale/2)/scale;
-        ByteBuffer ed=ByteBuffer.allocate(36);
-        ed.putInt(36).putInt(code("edts")).putInt(28).putInt(code("elst"))
-            .putInt(0).putInt(1).putInt(duration(playable)).putInt((int)skip).putInt(65536);
-        b.putInt(tk+28,duration(playable));
-        return new Edit(p,end(tk),ed.array(),playable,1000.0*skip/scale,
+        check(media>skip);
+        long playable;
+        byte[] data;
+        if(existing>=0){
+            playable=patchAudioEdit(existing,movie,scale,start.warmup);
+            data=new byte[0];
+        }else{
+            long rounding=start.aligned?scale-1:scale/2;
+            check(media-skip<=(Long.MAX_VALUE-rounding)/movie);
+            playable=((media-skip)*movie+rounding)/scale;
+            data=singleEdit(playable,skip,start.aligned);
+        }
+        putDuration(trackDuration,b.get(tk+8)==1,playable);
+        return new Edit(p,end(tk),data,playable,1000.0*skip/scale,
             audio?recovery(mdia,minf,stbl):null);
     }
     byte[] rewrite(Start start)throws IOException{
         check(start.audio>=-3000000&&start.audio<=3000000&&start.video>=-3000000&&start.video<=3000000
-            &&Math.abs((long)start.calibration)<=200000&&start.warmup==2048);
+            &&Math.abs((long)start.calibration)<=200000&&start.warmup>0&&start.warmup<=4096&&(!start.aligned||start.calibration==0));
         check(b.capacity()>=8&&end(0)==b.capacity()&&b.getInt(4)==code("moov"));
         absent(0,"mvex");
-        int mv=one(0,"mvhd"),movie=scale(mv);
+        int mv=one(0,"mvhd"),movieDuration=durationAt(mv,false,start.aligned),movie=scaleBefore(movieDuration);
         Edit[] edits=new Edit[2];int n=0,mask=0;
         for(int p=8;p<end(0);p=end(p))if(b.getInt(p+4)==code("trak")){
             check(n<2);
@@ -107,12 +179,12 @@ final class Mp4Timeline {
             mask|=b.getInt(one(one(p,"mdia"),"hdlr")+16)==code("soun")?1:2;
         }
         check(n==2&&mask==3);
-        b.putInt(mv+24,duration(Math.max(edits[0].length,edits[1].length)));
+        putDuration(movieDuration,b.get(mv+8)==1,Math.max(edits[0].length,edits[1].length));
         // Private, versioned diagnostic data, independent of standard elst.
         // No wall clock, device identifiers or file paths.
         ByteBuffer info=ByteBuffer.allocate(52);
         info.putInt(info.capacity()).putInt(code("uuid")).putLong(0x8a33f4099a2e447eL).putLong(0xad289f22ba97bf6bL)
-            .putInt(1).putLong(start.audio).putLong(start.video).putInt(start.calibration).putInt(start.warmup);
+            .putInt(start.aligned?2:1).putLong(start.audio).putLong(start.video).putInt(start.calibration).putInt(start.warmup);
         Edit audio=edits[0].roll!=null?edits[0]:edits[1];
         Edit video=audio==edits[0]?edits[1]:edits[0];
         result=new Result(audio.skipMs,video.skipMs);

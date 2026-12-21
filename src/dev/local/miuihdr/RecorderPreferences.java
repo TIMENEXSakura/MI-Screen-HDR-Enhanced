@@ -42,7 +42,7 @@ final class RecorderPreferences {
             Object renderer=newList(context,"backend","录屏模式",new String[]{"OpenGL ES","Vulkan（实验）"},new String[]{"gles","vulkan"});
             bind(loader,context,renderer,"backend");add.invoke(group,renderer);
             String[] labels={"开启","关闭"},keys={"on","off"};
-            Object sync=newList(context,"audio_sync","音画同步",new String[]{"普通","高级校准","极限模式","关闭"},new String[]{"on","advanced","extreme","off"});
+            Object sync=newList(context,"audio_sync","音画同步",new String[]{"普通","自定义修改","全自动同步","关闭"},new String[]{"on","advanced","automatic","off"});
             bind(loader,context,sync,"audio_sync");add.invoke(group,sync);
             String[] levels=new String[PcmGain.MAX-PcmGain.MIN+1],codes=new String[levels.length];
             for(int i=0;i<levels.length;i++){
@@ -81,7 +81,7 @@ final class RecorderPreferences {
                 if(!RecorderHook.compatible)throw new IllegalStateException("当前小米录屏版本暂未适配");
                 Bundle request=new Bundle();
                 switch(option){
-                    case "audio_sync"->{request.putBoolean("audio_sync",!mode.equals("off"));request.putBoolean("extreme_sync",mode.equals("extreme"));request.putBoolean("advanced_sync",mode.equals("advanced"));}
+                    case "audio_sync"->{request.putBoolean("audio_sync",!mode.equals("off"));request.putBoolean("auto_sync",mode.equals("automatic"));request.putBoolean("advanced_sync",mode.equals("advanced"));}
                     case "efficient_video","fixed_fps"->request.putBoolean(option,mode.equals("on"));
                     case PcmGain.KEY,"timeout_ms"->request.putInt(option,Integer.parseInt(mode));
                     case "timeout_fatal"->request.putBoolean(option,mode.equals("stop"));
@@ -100,9 +100,9 @@ final class RecorderPreferences {
         synchronized(rows){for(Rows r:rows.values())try {
             value.invoke(r.renderer,s.getString("backend","gles"));
             summary.invoke(r.renderer,RecorderOptions.label(s.getString("backend","gles"))+"，下次录屏时生效");
-            boolean advanced=s.getBoolean("advanced_sync"),extreme=s.getBoolean("extreme_sync");
-            value.invoke(r.sync,s.getBoolean("audio_sync",true)?(advanced?"advanced":extreme?"extreme":"on"):"off");
-            summary.invoke(r.sync,s.getBoolean("audio_sync",true)?(advanced?"高级校准，使用已保存的校准值":extreme?"极限模式，实时校正":"普通模式，支持系统声音或单独麦克风"):"关闭");
+            boolean advanced=s.getBoolean("advanced_sync"),automatic=s.getBoolean("auto_sync");
+            value.invoke(r.sync,s.getBoolean("audio_sync",true)?(advanced?"advanced":automatic?"automatic":"on"):"off");
+            summary.invoke(r.sync,s.getBoolean("audio_sync",true)?(advanced?"自定义修改，使用已保存的校准值":automatic?"全自动同步，内录或单独麦克风自动对齐":"普通模式，支持系统声音或单独麦克风"):"关闭");
             int gain=s.getInt(PcmGain.KEY,0);
             value.invoke(r.gain,Integer.toString(gain));
             summary.invoke(r.gain,PcmGain.label(gain)+(gain>0?"，增益过高可能失真":"，仅影响录制文件"));

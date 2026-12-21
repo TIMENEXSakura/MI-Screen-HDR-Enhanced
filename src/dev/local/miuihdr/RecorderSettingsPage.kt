@@ -91,7 +91,7 @@ internal fun RecorderSettingsPage() {
                             "timeout_fatal" -> putBoolean(option, selected == "stop")
                             "sync_mode" -> {
                                 putBoolean("advanced_sync", selected == "advanced")
-                                putBoolean("extreme_sync", selected == "extreme")
+                                putBoolean("auto_sync", selected == "automatic")
                             }
                             "mp4_edit_list", "keep_hdr", "fixed_fps", "stereo_playback", "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
                             else -> putString(option, selected)
@@ -125,14 +125,15 @@ internal fun RecorderSettingsPage() {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 RecorderChoice("全局音频缓冲", AudioBufferPolicy.summary(
                     s.getInt(AudioBufferPolicy.BUFFER, AudioBufferPolicy.AUTO),
-                    s.getInt(AudioBufferPolicy.BLOCK, AudioBufferPolicy.READ)), enabled) {
+                    s.getInt(AudioBufferPolicy.BLOCK, AudioBufferPolicy.READ), if (s.getBoolean("auto_sync") && s.getBoolean("audio_sync", true)) 48000 else 44100), enabled) {
                     dialog = AudioBufferPolicy.BUFFER
                 }
                 val gain = s.getInt(PcmGain.KEY, 0)
                 RecorderChoice("录屏增益", PcmGain.label(gain) + if (gain == 0) " · 原始音量" else " · 仅影响录制文件", enabled) {
                     dialog = PcmGain.KEY
                 }
-                RecorderSwitch("内录双声道", "单独录制系统声音时保留左右声道。关闭后录制单声道。麦克风和混录沿用系统声道。", s.getBoolean("stereo_playback", true), enabled) {
+                val autoStereo = s.getBoolean("audio_sync", true) && s.getBoolean("auto_sync") && !s.getBoolean("advanced_sync")
+                RecorderSwitch("内录双声道", if (autoStereo) "全自动同步优先使用双声道，切换模式后恢复原设置。" else "单独录制系统声音时保留左右声道。关闭后录制单声道。麦克风和混录沿用系统声道。", autoStereo || s.getBoolean("stereo_playback", true), enabled && !autoStereo) {
                     save("stereo_playback", if (it) "on" else "off")
                 }
                 RecorderSwitch("音画同步", "自动对齐系统声音或单独麦克风。混录沿用系统同步方式。", s.getBoolean("audio_sync", true), enabled) {
@@ -141,15 +142,19 @@ internal fun RecorderSettingsPage() {
                 if (s.getBoolean("audio_sync", true)) {
                     val mode = when {
                         s.getBoolean("advanced_sync") -> "advanced"
-                        s.getBoolean("extreme_sync") -> "extreme"
+                        s.getBoolean("auto_sync") -> "automatic"
                         else -> "normal"
                     }
                     val summary = when (mode) {
-                        "advanced" -> "高级校准 · 在普通同步基础上应用校准值"
-                        "extreme" -> "极限模式 · 录屏时实时校正"
+                        "advanced" -> "自定义修改 · 在普通同步基础上应用校准值"
+                        "automatic" -> "全自动同步 · 内录自动测量，不使用校准值"
                         else -> "普通 · 录屏开始时自动对齐"
                     }
                     RecorderChoice("同步方式", summary, enabled) { open("sync_mode", mode) }
+                    if (mode == "automatic") {
+                        Text("优先使用 48 kHz 双声道，内录会估算环回延迟。单声道麦克风复制到左右声道。录完自动写入 AAC 预热标记。混录沿用系统时序。",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     if (mode == "advanced") {
                         RecorderSwitch("MP4 同步标记（实验）", "按实测起点和校准值分别标记音轨与画面的播放起点。原始内容保留，支持的播放器会跳过开头未对齐的部分。", s.getBoolean("mp4_edit_list", false), enabled) {
                             save("mp4_edit_list", if (it) "on" else "off")
@@ -161,7 +166,7 @@ internal fun RecorderSettingsPage() {
                             val shift = when { us > 0 -> "提前"; us < 0 -> "延后"; else -> "偏移" }
                             "$fps FPS · ${SyncFit.sourceLabel(row.substringBefore('='))} · 声音$shift ${SyncFit.label(us)}"
                         }
-                        RecorderChoice("高级校准", if (saved.isEmpty()) "录一段测试视频，测量声音和画面的时间差" else saved.joinToString("，"), enabled) {
+                        RecorderChoice("自定义修改", if (saved.isEmpty()) "录一段测试视频，测量声音和画面的时间差" else saved.joinToString("，"), enabled) {
                             context.startActivity(android.content.Intent(context, SyncActivity::class.java))
                         }
                         if (s.getString("sync_profiles", "").isNotEmpty()) {
@@ -343,13 +348,13 @@ internal fun RecorderSettingsPage() {
         val option = dialog
         val options = when (option) {
             RecorderOptions.TRANSFER -> listOf("auto", "pq", "hlg").map { it to RecorderCodecs.transferLabel(it) }
-            "sync_mode" -> listOf("normal" to "普通", "advanced" to "高级校准（固定偏移）", "extreme" to "极限模式（实时校正）")
+            "sync_mode" -> listOf("normal" to "普通", "advanced" to "自定义修改（固定偏移）", "automatic" to "全自动同步（实时校正）")
             "backend" -> listOf("gles" to "OpenGL ES（小米原生）", "vulkan" to "Vulkan（实验）")
             "system" -> listOf("default" to "系统默认", "gles" to "OpenGL ES", "vulkan" to "Vulkan")
             else -> listOf("500" to "0.5 秒", "1000" to "1 秒", "2000" to "2 秒（默认）", "5000" to "5 秒", "10000" to "10 秒")
         }
         WindowBlurDialog(title = when (option) { RecorderOptions.TRANSFER -> "HDR 格式"; "sync_mode" -> "同步方式"; "backend" -> "录屏模式"; "system" -> "合成方式"; else -> "最长等待时间" },
-            text = when (option) { RecorderOptions.TRANSFER -> "选择「自动」时优先使用 PQ，设备不支持时改用 HLG。"; "sync_mode" -> "高级校准按音源和实际缓冲大小匹配校准值。旧版记录仅用于系统声音。极限模式会实时调整，无需提前校准。"; "system" -> "更改后需重启手机，对整个系统生效。"; "backend" -> "下次录屏时生效。"; else -> "设置录屏时等待单帧画面的最长时间。" },
+            text = when (option) { RecorderOptions.TRANSFER -> "选择「自动」时优先使用 PQ，设备不支持时改用 HLG。"; "sync_mode" -> "自定义修改按音源和实际缓冲大小匹配校准值。旧版记录仅用于系统声音。全自动同步会实时调整，无需提前校准。"; "system" -> "更改后需重启手机，对整个系统生效。"; "backend" -> "下次录屏时生效。"; else -> "设置录屏时等待单帧画面的最长时间。" },
             confirmText = "保存", dismissText = "取消", confirmEnabled = if (option == "system") systemEnabled else enabled,
             content = {
                 Column(Modifier.selectableGroup()) {
@@ -405,6 +410,7 @@ private fun RecorderChoice(title: String, subtitle: String, enabled: Boolean, on
 
 @Composable
 private fun GlobalBufferDialog(settings: Bundle, enabled: Boolean, cancel: () -> Unit, save: (Int, Int) -> Unit) {
+    val preferredRate = if (settings.getBoolean("auto_sync") && settings.getBoolean("audio_sync", true)) 48000 else 44100
     val initial = settings.getInt(AudioBufferPolicy.BUFFER, AudioBufferPolicy.AUTO)
     var mode by remember { mutableIntStateOf(if (initial > 0) 1 else initial) }
     var custom by remember { mutableStateOf(if (initial > 0) initial.toString() else "2048") }
@@ -447,7 +453,7 @@ private fun GlobalBufferDialog(settings: Bundle, enabled: Boolean, cancel: () ->
                         }
                     }, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = !valid, enabled = enabled,
                         label = { Text("目标帧数") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        suffix = { if (valid) Text(AudioBufferPolicy.duration(frames)) },
+                        suffix = { if (valid) Text(AudioBufferPolicy.duration(frames, preferredRate)) },
                         supportingText = { Text(if (valid) "可直接输入帧数。容量时长不代表音画延迟。" else "请输入 256 到 44100") })
                 }
             }
@@ -468,7 +474,7 @@ private fun GlobalBufferDialog(settings: Bundle, enabled: Boolean, cancel: () ->
             Text("每次读取", style = MaterialTheme.typography.titleMedium)
             Column(Modifier.selectableGroup()) {
                 listOf(256, 512, 1024).forEach { n ->
-                    BufferOption("$n 帧 · " + AudioBufferPolicy.duration(n), block == n) { block = n }
+                    BufferOption("$n 帧 · " + AudioBufferPolicy.duration(n, preferredRate), block == n) { block = n }
                 }
             }
             Text("时长按 44.1 kHz 计算。读取越短，唤醒越频繁。", style = MaterialTheme.typography.bodySmall)

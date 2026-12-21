@@ -28,6 +28,10 @@ for i in $("$bb" seq 1 100); do
     [ "$(/system/bin/getprop sys.boot_completed)" = 1 ] || continue
     pid=$("$bb" timeout 5 /system/bin/dumpsys --pid "$module_service" || :)
     [ "$pid" = "$hal" ] || rollback audio_registration_missing
+    # Tie the running module report to this boot and the verified services.
+    # Consumers must re-query mixer periods for each recording.
+    printf '%s %s %s\n' "$(cat /proc/sys/kernel/random/boot_id)" "$hal" "$server" > loaded.tmp
+    "$bb" mv loaded.tmp loaded
     echo hal_loaded > status
     "$bb" rm pending
     exit 0

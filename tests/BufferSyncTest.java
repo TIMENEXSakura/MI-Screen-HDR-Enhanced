@@ -68,7 +68,6 @@ public final class BufferSyncTest {
     }
     private static void drift(int sign){
         CaptureClock c=new CaptureClock(44100,3584);
-        c.dynamic();
         long t=1_000_000_000L,prev=-1;
         for(long n=1;n<=233000;n++){
             long r=n*1024L,p=r+1024,hw=t+c.micros(p)+sign*c.micros(r)/10000;

@@ -13,28 +13,33 @@ final class CaptureClock {
     private int count,write,persistent;
     private long lastStamp,firstRead=Long.MAX_VALUE,base,arrival,origin,progress,step;
     long audioOriginUs;
+    private long teeUs=-1;
+    AutoPhase phase;
+    void automatic(long teeDelayUs){
+        if(start>=0)return;
+        calibration=Integer.MIN_VALUE;
+        teeUs=!microphone&&teeDelayUs>=0&&teeDelayUs<=500000?teeDelayUs:-1;
+        if(phase==null)phase=new AutoPhase(rate);
+    }
+    boolean stableStart(){
+        if(count<5)return false;
+        long median=median(origins);
+        int good=0;
+        for(int i=0;i<count;i++)if(Math.abs(origins[i]-median)<=2000)good++;
+        return good>=5;
+    }
     long start=-1,correction,transport,leadingSilence;
     int rejected,losses;
     boolean timestamped;
-    private boolean precise;
     private int calibration=Integer.MIN_VALUE;
     int applied;
     boolean calibrated;
-    private long filtered;
-    void dynamic(){
-        if(start<0){precise=true;calibration=Integer.MIN_VALUE;}
-    }
     void fixed(int us){
-        if(start>=0)return;
-        precise=false;
+        if(start>=0||phase!=null)return;
         calibration=us>=-SyncFit.LIMIT&&us<=SyncFit.LIMIT?us:Integer.MIN_VALUE;
     }
     boolean observeRead(int reads){
-        // Only dynamic mode samples more frequently, and only while settling
-        // or rechecking a change. Keep clock calls off the hot path otherwise.
-        if(reads<16)return true;
-        if(!precise)return reads%4==0;
-        return reads%((persistent>0||reads<64)?2:4)==0;
+        return reads<16||reads%(phase!=null?2:4)==0;
     }
     CaptureClock(int rate,int buffer) {this(rate,buffer,false);}
     CaptureClock(int rate,int buffer,boolean microphone) {
@@ -73,16 +78,13 @@ final class CaptureClock {
         if(!timestamped){
             base=actual;arrival=median(arrivals);timestamped=true;return;
         }
+        if(phase!=null){
+            phase.observe(delta,read);
+            return;
+        }
         // Limit discontinuities relative to the last tracked clock. Total
         // oscillator error can exceed 80 ms in an otherwise healthy recording.
-        if(Math.abs(delta-origin)<80000){
-            if(precise){
-                // Repeated timestamp reads can include scheduling jitter. Reject
-                // single stalls and follow sustained oscillator drift smoothly.
-                filtered+=Math.max(-400L,Math.min(400L,(delta-filtered)/4));
-                origin=filtered;
-            }else origin=delta;
-        }
+        if(Math.abs(delta-origin)<80000)origin=delta;
         long missing=wallDelta-origin-step;
         // A delayed encoder can leave a large backlog in the capture ring.
         // Do not turn it into a permanent timestamp jump while the reader
@@ -98,7 +100,8 @@ final class CaptureClock {
     }
     boolean anchor(long videoUs,boolean force) {
         if(start>=0)return true;
-        if(videoUs<=0||firstRead==Long.MAX_VALUE||(!force&&count<(precise?5:3)))return false;
+        if(videoUs<=0||firstRead==Long.MAX_VALUE||(!force&&count<3))return false;
+        if(phase!=null&&!force&&!stableStart())return false;
         timestamped=count>=3;
         base=timestamped?median(origins):firstRead;
         arrival=timestamped?median(arrivals):firstRead;
@@ -107,14 +110,18 @@ final class CaptureClock {
         // A microphone timestamp already identifies the captured PCM frame.
         // Playback tap queue lead must never be added to the microphone.
         transport=timestamped&&!microphone?micros(median(heads)):0;
+        // A successful track route replaces the older queue lead estimate.
+        // The capture timestamp already identifies the frame independent of
+        // the current read cursor. Never sum both estimates or a saved offset.
+        if(timestamped&&phase!=null&&teeUs>=0)transport=teeUs;
         // Calibrate the PCM read boundary, never the PTS of a finished file.
         // Apply a measured residual only with a stable hardware clock.
         audioOriginUs=base-transport;
         long raw=videoUs-base+transport;
         // The calibrated residual is additional to the complete normal
         // anchor. Queue depth has already been included in raw, exactly once.
-        long boundary=microphone?raw:Math.max(0,raw);
-        if(!precise&&timestamped&&calibration!=Integer.MIN_VALUE){
+        long boundary=microphone||phase!=null?raw:Math.max(0,raw);
+        if(phase==null&&timestamped&&calibration!=Integer.MIN_VALUE){
             applied=calibration;
             calibrated=true;
             boundary+=applied;

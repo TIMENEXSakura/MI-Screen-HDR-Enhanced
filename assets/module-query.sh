@@ -39,6 +39,9 @@ query() {
             hal_loaded)
                 pid=$(dumpsys --pid android.hardware.audio.core.IModule/r_submix)
                 ino=$(stat -c %i "$dir/lib-submix.so")
+                if [ -f "$dir/loaded" ] && [ "$(cat "$dir/loaded")" != "$boot $pid $(pidof audioserver)" ]; then
+                    state=stale
+                fi
                 case "$pid:$ino" in *[!0-9:]*|:*|*:) state=stale;; *)
                     awk -v i="$ino" '$5==i && $2~/x/{seen=1}END{exit !seen}' "/proc/$pid/maps" || state=stale;;
                 esac;;

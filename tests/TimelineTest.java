@@ -66,7 +66,97 @@ public class TimelineTest {
         try{Mp4Timeline.apply(f,new Mp4Timeline.Start(audio,video,calibration,2048));throw new AssertionError();}
         catch(IOException expected){require(Arrays.equals(once,f.bytes));}
     }
+    static void automatic(int audio,int video,int warmup,int playable)throws Exception{
+        // Stereo PCM converted to 50 complete AAC-LC access units at 48 kHz.
+        // Alignment has already taken place before encoding, in either direction.
+        byte[] mp4a=box("mp4a",0,1,0,0,(2<<16)|16,0,48000<<16);
+        byte[] table=box("stbl",box("stsd",0,1,mp4a),box("stts",0,1,50,1024),box("stsz",0,8,50));
+        byte[] track48=box("trak",box("tkhd",7,0,0,1,0,10667),
+            box("mdia",box("mdhd",0,0,0,48000,51200,0),box("hdlr",0,0,"soun"),box("minf",table)));
+        Memory f=new Memory();
+        f.bytes=join(media,box("moov",box("mvhd",0,0,0,10000,10667,0),track48,track(false)));
+        int from=f.bytes.length;
+        Mp4Timeline.Result result=Mp4Timeline.apply(f,new Mp4Timeline.Start(audio,video,0,warmup,true));
+        require(Math.abs(result.audioMs()-warmup/48.0)<1e-6&&result.videoMs()==0);
+        require(Arrays.equals(media,f.read(0,media.length)));
+        String data=new String(f.bytes,StandardCharsets.ISO_8859_1);
+        ByteBuffer b=ByteBuffer.wrap(f.bytes);
+        int a=data.indexOf("elst",from),v=data.indexOf("elst",a+4);
+        require(a>from&&v>a&&data.indexOf("elst",v+4)<0);
+        require(b.getInt(a+8)==1&&b.getInt(a+12)==playable&&b.getInt(a+16)==warmup&&b.getInt(a+20)==65536);
+        require(b.getInt(v+8)==1&&b.getInt(v+12)==10000&&b.getInt(v+16)==0);
+        require(b.getInt(data.indexOf("tkhd",from)+24)==playable&&b.getInt(data.indexOf("mvhd",from)+20)==playable);
+        int sg=data.indexOf("sgpd",from),sb=data.indexOf("sbgp",from);
+        require(sg>a&&sb==sg+26&&sb<v&&data.startsWith("roll",sg+8)&&data.startsWith("roll",sb+8));
+        require(b.getInt(sg+4)==1<<24&&b.getInt(sg+12)==2&&b.getInt(sg+16)==1&&b.getShort(sg+20)==-1);
+        require(b.getInt(sb+4)==0&&b.getInt(sb+12)==1&&b.getInt(sb+16)==50&&b.getInt(sb+20)==1);
+        b.position(data.indexOf("uuid",from)+20);
+        require(b.getInt()==2&&b.getLong()==audio&&b.getLong()==video&&b.getInt()==0&&b.getInt()==warmup);
+    }
+    static byte[] value(long n,boolean wide){
+        return wide?ByteBuffer.allocate(8).putLong(n).array():join((int)n);
+    }
+    static byte[] header(String type,int scaleOrId,long duration,boolean wide){
+        return box(type,wide?1<<24:0,new byte[wide?16:8],scaleOrId,
+            type.equals("tkhd")?join(0):new byte[0],value(duration,wide),0);
+    }
+    static byte[] edits(boolean wide,long gap,long segment,int start){
+        return box("edts",box("elst",wide?1<<24:0,gap<0?1:2,
+            gap<0?new byte[0]:join(value(gap,wide),value(-1,wide),65536),
+            value(segment,wide),value(start,wide),65536));
+    }
+    static void vendorEdits(boolean wide,boolean two,boolean alreadyTrimmed)throws Exception{
+        long gap=two?800:-1,total=19574+Math.max(0,gap);
+        byte[] vendor=edits(wide,gap,alreadyTrimmed?19574:20000,alreadyTrimmed?2048:0);
+        byte[] audio=box("trak",header("tkhd",1,20800,wide),vendor,
+            box("mdia",header("mdhd",48000,96000+Math.max(0,gap)*48/10,wide),box("hdlr",0,0,"soun"),
+            box("minf",box("stbl",box("stsd",0,1,8,"mp4a"),box("stsz",0,8,94)))));
+        byte[] video=box("trak",header("tkhd",2,10000,wide),edits(wide,-1,10000,4562),
+            box("mdia",header("mdhd",90000,90000,wide),box("hdlr",0,0,"vide"),
+            box("minf",box("stbl",box("ctts",0,1,60,4562)))));
+        Memory f=new Memory();
+        f.bytes=join(media,box("moov",header("mvhd",10000,20800,wide),audio,video));
+        int from=f.bytes.length;
+        Mp4Timeline.Start aligned=new Mp4Timeline.Start(120000,5000,0,2048,true);
+        try{Mp4Timeline.apply(f,new Mp4Timeline.Start(120000,5000,0,2048));throw new AssertionError();}
+        catch(IOException expected){require(f.bytes.length==from);}
+        Mp4Timeline.apply(f,aligned);
+        String active=new String(f.bytes,from,f.bytes.length-from,StandardCharsets.ISO_8859_1);
+        for(byte[] expected:new byte[][]{header("mvhd",10000,total,wide),header("tkhd",1,total,wide),
+                edits(wide,gap,19574,2048),video}){
+            require(active.contains(new String(expected,StandardCharsets.ISO_8859_1)));
+        }
+        require(active.indexOf("sgpd")>0&&active.indexOf("sbgp")>0);
+        byte[] patched=f.bytes.clone();
+        try{Mp4Timeline.apply(f,aligned);throw new AssertionError();}
+        catch(IOException expected){require(Arrays.equals(patched,f.bytes));}
+    }
+    static void longV1()throws Exception{
+        long mediaFrames=0x500000000L;
+        long playable=((mediaFrames-2048)*10000+47999)/48000;
+        require(playable>0xffffffffL);
+        byte[] audio=box("trak",header("tkhd",1,playable+427,true),
+            box("mdia",header("mdhd",48000,mediaFrames,true),box("hdlr",0,0,"soun"),
+            box("minf",box("stbl",box("stsd",0,1,8,"mp4a"),box("stsz",0,8,(int)(mediaFrames/1024))))));
+        Memory f=new Memory();
+        f.bytes=join(media,box("moov",header("mvhd",10000,playable+427,true),audio,track(false)));
+        int from=f.bytes.length;
+        Mp4Timeline.apply(f,new Mp4Timeline.Start(0,0,0,2048,true));
+        String active=new String(f.bytes,from,f.bytes.length-from,StandardCharsets.ISO_8859_1);
+        require(active.contains(new String(edits(true,-1,playable,2048),StandardCharsets.ISO_8859_1)));
+        require(active.contains(new String(header("mvhd",10000,playable,true),StandardCharsets.ISO_8859_1)));
+    }
     public static void main(String[] args)throws Exception{
+        for(boolean wide:new boolean[]{false,true})for(boolean two:new boolean[]{false,true}){
+            vendorEdits(wide,two,false);
+            vendorEdits(wide,two,true);
+        }
+        longV1();
+        System.out.println("PASS automatic v0/v1 MP4 headers, existing edits, empty gap, untouched CTTS video, long duration and no double trim");
+        automatic(33030,137465,2048,10240);
+        automatic(137465,33030,2048,10240);
+        automatic(33030,137465,1280,10400);
+        System.out.println("PASS aligned stereo AAC 48 kHz, priming only, both start orders, roll and diagnostics");
         run(12000,61000,5000,4429,0,9460,10000);
         run(60000,10000,-20000,2048,6300,10000,9300);
         run(-1000,3000,-4000,2048,0,10000,10000);

@@ -59,7 +59,7 @@ internal class CalibrationUi(private val activity: SyncActivity) {
                     key(current) {
                         val back = { if (current is Step.Adjust) intro("") else activity.finish() }
                         BackHandler(enabled = current is Step.Adjust) { back() }
-                        ManagerScaffold("高级校准", onBack = back) {
+                        ManagerScaffold("自定义修改", onBack = back) {
                             when (current) {
                                 Step.Intro -> Preparation()
                                 is Step.Adjust -> {

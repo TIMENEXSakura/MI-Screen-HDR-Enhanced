@@ -22,7 +22,7 @@ final class RecorderHook {
     static volatile boolean compatible;
     static volatile String audioStatus="",editStatus="",hdrStatus="";
     private static final ThreadLocal<Bundle> preparedOptions=new ThreadLocal<>();
-    static volatile boolean mp4Edits,audioSync,efficientVideo,extreme,advanced;
+    static volatile boolean mp4Edits,audioSync,efficientVideo,automatic,advanced;
     static volatile String syncKey="";
     static volatile String syncProfiles="";
     private static final Map<Object,Session> sessions=Collections.synchronizedMap(new WeakHashMap<>());
@@ -87,6 +87,7 @@ final class RecorderHook {
             }
             try {RecorderTiming.install(loader,dex);} catch(Throwable e){HookRuntime.log("Recorder timing unavailable: "+e);}
             try { RecorderPreferences.install(loader,dex); } catch(Throwable e) {detail="小米设置页接入失败："+e;HookRuntime.log(detail);}
+            try { RecorderExtraFps.install(loader,dex); } catch(Throwable e) {HookRuntime.log("Additional frame rates unavailable: "+e);}
             monitor.scheduleWithFixedDelay(RecorderHook::check,1,2,TimeUnit.SECONDS);
             HookRuntime.log("Xiaomi recorder graph adapter installed; shared backend settings connected");
         }catch(Throwable e){compatible=false;detail="录屏接口未适配："+e;phase="unsupported";HookRuntime.log(detail);}
@@ -122,7 +123,7 @@ final class RecorderHook {
                     Context owner=RecorderContext.owner(c.thisObject);
                     if(owner!=null){context=owner;RecorderCommunication.start(owner,process);}
                 }catch(Throwable e){HookRuntime.log("Recorder owner context unavailable: "+e);}
-                mp4Edits=false;editStatus="";audioSync=false;efficientVideo=false;extreme=false;advanced=false;syncKey="";syncProfiles="";audioStatus="";
+                mp4Edits=false;editStatus="";audioSync=false;efficientVideo=false;automatic=false;advanced=false;syncKey="";syncProfiles="";audioStatus="";
                 Bundle options=context==null?null:RecorderCommunication.recordingOptions(context);
                 preparedOptions.set(options);RecorderHdr.begin(c.thisObject,options);
                 configuring.set(c.thisObject);phase="prepared";detail="";RecorderCommunication.ping();}
@@ -146,10 +147,10 @@ final class RecorderHook {
                 advanced=audioSync&&options.getBoolean("advanced_sync",false);
                 mp4Edits=advanced&&options.getBoolean("mp4_edit_list",false);
                 if(mp4Edits)editStatus="未写入 MP4 标记，等待可用的单路音视频时钟";
-                extreme=audioSync&&!advanced&&options.getBoolean("extreme_sync",false);
+                automatic=audioSync&&!advanced&&options.getBoolean("auto_sync",false);
                 long ready=RecorderHdr.take((Surface)c.args[0]);
                 boolean fixed=options.getBoolean("fixed_fps",true);
-                if(!advanced&&!vk&&!fixed&&ready==0)return;
+                if(!automatic&&!advanced&&!vk&&!fixed&&ready==0)return;
                 int rate=0;
                 if(advanced||ready==0)try{rate=(Integer)fps.invoke(settings.get(recorder));}
                 catch(Throwable e){if(ready==0){if(vk||fixed)throw e;return;}}
@@ -159,7 +160,7 @@ final class RecorderHook {
                         syncProfiles=options.getString(SyncFit.TABLE,"");
                     }catch(Exception ignored){syncKey="";}
                 }
-                if(!vk&&!fixed&&ready==0)return;
+                if(!automatic&&!vk&&!fixed&&ready==0)return;
                 long handle=ready!=0?ready:NativeBridge.create((Surface)c.args[0],width.getInt(c.thisObject),height.getInt(c.thisObject),rate,vk);
                 try {
                     NativeBridge.setInputWait(handle,options.getInt("timeout_ms",2000),options.getBoolean("timeout_fatal",false));
@@ -229,10 +230,10 @@ final class RecorderHook {
             }
         });
     }
-    static long firstCaptureUs() {
+    static long firstCaptureUs(boolean producer) {
         Session session=active;
         if(session==null)return 0;
-        try{return new JSONObject(session.stats()).optLong("first_capture_us",0);}
+        try{return new JSONObject(session.stats()).optLong(producer?"producer_us":"first_capture_us",0);}
         catch(Exception ignored){return 0;}
     }
     private static void check() {

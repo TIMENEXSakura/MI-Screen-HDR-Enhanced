@@ -70,10 +70,10 @@ final class RecorderSettings {
                 if(!(request.get(key) instanceof Boolean))throw new IllegalArgumentException("录屏选项格式不正确");
                 edit.putBoolean(key,request.getBoolean(key));
             }
-            if(request.getBoolean("advanced_sync")&&request.getBoolean("extreme_sync"))
+            if(request.getBoolean("advanced_sync")&&request.getBoolean("auto_sync"))
                 throw new IllegalArgumentException("只能选择一种同步方式");
-            if(request.getBoolean("advanced_sync"))edit.putBoolean("extreme_sync",false);
-            if(request.getBoolean("extreme_sync"))edit.putBoolean("advanced_sync",false);
+            if(request.getBoolean("advanced_sync"))edit.putBoolean("auto_sync",false);
+            if(request.getBoolean("auto_sync"))edit.putBoolean("advanced_sync",false);
             if(request.getBoolean("clear_sync"))edit.remove(SyncFit.TABLE);
             if(request.containsKey("sync_key")){
                 String key=request.getString("sync_key","");

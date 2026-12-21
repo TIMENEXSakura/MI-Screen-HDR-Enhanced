@@ -3,6 +3,7 @@
 #include "fixed_cadence.h"
 #include "fence_wait.h"
 #include "capture_frame.h"
+#include "capture_origin.h"
 #include <android/native_window_jni.h>
 #include <android/log.h>
 #include <media/NdkImageReader.h>
@@ -40,7 +41,7 @@ class Engine {
     std::mutex mutex;
     std::condition_variable wake;
     bool quitting=false, available=false, initialized=false, active=true;
-    int64_t baseTimestamp=0, firstTimestamp=0, firstCaptureUs=0;
+    int64_t baseTimestamp=0, firstTimestamp=0, firstCaptureUs=0, producerUs=0;
     std::string error, driver;
     uint64_t acquired=0, rendered=0, rateLimited=0, badTimestamps=0;
     uint64_t fenceTimeouts=0, repeated=0, missed=0, generation=0;
@@ -166,9 +167,11 @@ class Engine {
                 previousInput=timestamp;
                 // Capture the first accepted frame, not the time the encoder was configured.
                 if(!firstCaptureUs) {
-                    timespec boot{};clock_gettime(CLOCK_BOOTTIME,&boot);
+                    timespec boot{},mono{};clock_gettime(CLOCK_MONOTONIC,&mono);clock_gettime(CLOCK_BOOTTIME,&boot);
                     std::lock_guard<std::mutex> lock(mutex);
                     firstCaptureUs=boot.tv_sec*1000000LL+boot.tv_nsec/1000;
+                    producerUs=captureOriginUs(timestamp,mono.tv_sec*1000000000LL+mono.tv_nsec,
+                        boot.tv_sec*1000000000LL+boot.tv_nsec);
                 }
                 AHardwareBuffer* buffer=nullptr; require(AImage_getHardwareBuffer(image.get(),&buffer)==AMEDIA_OK && buffer,"Missing capture hardware buffer");
                 AHardwareBuffer_Desc desc{}; AHardwareBuffer_describe(buffer,&desc);
@@ -232,7 +235,7 @@ public:
         out<<"{\"backend\":"<<jsonString(vulkan?"vulkan":"gles")<<",\"driver\":"<<jsonString(driver)
            <<",\"hs\":"<<hs<<",\"source\":"<<source<<",\"hdr_frames\":"<<hdrFrames
            <<",\"fixed_fps\":"<<(fixedRate?fps:0)<<",\"repeated\":"<<repeated<<",\"missed\":"<<missed
-           <<",\"acquired\":"<<acquired<<",\"first_capture_us\":"<<firstCaptureUs<<",\"submitted\":"<<rendered<<",\"rate_limited\":"<<rateLimited
+           <<",\"acquired\":"<<acquired<<",\"first_capture_us\":"<<firstCaptureUs<<",\"producer_us\":"<<producerUs<<",\"submitted\":"<<rendered<<",\"rate_limited\":"<<rateLimited
            <<",\"invalid_timestamps\":"<<badTimestamps<<",\"submit_and_wait_ms_mean\":"<<(rendered?totalMs/rendered:0)
            <<",\"submit_and_wait_ms_max\":"<<maxMs<<",\"fence_timeouts\":"<<fenceTimeouts<<",\"fence_timeout_ms\":"<<fenceTimeoutMs
            <<",\"warning\":"<<jsonString(warning)<<",\"error\":"<<jsonString(error)<<"}";

@@ -104,14 +104,14 @@ public class SyncFitTest {
         check(depth.transport==46439&&depth.start==depth.frames(110000+46439+80272));
         check(fit.withBase(12000).applied()==12000+fit.residual());
         check(fit.withBase(12000).withBase(12000).applied()==12000+fit.residual());
-        CaptureClock dynamic=new CaptureClock(44100,44100);
-        dynamic.fixed(80272);dynamic.dynamic();
+        CaptureClock automatic=new CaptureClock(44100,44100);
+        automatic.fixed(80272);automatic.automatic(-1);
         for(int n=1;n<=6;n++){
-            long r=n*1024L,p=r+2048,t=1000000+dynamic.micros(p);
-            dynamic.observe(r,t+30,p,t);
-            check(dynamic.anchor(1110000,false)==(n==6));
+            long r=n*1024L,p=r+2048,t=1000000+automatic.micros(p);
+            automatic.observe(r,t+30,p,t);
+            check(automatic.anchor(1110000,false)==(n==6));
         }
-        check(dynamic.start==a.start&&!dynamic.calibrated&&dynamic.applied==0);
+        check(automatic.start==a.start&&!automatic.calibrated&&automatic.applied==0);
         CaptureClock stalled=clock(80272);
         for(int n=7;n<180;n++){
             long r=n*1024L,p=r+2048,t=1000000+stalled.micros(p);
@@ -121,8 +121,8 @@ public class SyncFitTest {
         }
         check(stalled.losses==0&&Math.abs(stalled.correction)<300);
         System.out.println("PASS draining a 715 ms temporary backlog causes no permanent clock jump");
-        b=dynamic;
-        System.out.println("PASS baseline + 80272 us independently of queue depth, no repeated addition, dynamic mode independent");
+        b=a;
+        System.out.println("PASS baseline + 80272 us independently of queue depth, no repeated addition, automatic mode independent");
         long prev=-1;
         for(int n=7;n<9000;n++){
             long r=n*1024L,p=r+2048,t=1000000+b.micros(p)+n*2;
@@ -132,6 +132,6 @@ public class SyncFitTest {
             prev=stamp;
         }
         check(Math.abs(b.correction-18000)<100&&b.losses==0);
-        System.out.println("PASS extreme sync profiles, signed PCM anchor, marker outliers, cold fallback and long drift");
+        System.out.println("PASS custom sync profiles, signed PCM anchor, marker outliers, cold fallback and long drift");
     }
 }

@@ -56,10 +56,10 @@ final class HdrCaptureHooks {
         HookRuntime.add(a.build,new HookRuntime.Callback(){
             protected void before(HookRuntime.Call call)throws Throwable {
                 Scope s=ACTIVE.get();if(!a.ready||s==null||!s.requested()||s.preparing||s.retrying||s.changed)return;
-                if("compat".equals(s.config.hdrCaptureMode)&&a.miMode==null){s.put("reason","此系统没有小米兼容取帧参数，保留原有路径");return;}
+                if("compat".equals(s.config.hdrCaptureMode)&&a.miMode==null){s.put("reason",Lang.pick("此系统没有小米兼容取帧参数，保留原有路径","No compatible capture options. Using standard capture."));return;}
                 Object builder=call.thisObject;
                 int format=a.format.getInt(builder),mode=a.miMode==null?0:a.miMode.getInt(builder);boolean preserve=a.preserve.getBoolean(builder);
-                if(format!=1||preserve){s.put("reason","原有请求使用特殊格式或显示匹配，未叠加修改");return;}
+                if(format!=1||preserve){s.put("reason",Lang.pick("原有请求使用特殊格式或显示匹配，未叠加修改","The original request already specifies a format or display match."));return;}
                 s.preparing=true;
                 try{s.originalArgs=a.build.invoke(builder);}finally{s.preparing=false;}
                 try {
@@ -92,7 +92,7 @@ final class HdrCaptureHooks {
         try {
             if(Boolean.TRUE.equals(a.secure.invoke(buffer))){s.blocked=true;s.put("status","protected");return original;}
             HardwareBuffer hardware=(HardwareBuffer)a.getHardware.invoke(buffer);
-            if(hardware==null||hardware.isClosed())throw new IllegalStateException("高精度缓冲区不可用");
+            if(hardware==null||hardware.isClosed())throw new IllegalStateException(Lang.pick("高精度缓冲区不可用","High-precision buffer unavailable"));
             if((hardware.getUsage()&HardwareBuffer.USAGE_PROTECTED_CONTENT)!=0){s.blocked=true;s.put("status","protected");return original;}
             boolean hdr=Boolean.TRUE.equals(a.hdr.invoke(buffer));float ratio=a.ratio.getFloat(buffer);
             Object data=HookObjects.getAdditionalInstanceField(buffer,DATASPACE);
@@ -100,7 +100,7 @@ final class HdrCaptureHooks {
             if(original!=null&&original.hasGainmap()){
                 s.put("status",HdrSignal.inspect(original).hdr?"native_gainmap_retained":"neutral_gainmap_retained");return original;
             }
-            if(hardware.getFormat()!=HardwareBuffer.RGBA_FP16||!(data instanceof Integer))throw new IllegalStateException("系统未返回已确认格式与色彩范围的 FP16 画面");
+            if(hardware.getFormat()!=HardwareBuffer.RGBA_FP16||!(data instanceof Integer))throw new IllegalStateException(Lang.pick("系统未返回已确认格式与色彩范围的 FP16 画面","The system did not return a confirmed FP16 frame and color range"));
             s.put("preciseReadStarted",true);
             HdrCaptureImage.Result result=HdrCaptureImage.read(original,(Integer)data,ratio,hdr,s.config.captureRgb,failure->{
                 s.put("rgbFailure",failure.toString());
@@ -132,10 +132,10 @@ final class HdrCaptureHooks {
             Object window=Class.forName("android.view.IWindowManager$Stub").getDeclaredMethod("asInterface",android.os.IBinder.class).invoke(null,service);
             a.wmsCapture.invoke(window,s.display,s.originalArgs,listener);
             Method getBuffer=listener.getClass().getDeclaredMethod("getBuffer");getBuffer.setAccessible(true);result=getBuffer.invoke(listener);
-            if(result==null)throw new IllegalStateException("原有截图路径未返回画面");
+            if(result==null)throw new IllegalStateException(Lang.pick("原有截图路径未返回画面","The system returned no frame"));
             if(Boolean.TRUE.equals(a.secure.invoke(result))){s.put("status","protected");return null;}
             Bitmap bitmap=(Bitmap)a.asBitmap.invoke(result);
-            if(bitmap==null)throw new IllegalStateException("原有截图路径未返回图片");
+            if(bitmap==null)throw new IllegalStateException(Lang.pick("原有截图路径未返回图片","The system returned no image"));
             if(s.config.captureRgb||s.config.precision){
                 s.put("systemPrecisionStarted",true);
                 try{

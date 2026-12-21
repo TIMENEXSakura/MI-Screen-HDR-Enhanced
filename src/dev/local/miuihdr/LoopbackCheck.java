@@ -18,8 +18,8 @@ final class LoopbackCheck {
     private int next=MixAlignment.SHORT,tries;
     private volatile boolean busy,done,invalid;
     private volatile int offset;
-    private volatile String status="尚无可靠复核，保留原估算";
-    String status(){return invalid?"时钟变化，保留原估算":status;}
+    private volatile String status=Lang.pick("尚无可靠复核，保留原估算","Using the initial estimate until verified");
+    String status(){return invalid?Lang.pick("时钟变化，保留原估算","Clock changed. Kept the initial estimate"):status;}
     int correction(){return invalid?0:offset;}
     void read(byte[] input,int bytes,int channels,CaptureClock clock,boolean armed){
         if(clock.phase.events!=0)invalid=true;
@@ -41,17 +41,17 @@ final class LoopbackCheck {
                     Uri.parse("content://dev.local.miuihdr.options"),"recorder_loopback",null,request);
                 if(reply==null||!reply.containsKey("lag"))return;
                 int lag=reply.getInt("lag");
-                if(lag==MixAlignment.UNKNOWN){status="环回信号不足，保留原估算";return;}
+                if(lag==MixAlignment.UNKNOWN){status=Lang.pick("环回信号不足，保留原估算","Signal too weak. Kept the initial estimate");return;}
                 if(Math.abs(base-wallBase())>5){invalid=true;return;}
                 if(lag < -240||lag>240)return;
                 offset=Math.abs(lag)<10?0:lag*1000;
-                status="环回复核 "+(lag>0?"+":"")+lag+" ms";
+                status=Lang.pick("环回复核 ","Loopback check ")+(lag>0?"+":"")+lag+" ms";
                 done=true;
             }catch(RuntimeException ignored){
                 // The recording remains usable if the manager is offline.
             }finally{
                 if(!done&&attempt>=3){
-                    if(status.startsWith("尚无"))status="环回复核不可用，保留原估算";
+                    if(status.startsWith(Lang.pick("尚无","Using the initial")))status=Lang.pick("环回复核不可用，保留原估算","Loopback check unavailable. Kept the initial estimate");
                     done=true;
                 }
                 busy=false;

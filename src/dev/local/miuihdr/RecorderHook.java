@@ -42,8 +42,8 @@ final class RecorderHook {
         }
         void report(JSONObject data){
             if(hdr.isEmpty()||data.optLong("submitted")==0)return;
-            String source=data.optLong("hdr_frames")>0?"已检测到 HDR 标记":"未检测到 HDR 标记，画面可能已转为 SDR";
-            String next=hdr+" · "+source+(mirrorRequested?"":" · 未启用屏幕增益修复");
+            String source=data.optLong("hdr_frames")>0?Lang.pick("已检测到 HDR 标记","HDR metadata detected"):Lang.pick("未检测到 HDR 标记，画面可能已转为 SDR","HDR metadata missing. The image may be SDR");
+            String next=hdr+" · "+source+(mirrorRequested?"":Lang.pick(" · 未启用屏幕增益修复"," · Screen gain fix inactive"));
             if(!next.equals(hdrStatus)){hdrStatus=next;RecorderCommunication.ping();}
         }
         Surface input;
@@ -70,14 +70,10 @@ final class RecorderHook {
     static void install(ClassLoader loader,String process,android.content.pm.ApplicationInfo info) {
         try {
             RecorderDex dex=RecorderDex.scan(info.sourceDir,info.splitSourceDirs);
-            Class<?> application=Class.forName(info.className,false,loader);
-            HookRuntime.add(application.getDeclaredMethod("onCreate"),new HookRuntime.Callback(){@Override protected void after(HookRuntime.Call c){
-                context=((Application)c.thisObject).getApplicationContext();
-                RecorderCommunication.start(context,process);
-            }});
-            try {Context current=RecorderContext.current(application);
-                if(current!=null){context=current;RecorderCommunication.start(current,process);}
-            }catch(Throwable unavailable){HookRuntime.log("Recorder context deferred to startup: "+unavailable);}
+            // The entry now waits for Application and module verification.
+            context=HookObjects.currentApplication();
+            if(context==null)return;
+            RecorderCommunication.start(context,process);
             installGraph(loader,process,dex);
             compatible=true;
             try {RecorderWait.install(loader,dex);}catch(Throwable failure){HookRuntime.log("Video codec wait unavailable: "+failure);}
@@ -86,11 +82,11 @@ final class RecorderHook {
                 RecorderAudio.unavailable(failure);
             }
             try {RecorderTiming.install(loader,dex);} catch(Throwable e){HookRuntime.log("Recorder timing unavailable: "+e);}
-            try { RecorderPreferences.install(loader,dex); } catch(Throwable e) {detail="小米设置页接入失败："+e;HookRuntime.log(detail);}
+            try { RecorderPreferences.install(loader,dex); } catch(Throwable e) {detail=Lang.pick("小米设置页接入失败：","Recorder settings unavailable: ")+e;HookRuntime.log(detail);}
             try { RecorderExtraFps.install(loader,dex); } catch(Throwable e) {HookRuntime.log("Additional frame rates unavailable: "+e);}
             monitor.scheduleWithFixedDelay(RecorderHook::check,1,2,TimeUnit.SECONDS);
             HookRuntime.log("Xiaomi recorder graph adapter installed; shared backend settings connected");
-        }catch(Throwable e){compatible=false;detail="录屏接口未适配："+e;phase="unsupported";HookRuntime.log(detail);}
+        }catch(Throwable e){compatible=false;detail=Lang.pick("录屏接口未适配：","Unsupported recording API: ")+e;phase="unsupported";HookRuntime.log(detail);}
     }
     private static void installGraph(ClassLoader loader,String process,RecorderDex d)throws Exception {
         String sf=d.unique("validated",null).owner(),v=d.unique("prepare",null).owner();
@@ -111,7 +107,7 @@ final class RecorderHook {
         if(fps.getReturnType()!=int.class || getter.getReturnType()!=Surface.class)throw new NoSuchMethodException("Recorder graph shape changed");
         Constructor<?> constructor=surface.getDeclaredConstructor(Surface.class,config,long.class,int.class,callback.getType());
         if(!HookRuntime.deoptimize(constructor)||!HookRuntime.deoptimize(prepare)||!HookRuntime.deoptimize(start)||!HookRuntime.deoptimize(stop))
-            throw new IllegalStateException("无法确认录屏调用链去优化，保留原生后端");
+            throw new IllegalStateException(Lang.pick("无法确认录屏调用链去优化，保留原生后端","Couldn’t verify hooks. Using system renderer."));
         // Resolve the whole adapter before installing interception points.
         RecorderHdr.install(loader,d);
         try{installHdrMirror();}catch(Throwable unsupported){
@@ -127,7 +123,7 @@ final class RecorderHook {
                 Bundle options=context==null?null:RecorderCommunication.recordingOptions(context);
                 preparedOptions.set(options);RecorderHdr.begin(c.thisObject,options);
                 configuring.set(c.thisObject);phase="prepared";detail="";RecorderCommunication.ping();}
-            @Override protected void after(HookRuntime.Call c){configuring.remove();preparedOptions.remove();RecorderHdr.finish(c.thisObject,c.hasThrowable());if(c.hasThrowable()){phase="error";detail="小米录屏准备失败："+detail;}RecorderCommunication.ping();}
+            @Override protected void after(HookRuntime.Call c){configuring.remove();preparedOptions.remove();RecorderHdr.finish(c.thisObject,c.hasThrowable());if(c.hasThrowable()){phase="error";detail=Lang.pick("小米录屏准备失败：","Recorder setup failed: ")+detail;}RecorderCommunication.ping();}
         });
         HookRuntime.add(initialize,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){
             Context app=context;
@@ -136,7 +132,7 @@ final class RecorderHook {
             try {
                 Bundle options=preparedOptions.get();
                 if(options==null){
-                    detail="无法读取设置，本次使用系统录屏";
+                    detail=Lang.pick("无法读取设置，本次使用系统录屏","Can’t read settings. Using system recording.");
                     notifyError(detail);return;
                 }
                 HookRuntime.log("Recorder startup backend="+options.getString("backend")+" cached="+options.getBoolean("settings_cached")+" revision="+options.getLong("settings_revision"));
@@ -146,7 +142,7 @@ final class RecorderHook {
                 boolean vk="vulkan".equals(options.getString("backend"));
                 advanced=audioSync&&options.getBoolean("advanced_sync",false);
                 mp4Edits=advanced&&options.getBoolean("mp4_edit_list",false);
-                if(mp4Edits)editStatus="未写入 MP4 标记，等待可用的单路音视频时钟";
+                if(mp4Edits)editStatus=Lang.pick("未写入 MP4 标记，等待可用的单路音视频时钟","Waiting for audio and video timestamps");
                 automatic=audioSync&&!advanced&&options.getBoolean("auto_sync",false);
                 long ready=RecorderHdr.take((Surface)c.args[0]);
                 boolean fixed=options.getBoolean("fixed_fps",true);
@@ -175,10 +171,10 @@ final class RecorderHook {
                     sessions.put(c.thisObject,session); input.set(c.thisObject,session.input);
                 }catch(Throwable e){NativeBridge.stop(handle);throw e;}
                 c.setResult(null);phase="prepared";actual=vk?"vulkan":"gles";detail=ready!=0?hdrStatus:options.getBoolean("settings_cached",false)
-                    ?"录屏已就绪，暂时沿用上次的配置。":fixed?"固定帧率已就绪":"Vulkan 已就绪";
+                    ?Lang.pick("录屏已就绪，暂时沿用上次的配置。","Ready with the last saved settings."):fixed?Lang.pick("固定帧率已就绪","Fixed frame rate ready"):Lang.pick("Vulkan 已就绪","Vulkan ready");
             }catch(Throwable e){
                 phase="error";actual="idle";detail=e.toString();HookRuntime.log("Recorder initialization failed: "+e);
-                c.setThrowable(new IllegalStateException("无法启动所选录屏模式，请检查录屏设置",e));notifyError(detail);
+                c.setThrowable(new IllegalStateException(Lang.pick("无法启动所选录屏模式，请检查录屏设置","Recording mode unavailable. Check recording settings."),e));notifyError(detail);
             }
         }});
         for(Method target:new Method[]{current,texture})HookRuntime.add(target,new HookRuntime.Callback(){@Override protected void before(HookRuntime.Call c){if(sessions.containsKey(c.thisObject))c.setResult(null);}});
@@ -195,7 +191,7 @@ final class RecorderHook {
             @Override protected void before(HookRuntime.Call c){RecorderHdr.enter(c.thisObject);}
             @Override protected void after(HookRuntime.Call c){
             RecorderHdr.leave(c.thisObject,c.hasThrowable());
-            if(c.hasThrowable()){phase="error";detail="小米录屏未能开始";RecorderCommunication.ping();return;}
+            if(c.hasThrowable()){phase="error";detail=Lang.pick("小米录屏未能开始","Xiaomi Screen Recorder couldn’t start.");RecorderCommunication.ping();return;}
             phase="recording";if(active==null)actual="gles";
             RecorderWait.started(c.thisObject,efficientVideo);
             RecorderCommunication.ping();
@@ -248,5 +244,5 @@ final class RecorderHook {
             if(recorder!=null){Object listener=codecListener.get(recorder);if(listener!=null)callbackError.invoke(listener,new IllegalStateException(session.backend+": "+error));}
         }catch(Throwable e){HookRuntime.log("Recorder monitor: "+e);}
     }
-    static void notifyError(String error){Context app=context;if(app!=null)main.post(() -> Toast.makeText(app,"录屏："+error,Toast.LENGTH_LONG).show());}
+    static void notifyError(String error){Context app=context;if(app!=null)main.post(() -> Toast.makeText(app,Lang.pick("录屏：","Recording: ")+error,Toast.LENGTH_LONG).show());}
 }

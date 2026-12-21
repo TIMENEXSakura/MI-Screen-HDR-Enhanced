@@ -64,7 +64,7 @@ final class RecorderEdits {
                 target.prepare();
                 target.timing=start;target.loopback=loopback;
             }
-            RecorderHook.editStatus="MP4 同步标记待写入";
+            RecorderHook.editStatus=Lang.pick("MP4 同步标记待写入","MP4 timing pending");
             return true;
         }catch(Throwable failure){HookRuntime.log("MP4 handle unavailable: "+failure);return false;}
     }
@@ -93,11 +93,11 @@ final class RecorderEdits {
             int lag=target.loopback==null?0:target.loopback.correction();
             if(lag!=0)start=new Mp4Timeline.Start(start.audio(),start.video(),0,start.warmup(),true,lag);
             Mp4Timeline.Result result=Mp4Timeline.apply(target.file,start);
-            RecorderHook.editStatus=String.format(Locale.ROOT,"已写入 MP4 同步标记 · 音频跳过 %.3f ms · 画面跳过 %.3f ms · 校准 %+.2f ms",
+            RecorderHook.editStatus=String.format(Locale.ROOT,Lang.pick("已写入 MP4 同步标记 · 音频跳过 %.3f ms · 画面跳过 %.3f ms · 校准 %+.2f ms","MP4 timing saved · Skip %.3f ms of audio and %.3f ms of video · Adjustment %+.2f ms"),
                 result.audioMs(),result.videoMs(),(start.calibration()+result.residual())/1000d)
-                +(lag!=result.residual()?" · 文件时序不兼容，仅保留预热补偿":"");
+                +(lag!=result.residual()?Lang.pick(" · 文件时序不兼容，仅保留预热补偿"," · Incompatible timing. Applied AAC priming only"):"");
         }catch(Throwable failure){
-            RecorderHook.editStatus="MP4 标记写入失败，原始音轨未对齐";
+            RecorderHook.editStatus=Lang.pick("MP4 标记写入失败，原始音轨未对齐","Couldn’t save MP4 timing. Audio start unchanged");
             HookRuntime.log("MP4 timeline not applied: "+failure);
         }finally{target.close();if(start!=null)RecorderCommunication.ping();}
     }

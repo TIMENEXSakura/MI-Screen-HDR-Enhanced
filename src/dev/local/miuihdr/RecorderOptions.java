@@ -16,19 +16,19 @@ final class RecorderOptions {
     static String vendor(String name){
         String[] parts=name.toLowerCase(java.util.Locale.ROOT).split("[._-]");
         int i=parts.length>1&&(parts[0].equals("c2")||parts[0].equals("omx"))?1:0;
-        if(parts.length<=i)return "未知";
+        if(parts.length<=i)return Lang.pick("未知","Unknown");
         return switch(parts[i]){
-            case "qti","qcom","qualcomm" -> "高通";
-            case "mtk","mediatek" -> "联发科";
-            case "mi","xiaomi","miui" -> "小米";
+            case "qti","qcom","qualcomm" -> Lang.pick("高通","Qualcomm");
+            case "mtk","mediatek" -> Lang.pick("联发科","MediaTek");
+            case "mi","xiaomi","miui" -> Lang.pick("小米","Xiaomi");
             case "oppo" -> "OPPO";
             case "oplus" -> "OPLUS";
             case "android" -> "Google / Android";
             case "google" -> "Google";
-            case "exynos","sec","samsung" -> "三星";
-            case "hisi","hisilicon" -> "海思";
-            case "sprd","unisoc" -> "紫光展锐";
-            default -> "未知";
+            case "exynos","sec","samsung" -> Lang.pick("三星","Samsung");
+            case "hisi","hisilicon" -> Lang.pick("海思","HiSilicon");
+            case "sprd","unisoc" -> Lang.pick("紫光展锐","Unisoc");
+            default -> Lang.pick("未知","Unknown");
         };
     }
     static final String HS="hs_ratio_tenths";
@@ -39,13 +39,13 @@ final class RecorderOptions {
         return switch(value) {
             case "gles" -> "OpenGL ES";
             case "vulkan" -> "Vulkan";
-            case "default" -> "系统默认";
-            case "idle" -> "未录制";
-            default -> "未知";
+            case "default" -> Lang.pick("系统默认","System default");
+            case "idle" -> Lang.pick("未录制","Idle");
+            default -> Lang.pick("未知","Unknown");
         };
     }
     static boolean validBackend(String mode) {return "gles".equals(mode)||"vulkan".equals(mode);}
     static boolean validWait(int ms) {return ms==500||ms==1000||ms==2000||ms==5000||ms==10000;}
     static boolean recording(String phase) {return "recording".equals(phase)||"prepared".equals(phase);}
-    static String waitLabel(int ms) {return ms==500?"0.5 秒":(ms/1000)+" 秒";}
+    static String waitLabel(int ms) {return ms==500?Lang.pick("0.5 秒","0.5 seconds"):(ms/1000)+Lang.pick(" 秒"," s");}
 }

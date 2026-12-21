@@ -4,21 +4,21 @@ public final class HdrTestAssets {
  public static Bitmap[] load(android.content.Context c)throws IOException{
  BitmapFactory.Options o=new BitmapFactory.Options();o.inSampleSize=2;Bitmap photo;
  try(InputStream in=c.getAssets().open("hdr-clouds.jpg")){photo=BitmapFactory.decodeStream(in,null,o);}
- if(photo==null||!photo.hasGainmap())throw new IOException("测试素材缺少增益图");
+ if(photo==null||!photo.hasGainmap())throw new IOException(Lang.pick("测试素材缺少增益图","Test asset has no gain map"));
  Bitmap plain=photo.copy(Bitmap.Config.ARGB_8888,false);plain.setGainmap(null);Bitmap chart=createChart();Bitmap chartSdr=chart.copy(Bitmap.Config.ARGB_8888,false);chartSdr.setGainmap(null);return new Bitmap[]{photo,plain,chart,chartSdr};
  }
     public static String inspect(android.content.Context context, Uri uri) throws IOException {
         BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
         try (InputStream in = context.getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(in, null, bounds); }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IOException("无法解码图片");
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IOException(Lang.pick("无法解码图片","Couldn’t decode the image"));
         BitmapFactory.Options options = new BitmapFactory.Options(); options.inSampleSize = 1;
         while ((long)bounds.outWidth * bounds.outHeight / options.inSampleSize / options.inSampleSize > 16000000L) options.inSampleSize *= 2;
         Bitmap image;
         try (InputStream in = context.getContentResolver().openInputStream(uri)) { image = BitmapFactory.decodeStream(in, null, options); }
-        if (image == null) throw new IOException("无法解码图片");
+        if (image == null) throw new IOException(Lang.pick("无法解码图片","Couldn’t decode the image"));
         try {
             String base = bounds.outWidth + " × " + bounds.outHeight + "  ·  " + bounds.outMimeType;
-            if (!image.hasGainmap()) return base + "\n\n没有增益图。这张图片仅能按 SDR 显示。";
+            if (!image.hasGainmap()) return base + Lang.pick("\n\n没有增益图。这张图片仅能按 SDR 显示。","\n\nNo gain map. This image displays in SDR only.");
             Gainmap gm = image.getGainmap(); Bitmap map = gm.getGainmapContents(); int[] row = new int[map.getWidth()];
             int peak = 0; long nonzero = 0; boolean alpha = map.getConfig() == Bitmap.Config.ALPHA_8;
             for (int y = 0; y < map.getHeight(); y++) { map.getPixels(row, 0, row.length, 0, y, row.length, 1);
@@ -26,9 +26,9 @@ public final class HdrTestAssets {
                     peak = Math.max(peak, v); if (v > 1) nonzero++; }
             }
             float ratio = gm.getDisplayRatioForFullHdr(); boolean valid = peak > 1 && Float.isFinite(ratio) && ratio > 1.01f;
-            return base + "\n\n" + (valid ? "检测到有效 HDR 增益信号。" : peak <= 1 ? "增益图接近全黑，未检测到有效高光。" : "存在增益图，但 HDR 比例没有提升。") +
-                String.format(Locale.ROOT, "\n完整 HDR 显示比例：%.3f×\n增益图峰值：%d / 255\n有效区域：%.2f%%", ratio, peak, nonzero * 100.0 / map.getWidth() / map.getHeight()) +
-                (options.inSampleSize > 1 ? "\n大图已缩小分析，极小高光可能遗漏。" : "") + "\n\n有效增益图表示文件含有 HDR 信息，不代表各应用的显示亮度相同。";
+            return base + "\n\n" + (valid ? Lang.pick("检测到有效 HDR 增益信号。","HDR gain detected.") : peak <= 1 ? Lang.pick("增益图接近全黑，未检测到有效高光。","The gain map is almost black. No highlights detected.") : Lang.pick("存在增益图，但 HDR 比例没有提升。","A gain map is present but does not increase the HDR ratio.")) +
+                String.format(Locale.ROOT, Lang.pick("\n完整 HDR 显示比例：%.3f×\n增益图峰值：%d / 255\n有效区域：%.2f%%","\nFull HDR ratio: %.3f×\nPeak gain map value: %d / 255\nActive area: %.2f%%"), ratio, peak, nonzero * 100.0 / map.getWidth() / map.getHeight()) +
+                (options.inSampleSize > 1 ? Lang.pick("\n大图已缩小分析，极小高光可能遗漏。","\nThe image was scaled down. Very small highlights may be missed.") : "") + Lang.pick("\n\n有效增益图表示文件含有 HDR 信息，不代表各应用的显示亮度相同。","\n\nThe gain map contains HDR information. Brightness may vary by app.");
         } finally { image.recycle(); }
     }
     public static Bitmap createChart() {

@@ -19,9 +19,9 @@ internal object ScreenshotControl {
                     val process = ProcessBuilder("su", "-c", "/system/bin/am force-stop --user all com.miui.screenshot")
                         .redirectErrorStream(true).start()
                     val output = process.inputStream.bufferedReader().use { it.readText().takeLast(1500) }
-                    if (process.waitFor() == 0) "系统截屏已停止，下次截图时重新启动。"
-                    else "停止失败：${output.ifBlank { "请检查 Root 授权" }}"
-                } catch (e: Exception) { "停止失败：${e.message ?: "无法获取 Root 权限"}" }
+                    if (process.waitFor() == 0) appText(R.string.ui_screenshots_closed_it_will_restart_on)
+                    else appText(R.string.ui_couldn_t_close_screenshots_1_s_2, output.ifBlank { appText(R.string.root_denied) })
+                } catch (e: Exception) { appText(R.string.ui_couldn_t_close_screenshots_1_s, e.message ?: appText(R.string.root_denied)) }
             }
             busy = false
             Toast.makeText(app, result, Toast.LENGTH_LONG).show()

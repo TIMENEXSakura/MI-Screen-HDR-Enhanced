@@ -1,0 +1,464 @@
+<resources>
+    <string name="language_title" formatted="false">"应用语言"</string>
+    <string name="language_help" formatted="false">"仅更改小米截录增强的界面语言。"</string>
+    <string name="language_system" formatted="false">"跟随系统"</string>
+    <string name="language_apply" formatted="false">"应用"</string>
+    <string name="language_cancel" formatted="false">"取消"</string>
+    <string name="module_inactive" formatted="false">"底层修复未生效"</string>
+    <string name="module_checking" formatted="false">"正在检查底层模块…"</string>
+    <string name="module_missing" formatted="false">"请先在首页的「底层模块」中安装「%1$s」，然后重启手机。"</string>
+    <string name="module_pending" formatted="false">"「%1$s」已安装。请重启手机，待模块生效后再使用这些功能。"</string>
+    <string name="module_disabled" formatted="false">"请在 Root 管理器中启用「%1$s」，然后重启手机。"</string>
+    <string name="module_removing" formatted="false">"「%1$s」即将移除。请在 Root 管理器中取消移除，或在重启后重新安装。"</string>
+    <string name="module_failed" formatted="false">"「%1$s」未正常加载。请检查模块状态，重启后再试。"</string>
+    <string name="module_unknown" formatted="false">"无法确认「%1$s」的状态。请检查 Root 授权后刷新。"</string>
+    <string name="module_retry" formatted="false">"刷新"</string>
+    <string name="module_install_title" formatted="false">"安装「%1$s」？"</string>
+    <string name="module_update_title" formatted="false">"更新「%1$s」？"</string>
+    <string name="module_install_body" formatted="false">"将安装「%1$s」%2$s，重启手机后生效。其他模块不受影响。"</string>
+    <string name="test_locked" formatted="false">"模块生效后可预览 HDR 测试图"</string>
+    <string name="so_size" formatted="false">"文件大小为 %1$s 字节。"</string>
+    <string name="so_unknown" formatted="false">"未提供文件大小，将按实际读取的字节数检查。"</string>
+    <string name="task_failed" formatted="false">"无法启动任务"</string>
+    <string name="root_denied" formatted="false">"请检查 Root 授权。"</string>
+    <string name="ui_cancel_calibration" formatted="false">"取消校准"</string>
+    <string name="ui_1_s_of_2_s_tones" formatted="false">"已播放 %1$s / %2$s 组"</string>
+    <string name="ui_keep_recording_until_the_tones_finish" formatted="false">"请保持录屏，直到提示音播放完毕"</string>
+    <string name="ui_calibrating" formatted="false">"正在校准"</string>
+    <string name="ui_no_adjustment_needed" formatted="false">"无需额外调整"</string>
+    <string name="ui_delay_audio_by" formatted="false">"声音延后 "</string>
+    <string name="ui_advance_audio_by" formatted="false">"声音提前 "</string>
+    <string name="ui_reset_to_automatic_calibration" formatted="false">"归零，恢复自动校准"</string>
+    <string name="ui_if_audio_is_early_increase_the" formatted="false">"每次可调整 1 毫秒。声音比画面早时，向正方向调整；声音比画面晚时，向负方向调整。下次录屏生效。"</string>
+    <string name="ui_extra_audio_delay_in_1_ms" formatted="false">"额外声音延迟，每格 1 毫秒"</string>
+    <string name="ui_increase_by_1_ms" formatted="false">"增加 1 毫秒"</string>
+    <string name="ui_decrease_by_1_ms" formatted="false">"减少 1 毫秒"</string>
+    <string name="ui_extra_audio_delay" formatted="false">"额外声音延迟"</string>
+    <string name="ui_auto_calibration" formatted="false">"自动校准"</string>
+    <string name="ui_1_s_ms_earlier" formatted="false">"%1$s ms · 提前"</string>
+    <string name="ui_1_s_ms_later" formatted="false">"+%1$s ms · 延后"</string>
+    <string name="ui_close" formatted="false">"关闭"</string>
+    <string name="ui_positive_values_mean_the_sound_is" formatted="false">"正数表示声音晚于画面，负数表示声音早于画面。"</string>
+    <string name="ui_audio_sync_measurements" formatted="false">"音画偏差明细"</string>
+    <string name="ui_view_measurements" formatted="false">"查看测量明细"</string>
+    <string name="ui_save_calibration" formatted="false">"保存校准结果"</string>
+    <string name="ui_1_s_of_2_s" formatted="false">"%1$s / %2$s 组"</string>
+    <string name="ui_valid_samples" formatted="false">"有效样本"</string>
+    <string name="ui_variation_median_absolute_deviation" formatted="false">"波动（绝对偏差中位数）"</string>
+    <string name="ui_median_offset" formatted="false">"本次偏差（中位数）"</string>
+    <string name="ui_final_adjustment" formatted="false">"微调后的最终补偿"</string>
+    <string name="ui_audio_and_video_are_in_sync" formatted="false">"声音与画面同步"</string>
+    <string name="ui_audio_is_early_by" formatted="false">"声音早了 "</string>
+    <string name="ui_audio_is_late_by" formatted="false">"声音晚了 "</string>
+    <string name="ui_comparing_the_flashes_with_the_tones" formatted="false">"正在对比方格亮起和提示音响起的时间。"</string>
+    <string name="ui_measuring_audio_sync" formatted="false">"正在测量音画偏差"</string>
+    <string name="ui_analysis_runs_on_this_device_you" formatted="false">"视频仅在本机分析，校准后可删除。"</string>
+    <string name="ui_cancel" formatted="false">"取消"</string>
+    <string name="ui_other_apps" formatted="false">"其他应用"</string>
+    <string name="ui_files" formatted="false">"系统文件"</string>
+    <string name="ui_xiaomi_gallery" formatted="false">"小米相册"</string>
+    <string name="ui_open_video_from" formatted="false">"选择视频来源"</string>
+    <string name="ui_choose_recording" formatted="false">"选择刚才的录屏"</string>
+    <string name="ui_choose_calibration_clip" formatted="false">"选择校准视频"</string>
+    <string name="ui_wait_for_the_video_to_save" formatted="false">"等待视频保存，再选择刚才的录屏"</string>
+    <string name="ui_stop_recording_in_control_center" formatted="false">"在控制中心停止录屏"</string>
+    <string name="ui_choose_a_clip_made_before_calibration" formatted="false">"请选择首次校准前录制的视频。重复导入同一段视频不会重复叠加校准值。"</string>
+    <string name="ui_stop_screen_recording_now" formatted="false">"接下来，请停止系统录屏"</string>
+    <string name="ui_measure_sync_in_an_existing_clip" formatted="false">"使用已有录屏测量音画偏差"</string>
+    <string name="ui_tones_finished" formatted="false">"提示音已播放完毕"</string>
+    <string name="ui_import_calibration_clip" formatted="false">"导入校准视频"</string>
+    <string name="ui_current_settings" formatted="false">"当前设置 · "</string>
+    <string name="ui_next" formatted="false">"下一步"</string>
+    <string name="ui_match_the_recording_mode_frame_rate" formatted="false">"请选择录制时使用的模式、帧率、音源和缓冲大小。"</string>
+    <string name="ui_play_tones" formatted="false">"播放提示音"</string>
+    <string name="ui_return_here_and_tap_play_tones" formatted="false">"回到这里，点击「播放提示音」"</string>
+    <string name="ui_start_screen_recording_in_control_center" formatted="false">"从控制中心开始录屏"</string>
+    <string name="ui_select_device_audio_or_microphone_only" formatted="false">"选择系统声音或单独麦克风。用麦克风时，请在安静环境中外放提示音。"</string>
+    <string name="ui_about_15_seconds_10_tones" formatted="false">"约 15 秒  ·  10 组提示音"</string>
+    <string name="ui_record_a_calibration_clip" formatted="false">"录制校准视频"</string>
+    <string name="ui_adjust_delay" formatted="false">"调整延迟"</string>
+    <string name="ui_adjustment_1_s_2_s_ms" formatted="false">" · 微调 %1$s%2$s ms"</string>
+    <string name="ui_fine_tune_saved_calibration" formatted="false">"微调已保存的校准"</string>
+    <string name="ui_save_adjustment" formatted="false">"保存微调"</string>
+    <string name="ui_custom_sync" formatted="false">"自定义模式"</string>
+    <string name="ui_increase_by_0_25" formatted="false">"增加 0.25 倍"</string>
+    <string name="ui_decrease_by_0_25" formatted="false">"减小 0.25 倍"</string>
+    <string name="ui_for_example_set_4_to_use" formatted="false">"例如设为 4×，截图将始终使用 4×。"</string>
+    <string name="ui_at_4_1_gives_5_and" formatted="false">"例如当前为 4×，+1 得到 5×，−1 得到 3×。结果最低为 1×。"</string>
+    <string name="ui_enter_a_number_from_1_s" formatted="false">"请输入 %1$s 至 %2$s 之间的有限数值。"</string>
+    <string name="ui_fixed_hdr_to_sdr_ratio" formatted="false">"固定 HDR / SDR 比例"</string>
+    <string name="ui_offset" formatted="false">"增减值（倍）"</string>
+    <string name="ui_use_the_same_hdr_to_sdr" formatted="false">"每次使用固定的 HDR / SDR 比例。"</string>
+    <string name="ui_fixed_ratio" formatted="false">"强制指定比例"</string>
+    <string name="ui_add_to_or_subtract_from_the" formatted="false">"在系统亮度比例上加减指定值。"</string>
+    <string name="ui_relative_adjustment" formatted="false">"当前比例加减"</string>
+    <string name="ui_apply" formatted="false">"应用"</string>
+    <string name="ui_choose_how_to_adjust_brightness_changes" formatted="false">"选择亮度调整方式。更改将在下次截屏时生效。"</string>
+    <string name="ui_adjust_hdr_ratio" formatted="false">"调整 HDR 比例"</string>
+    <string name="ui_changes_the_highlights_in_hdr_screenshots" formatted="false">"调整已有 HDR 截图的高光亮度，下次截图生效。"</string>
+    <string name="ui_adjust_mode_and_value" formatted="false">"调整方式与数值"</string>
+    <string name="ui_always_use_1_s" formatted="false">"强制使用 %1$s×"</string>
+    <string name="ui_adjust_the_current_ratio_by_1" formatted="false">"当前比例 %1$s 倍"</string>
+    <string name="ui_automatic_keep_the_original_ratio_or" formatted="false">"自动：保留原始比例，异常时参考当前屏幕。"</string>
+    <string name="ui_hdr_brightness_ratio" formatted="false">"HDR 捕获比例"</string>
+    <string name="ui_couldn_t_save_try_again" formatted="false">"保存失败，请重试。"</string>
+    <string name="ui_save" formatted="false">"保存"</string>
+    <string name="ui_if_screenshot_colors_look_wrong_try" formatted="false">"截图颜色异常时，可尝试匹配屏幕颜色或切换到兼容模式。"</string>
+    <string name="ui_hdr_capture_mode" formatted="false">"HDR 取帧方式"</string>
+    <string name="ui_refresh_and_export_diagnostics" formatted="false">"刷新并导出截屏诊断"</string>
+    <string name="ui_couldn_t_export_diagnostics" formatted="false">"诊断导出失败"</string>
+    <string name="ui_saved_to_download_mi_capture_plus" formatted="false">"已保存到 Download/MI-Capture-Plus/logs"</string>
+    <string name="ui_couldn_t_write_the_diagnostics_file" formatted="false">"无法写入诊断文件"</string>
+    <string name="ui_couldn_t_create_the_diagnostics_file" formatted="false">"无法创建诊断文件"</string>
+    <string name="ui_no_diagnostics_received" formatted="false">"未收到诊断信息"</string>
+    <string name="ui_no_screenshot_diagnostics_for_this_version" formatted="false">"尚无本次版本的截屏诊断"</string>
+    <string name="ui_used_the_standard_screenshot_method" formatted="false">"最近一次：使用原有截图路径"</string>
+    <string name="ui_the_system_handled_protected_content" formatted="false">"最近一次：受保护内容沿用系统处理"</string>
+    <string name="ui_both_capture_methods_failed" formatted="false">"最近一次：实验路径与回退均未成功"</string>
+    <string name="ui_kept_the_gain_map_standard_metadata" formatted="false">"最近一次：已保留增益图，标准参数未体现增益；私有 HDR 未知"</string>
+    <string name="ui_kept_the_gain_map_supplied_by" formatted="false">"最近一次：系统已返回增益图，保留原结果"</string>
+    <string name="ui_experimental_capture_unavailable_kept_the_original" formatted="false">"最近一次：实验路径暂不可用，保留原有截图"</string>
+    <string name="ui_high_precision_data_unavailable_saved_the" formatted="false">"高精度画面不可用，已保存系统原图"</string>
+    <string name="ui_high_precision_capture_failed_saved_the" formatted="false">"高精度取帧失败，已保存系统原图"</string>
+    <string name="ui_kept_the_original_system_screenshot" formatted="false">"上次截图使用系统原图"</string>
+    <string name="ui_no_usable_hdr_gain_detected" formatted="false">"最近一次：画面中未检测到有效 HDR 增益"</string>
+    <string name="ui_last_capture_was_sdr" formatted="false">"上次截图为 SDR"</string>
+    <string name="ui_last_capture_used_the_system_hdr" formatted="false">"上次截图使用系统 HDR 增益图"</string>
+    <string name="ui_last_capture_used_a_standard_hdr" formatted="false">"上次截图使用普通 HDR 增益图"</string>
+    <string name="ui_last_capture_used_a_rebuilt_hdr" formatted="false">"最近一次：已重建 HDR 增益图"</string>
+    <string name="ui_applies_to_the_next_screenshot_high" formatted="false">"下次截图生效。高精度取帧可能需要更长时间。"</string>
+    <string name="ui_preserve_brightness_data_for_each_color" formatted="false">"分别保留红、绿、蓝三个通道的亮度信息。设备不支持时使用普通增益图。"</string>
+    <string name="ui_keep_rgb_gain_maps" formatted="false">"保留 RGB 增益图"</string>
+    <string name="ui_loading" formatted="false">"正在读取…"</string>
+    <string name="ui_system_default" formatted="false">"系统默认"</string>
+    <string name="ui_compatibility_mode" formatted="false">"兼容取帧"</string>
+    <string name="ui_match_display_colors" formatted="false">"匹配屏幕颜色"</string>
+    <string name="ui_couldn_t_save_hdr_settings" formatted="false">"HDR 设置保存失败"</string>
+    <string name="ui_hdr_settings_not_confirmed" formatted="false">"HDR 设置未确认"</string>
+    <string name="ui_couldn_t_load_hdr_settings" formatted="false">"HDR 设置读取失败"</string>
+    <string name="ui_no_browser_available" formatted="false">"没有可打开链接的浏览器"</string>
+    <string name="ui_ui_source" formatted="false">"界面代码来源"</string>
+    <string name="ui_source_code_and_third_party_notices" formatted="false">"本应用对应源码及第三方声明"</string>
+    <string name="ui_gpl_3_0_license" formatted="false">"GPL-3.0 开源许可"</string>
+    <string name="ui_hdr_test_photo" formatted="false">"HDR 测试照片"</string>
+    <string name="ui_dynamic_colors_and_high_quality_jpeg" formatted="false">"动态主题配色与高质量 JPEG 编码；许可详见开源项目。"</string>
+    <string name="ui_module_api_102_see_the_repository" formatted="false">"模块注入接口：API 102。接口依赖及许可见开源项目。"</string>
+    <string name="ui_parts_of_home_installation_logs_about" formatted="false">"主页、安装、日志、关于页及部分主题和导航代码改编自该项目（GPL-3.0）。"</string>
+    <string name="ui_ui_and_design_system_based_on" formatted="false">"界面框架与设计规范：Jetpack Compose Material 3 Expressive（Apache 2.0）。"</string>
+    <string name="ui_licenses_and_credits" formatted="false">"开源许可与致谢"</string>
+    <string name="ui_share_logs_and_device_details" formatted="false">"提交日志与设备信息"</string>
+    <string name="ui_report_an_issue" formatted="false">"反馈问题"</string>
+    <string name="ui_code_build_instructions_and_updates" formatted="false">"源代码、构建说明与更新"</string>
+    <string name="ui_source_code" formatted="false">"开源项目"</string>
+    <string name="ui_about" formatted="false">"关于"</string>
+    <string name="ui_no_activity_yet_nopen_the_screenshot" formatted="false">"还没有任务记录。\n从主页状态卡进入安装与导出。"</string>
+    <string name="ui_showing_recent_entries_use_the_save" formatted="false">"仅显示最近记录，可从右上角导出完整日志。"</string>
+    <string name="ui_saved_to_1_s" formatted="false">"保存位置：%1$s"</string>
+    <string name="ui_done" formatted="false">"完成"</string>
+    <string name="ui_save_full_log" formatted="false">"保存完整日志"</string>
+    <string name="ui_couldn_t_read_the_full_log" formatted="false">"读取完整日志失败：%1$s"</string>
+    <string name="ui_back" formatted="false">"返回"</string>
+    <string name="ui_1_s_log" formatted="false">"%1$s记录"</string>
+    <string name="ui_1_s_complete" formatted="false">"%1$s成功"</string>
+    <string name="ui_1_s_in_progress" formatted="false">"正在%1$s"</string>
+    <string name="ui_log_saved" formatted="false">"日志已保存"</string>
+    <string name="ui_couldn_t_write_the_file" formatted="false">"写入失败"</string>
+    <string name="ui_couldn_t_create_the_log_file" formatted="false">"无法创建日志文件"</string>
+    <string name="ui_install" formatted="false">"安装"</string>
+    <string name="ui_patch_and_export" formatted="false">"修补并导出"</string>
+    <string name="ui_restart_to_load_the_module" formatted="false">"重启设备后加载"</string>
+    <string name="ui_after_installation" formatted="false">"安装之后"</string>
+    <string name="ui_backed_up_automatically_and_kept_if" formatted="false">"自动备份，异常时保留原库"</string>
+    <string name="ui_original_library" formatted="false">"原始运行库"</string>
+    <string name="ui_selected_for_your_root_environment" formatted="false">"自动适配当前 Root 环境"</string>
+    <string name="ui_mount_method" formatted="false">"挂载方式"</string>
+    <string name="ui_open_the_zip_in_the_target" formatted="false">"在目标设备的 Root 管理器中选择 ZIP"</string>
+    <string name="ui_installation" formatted="false">"安装方式"</string>
+    <string name="ui_the_original_device_and_system_version" formatted="false">"原始库对应的设备及系统版本"</string>
+    <string name="ui_compatible_with" formatted="false">"使用范围"</string>
+    <string name="ui_saved_to" formatted="false">"保存位置"</string>
+    <string name="ui_tap_to_choose_another_file" formatted="false">"点按重新选择"</string>
+    <string name="ui_no_file_selected" formatted="false">"尚未选择文件"</string>
+    <string name="ui_original_library_selected" formatted="false">"已选择原始库"</string>
+    <string name="ui_build_a_module_for_the_system" formatted="false">"使用原始显示库生成对应系统版本的模块。"</string>
+    <string name="ui_export_from_an_so_file" formatted="false">"选择 SO 文件并导出"</string>
+    <string name="ui_find_and_back_up_the_display" formatted="false">"自动查找显示库并备份原文件。安装后需重启。"</string>
+    <string name="ui_install_on_this_device" formatted="false">"在本机安装"</string>
+    <string name="ui_install_or_export" formatted="false">"安装与导出"</string>
+    <string name="ui_close_screenshots" formatted="false">"关闭小米截屏"</string>
+    <string name="ui_unsaved_edits_will_be_lost_the" formatted="false">"未保存的编辑将丢失。下次截屏时，系统会自动重新打开小米截屏。"</string>
+    <string name="ui_restart_screenshots" formatted="false">"重新加载小米截屏"</string>
+    <string name="ui_project_and_licenses" formatted="false">"开源项目与许可"</string>
+    <string name="ui_view_installation_and_export_logs" formatted="false">"查看安装与导出日志"</string>
+    <string name="ui_activity_log" formatted="false">"任务记录"</string>
+    <string name="ui_screenshots" formatted="false">"系统截屏"</string>
+    <string name="ui_system" formatted="false">"系统版本"</string>
+    <string name="ui_device" formatted="false">"设备"</string>
+    <string name="ui_framework" formatted="false">"注入框架"</string>
+    <string name="ui_app_version" formatted="false">"应用版本"</string>
+    <string name="ui_settings" formatted="false">"增强设置"</string>
+    <string name="ui_hdr_test" formatted="false">"HDR 测试"</string>
+    <string name="ui_install_or_export_the_screenshot_module" formatted="false">"安装或导出截屏模块"</string>
+    <string name="ui_hdr_screenshots" formatted="false">"HDR 截屏"</string>
+    <string name="ui_not_detected" formatted="false">"未检测到"</string>
+    <string name="ui_the_app_will_find_and_back" formatted="false">"安装时会自动匹配并备份本机的显示库。"</string>
+    <string name="ui_the_buffer_change_also_affects_other" formatted="false">"其他使用相同内录通道的应用也会受到影响。如遇声音异常，请在 Root 管理器中禁用该模块并重启手机。"</string>
+    <string name="ui_this_replaces_the_pending_update" formatted="false">"会替换该模块的待生效版本。"</string>
+    <string name="ui_update" formatted="false">"更新"</string>
+    <string name="ui_bundled_version" formatted="false">"内置 "</string>
+    <string name="ui_up_to_date" formatted="false">" · 已是内置版本"</string>
+    <string name="ui_a_newer_version_is_installed" formatted="false">" · 已有更高版本"</string>
+    <string name="ui_couldn_t_verify_the_module_refresh" formatted="false">"未能核对模块回复，请刷新重试"</string>
+    <string name="ui_not_installed" formatted="false">"未安装"</string>
+    <string name="ui_pending_restart" formatted="false">"待重启  "</string>
+    <string name="ui_refresh_module_status" formatted="false">"重新查询模块"</string>
+    <string name="ui_system_modules" formatted="false">"底层模块"</string>
+    <string name="ui_couldn_t_check_module_status" formatted="false">"模块查询失败"</string>
+    <string name="ui_installed" formatted="false">"已安装"</string>
+    <string name="ui_status_out_of_date" formatted="false">"加载状态已失效"</string>
+    <string name="ui_failed_to_start" formatted="false">"启动失败"</string>
+    <string name="ui_pending_removal" formatted="false">"待移除"</string>
+    <string name="ui_disabled" formatted="false">"已禁用"</string>
+    <string name="ui_waiting_for_startup_checks" formatted="false">"等待启动验证"</string>
+    <string name="ui_restart_required" formatted="false">"待重启"</string>
+    <string name="ui_active" formatted="false">"运行中"</string>
+    <string name="ui_installed_version" formatted="false">"读取安装信息"</string>
+    <string name="ui_legacy_module_connected" formatted="false">"旧版已连接"</string>
+    <string name="ui_connected" formatted="false">"模块已回复"</string>
+    <string name="ui_recording_enhancements" formatted="false">"录屏增强"</string>
+    <string name="ui_can_t_read_module_status_check" formatted="false">"暂时无法访问模块，请检查 Root 管理器和授权"</string>
+    <string name="ui_request_timed_out_check_root_access" formatted="false">"查询超时，请检查 Root 授权"</string>
+    <string name="ui_the_previous_1_s_stopped_at" formatted="false">"上次%1$s记录中断，结果未知（%2$s%%）。请查看日志。"</string>
+    <string name="ui_preparing" formatted="false">"开始阶段"</string>
+    <string name="ui_see_the_last_1_s_result" formatted="false">"上次%1$s结果见上方状态。"</string>
+    <string name="ui_export_the_full_log_with_the" formatted="false">"完整记录可使用右上角保存按钮导出。"</string>
+    <string name="ui_target_library" formatted="false">"目标库："</string>
+    <string name="ui_couldn_t_automatically_save_the_full" formatted="false">"完整日志自动保存失败：%1$s；可使用右上角保存按钮。\n"</string>
+    <string name="ui_full_log_saved_to_1_s" formatted="false">"完整日志已保存：%1$s\n"</string>
+    <string name="ui_partial_log_saved_to_1_s" formatted="false">"日志已保存（记录不完整）：%1$s\n"</string>
+    <string name="ui_1_s_result_unknown" formatted="false">"%1$s结果未确认"</string>
+    <string name="ui_1_s_the_log_is_incomplete" formatted="false">"%1$s 日志文件保存不完整，请查看当前界面记录。"</string>
+    <string name="ui_1_s_stopped_at_2_s" formatted="false">"%1$s未完成，停留在“%2$s”（%3$s%%）：%4$s"</string>
+    <string name="ui_1_s_stopped_at_2_s_2" formatted="false">"%1$s未完成，停留在“%2$s”（%3$s%%）。请查看下方失败原因。"</string>
+    <string name="ui_export_incomplete_no_file_path_was" formatted="false">"导出未完成：未收到生成包的保存路径。请查看完整日志。"</string>
+    <string name="ui_screenshot_module_installed_restart_to_activate" formatted="false">"HDR 截屏已刷入，重启设备后加载。"</string>
+    <string name="ui_recording_module_installed_restart_to_activate" formatted="false">"录屏增强已刷入，重启设备后加载。"</string>
+    <string name="ui_module_exported_install_it_on_the" formatted="false">"挂载模块已导出，可在对应设备及系统版本上安装。"</string>
+    <string name="ui_1_s_canceled_system_libraries_are" formatted="false">"已取消%1$s，没有改动系统库。"</string>
+    <string name="ui_user_log_failed_1_s_exit" formatted="false">"USER_LOG=未完成：%1$s（退出码 %2$s）；具体错误请查看完整日志。"</string>
+    <string name="ui_couldn_t_start_1_s_check" formatted="false">"Root %1$s进程未能启动，请检查 Root 授权"</string>
+    <string name="ui_1_s_stopped_unexpectedly" formatted="false">"%1$s进程提前结束"</string>
+    <string name="ui_1_s_exited_with_code_2" formatted="false">"%1$s进程退出码：%2$s（0 表示成功）。"</string>
+    <string name="ui_user_log_checking_the_selected_location" formatted="false">"USER_LOG=正在重新扫描，核对所选位置和文件校验值。"</string>
+    <string name="ui_invalid_selection" formatted="false">"选择无效。"</string>
+    <string name="ui_user_log_selection_canceled_no_patches" formatted="false">"USER_LOG=已取消选择，未写入任何补丁。"</string>
+    <string name="ui_incomplete_results_scan_again" formatted="false">"候选信息不完整，请重新扫描。"</string>
+    <string name="ui_user_log_requesting_root_access_for" formatted="false">"USER_LOG=请求 Root 权限，准备%1$s。"</string>
+    <string name="ui_progress_4_preparing" formatted="false">"PROGRESS=4|开始阶段"</string>
+    <string name="ui_user_log_detecting_the_display_library" formatted="false">"USER_LOG=输入方式：自动查找本机截屏所需的运行库。"</string>
+    <string name="ui_user_log_checking_the_device_audio" formatted="false">"USER_LOG=仅安装录屏增强，检查本机内录服务。"</string>
+    <string name="ui_user_log_read_the_original_so" formatted="false">"USER_LOG=原始 SO 读取完成：%1$s 字节。"</string>
+    <string name="ui_progress_1_s_preparing" formatted="false">"PROGRESS=%1$s|开始阶段"</string>
+    <string name="ui_read_1_s_of_2_s" formatted="false">"已读取原始 SO：%1$s / %2$s 字节。"</string>
+    <string name="ui_the_so_file_exceeds_128_mb" formatted="false">"SO 文件超过 128 MB"</string>
+    <string name="ui_couldn_t_read_the_selected_file" formatted="false">"无法读取所选文件"</string>
+    <string name="ui_progress_1_preparing" formatted="false">"PROGRESS=1|开始阶段"</string>
+    <string name="ui_user_log_reading_the_selected_so" formatted="false">"USER_LOG=正在读取所选的原始 SO 文件。%1$s"</string>
+    <string name="ui_user_log_preparing_1_s_checking" formatted="false">"USER_LOG=准备%1$s，检查输入文件并请求 Root 权限。"</string>
+    <string name="ui_1_s_incomplete" formatted="false">"%1$s尚未完成"</string>
+    <string name="ui_only_the_end_of_the_log" formatted="false">"注意：日志文件写入曾失败，以下为界面保留的日志末尾，并非完整记录。\n\n%1$s"</string>
+    <string name="ui_log_not_fully_saved" formatted="false">"日志文件未能完成保存"</string>
+    <string name="ui_couldn_t_write_a_log_to" formatted="false">"无法写入下载目录日志"</string>
+    <string name="ui_couldn_t_create_a_log_in" formatted="false">"无法创建下载目录日志"</string>
+    <string name="ui_stage" formatted="false">"[阶段 "</string>
+    <string name="ui_detailed_logging_failed_waiting_for_the" formatted="false">"详细日志写入失败，正在等待实际%1$s结果。\n"</string>
+    <string name="ui_user_log_failed" formatted="false">"USER_LOG=未完成："</string>
+    <string name="ui_stage_1_s" formatted="false">"阶段：%1$s"</string>
+    <string name="ui_export_complete" formatted="false">"导出完成"</string>
+    <string name="ui_exporting_the_patched_module" formatted="false">"修补完成，正在导出"</string>
+    <string name="ui_installation_complete" formatted="false">"刷入完成"</string>
+    <string name="ui_installing_the_patched_module" formatted="false">"修补完成，正在刷入"</string>
+    <string name="ui_patching" formatted="false">"开始修补"</string>
+    <string name="ui_offset_found" formatted="false">"获取到偏移量"</string>
+    <string name="ui_library_found" formatted="false">"获取到库"</string>
+    <string name="ui_scanning" formatted="false">"扫描阶段"</string>
+    <string name="ui_couldn_t_close_the_log" formatted="false">"无法关闭日志文件"</string>
+    <string name="ui_couldn_t_write_the_log" formatted="false">"无法写入日志文件"</string>
+    <string name="ui_recorder_installation" formatted="false">"安装录屏增强"</string>
+    <string name="ui_export" formatted="false">"导出"</string>
+    <string name="ui_apply_patch" formatted="false">"确认修补"</string>
+    <string name="ui_confirm_and_export" formatted="false">"确认并导出"</string>
+    <string name="ui_export_report" formatted="false">"导出分析报告"</string>
+    <string name="ui_location_1_s_2_s" formatted="false">"位置 %1$s  %2$s"</string>
+    <string name="ui_mi_capture_plus_1_8_2" formatted="false">"小米截录增强 1.8.2 · 修补位置分析"</string>
+    <string name="ui_show_details" formatted="false">"查看详情"</string>
+    <string name="ui_hide_details" formatted="false">"收起详情"</string>
+    <string name="ui_location_1_s_2_s_2" formatted="false">"位置 %1$s  ·  %2$s"</string>
+    <string name="ui_there_isn_t_enough_information_to" formatted="false">"现有信息不足以推荐其中一个位置。"</string>
+    <string name="ui_found_1_s_possible_locations_a" formatted="false">"找到 %1$s 个可能的修补位置。选错可能导致截屏异常，甚至无法开机。如果不确定，请先导出分析报告。"</string>
+    <string name="ui_select_a_patch_location" formatted="false">"选择修补位置"</string>
+    <string name="ui_recommended" formatted="false">"推荐"</string>
+    <string name="ui_current_patch" formatted="false">"当前修补位置"</string>
+    <string name="ui_another_location_is_already_patched" formatted="false">"已有其他位置被修补"</string>
+    <string name="ui_previous_selection" formatted="false">"上次选择"</string>
+    <string name="ui_original_instructions" formatted="false">"原始指令"</string>
+    <string name="ui_patched" formatted="false">"已修补"</string>
+    <string name="ui_status" formatted="false">"当前状态  "</string>
+    <string name="ui_elf_virtual_address" formatted="false">"ELF 虚拟地址  "</string>
+    <string name="ui_file_offset" formatted="false">"文件偏移  "</string>
+    <string name="ui_no_symbol" formatted="false">"无符号"</string>
+    <string name="ui_function" formatted="false">"函数  "</string>
+    <string name="ui_loaded_by_the_display_service" formatted="false">"显示进程已加载此库"</string>
+    <string name="ui_library" formatted="false">"库文件  "</string>
+    <string name="ui_instructions_match_but_function_details_are" formatted="false">"指令特征匹配，缺少可核对的函数信息"</string>
+    <string name="ui_screenshot_function_and_brightness_checks_match" formatted="false">"截屏函数和亮度判断逻辑均匹配"</string>
+    <string name="ui_duration_is_based_on_44_1" formatted="false">"时长按 44.1 kHz 计算。读取越短，唤醒越频繁。"</string>
+    <string name="ui_1_s_frames" formatted="false">"%1$s 帧 · "</string>
+    <string name="ui_frames_per_read" formatted="false">"每次读取"</string>
+    <string name="ui_last_recording" formatted="false">"最近录屏 · "</string>
+    <string name="ui_the_system_may_increase_the_buffer" formatted="false">"目标低于系统下限时，申请值或实际容量会被调高。"</string>
+    <string name="ui_request_the_smallest_buffer_allowed_for" formatted="false">"按实际声道数申请系统允许的最小容量。"</string>
+    <string name="ui_start_with_the_system_default_later" formatted="false">"从系统默认容量开始。遇到读取阻塞时，后续录制可增加缓冲。"</string>
+    <string name="ui_enter_a_value_from_256_to" formatted="false">"请输入 256 到 44100"</string>
+    <string name="ui_enter_a_frame_count_buffer_duration" formatted="false">"可直接输入帧数。容量时长不代表音画延迟。"</string>
+    <string name="ui_target_frames" formatted="false">"目标帧数"</string>
+    <string name="ui_44_100_frames" formatted="false">"44100 帧"</string>
+    <string name="ui_256_frames" formatted="false">"256 帧"</string>
+    <string name="ui_enter_a_valid_frame_count" formatted="false">"请输入有效帧数"</string>
+    <string name="ui_1_s_frames_2" formatted="false">"%1$s 帧"</string>
+    <string name="ui_target_buffer_size" formatted="false">"目标缓冲容量"</string>
+    <string name="ui_custom" formatted="false">"自定义"</string>
+    <string name="ui_minimum" formatted="false">"系统最小"</string>
+    <string name="ui_auto" formatted="false">"自动"</string>
+    <string name="ui_capture_buffer" formatted="false">"采集缓冲容量"</string>
+    <string name="ui_applies_to_the_next_recording_including" formatted="false">"保存后从下次录屏生效，系统声音、麦克风和混录共用。"</string>
+    <string name="ui_audio_buffer" formatted="false">"全局音频缓冲"</string>
+    <string name="ui_requested" formatted="false">"申请 "</string>
+    <string name="ui_actual_buffer" formatted="false">"实际缓冲 "</string>
+    <string name="ui_choose_how_long_to_wait_for" formatted="false">"设置录屏时等待单帧画面的最长时间。"</string>
+    <string name="ui_applies_to_the_next_recording" formatted="false">"下次录屏时生效。"</string>
+    <string name="ui_restart_your_phone_to_apply_this" formatted="false">"更改后需重启手机，对整个系统生效。"</string>
+    <string name="ui_custom_matches_saved_offsets_to_the" formatted="false">"自定义模式会根据音源和实际缓冲大小匹配校准值，旧版记录仅用于系统声音。全自动同步会在录屏时实时调整，无需提前校准。"</string>
+    <string name="ui_auto_uses_pq_when_supported_and" formatted="false">"选择「自动」时优先使用 PQ，设备不支持时改用 HLG。"</string>
+    <string name="ui_frame_timeout" formatted="false">"最长等待时间"</string>
+    <string name="ui_rendering_backend" formatted="false">"合成方式"</string>
+    <string name="ui_recording_mode" formatted="false">"录屏模式"</string>
+    <string name="ui_sync_mode" formatted="false">"同步方式"</string>
+    <string name="ui_hdr_format" formatted="false">"HDR 格式"</string>
+    <string name="ui_10_seconds" formatted="false">"10 秒"</string>
+    <string name="ui_5_seconds" formatted="false">"5 秒"</string>
+    <string name="ui_2_seconds_default" formatted="false">"2 秒（默认）"</string>
+    <string name="ui_1_second" formatted="false">"1 秒"</string>
+    <string name="ui_0_5_seconds" formatted="false">"0.5 秒"</string>
+    <string name="ui_vulkan_experimental" formatted="false">"Vulkan（实验）"</string>
+    <string name="ui_opengl_es_xiaomi" formatted="false">"OpenGL ES（小米原生）"</string>
+    <string name="ui_automatic_live_correction" formatted="false">"全自动同步（实时校正）"</string>
+    <string name="ui_custom_fixed_offset" formatted="false">"自定义模式（固定偏移）"</string>
+    <string name="ui_standard" formatted="false">"普通"</string>
+    <string name="ui_clear_all" formatted="false">"清除"</string>
+    <string name="ui_this_removes_saved_offsets_for_all" formatted="false">"将删除小米原生和 Vulkan 模式下所有帧率的校准记录。此操作无法撤销。"</string>
+    <string name="ui_clear_all_calibrations" formatted="false">"清除全部校准数据？"</string>
+    <string name="ui_enable" formatted="false">"开启"</string>
+    <string name="ui_screen_sharing_or_casting_may_look" formatted="false">"共享屏幕或投屏时，画面可能偏暗或出现色差。能否保留 HDR 取决于应用。更改后请重新安装「HDR 截屏」模块并重启手机。"</string>
+    <string name="ui_allow_hdr_capture_in_other_apps" formatted="false">"开启全局捕获 HDR？"</string>
+    <string name="ui_try_5_db_if_percussion_sounds" formatted="false">"打击音过响时，可以先试试 -5 dB。"</string>
+    <string name="ui_high_gain_can_distort_loud_sounds" formatted="false">"增益过高可能使响亮的片段失真。"</string>
+    <string name="ui_reset_to_0_db" formatted="false">"恢复 0 dB"</string>
+    <string name="ui_set_to_5_db" formatted="false">"设为 -5 dB"</string>
+    <string name="ui_recording_gain" formatted="false">"录屏增益"</string>
+    <string name="ui_affects_both_channels_of_device_audio" formatted="false">"系统声音、麦克风和混录共用。左右声道等比例调整，手机播放音量不变。下次录屏生效。"</string>
+    <string name="ui_video_encoder" formatted="false">"录屏编码器"</string>
+    <string name="ui_use_software" formatted="false">"仍要使用"</string>
+    <string name="ui_software_encoding_supports_more_formats_but" formatted="false">"软件编码支持更多格式，但会增加 CPU 负载，可能导致手机发热或游戏掉帧。"</string>
+    <string name="ui_use_software_encoding" formatted="false">"要使用软件编码吗？"</string>
+    <string name="ui_vendors_are_inferred_from_component_names" formatted="false">"厂商根据组件名称识别，软硬件类型由系统提供。"</string>
+    <string name="ui_device_codecs" formatted="false">"本机编解码器"</string>
+    <string name="ui_view_supported_formats_and_codec_vendors" formatted="false">"查看手机支持的视频格式和编解码器厂商"</string>
+    <string name="ui_hlg_limits_highlights_to_1_000" formatted="false">"使用 HLG 时，亮度最高为 1000 尼特（约 4.9 倍）。"</string>
+    <string name="ui_increase_to_preserve_brighter_highlights_the" formatted="false">"调高比例可保留更亮的高光。默认亮度上限为 SDR 白色的 2 倍。"</string>
+    <string name="ui_reset" formatted="false">"恢复默认"</string>
+    <string name="ui_hdr_to_sdr_ratio" formatted="false">"HDR/SDR 比例"</string>
+    <string name="ui_hdr_recording_is_currently_unavailable_leave" formatted="false">"HDR 录屏目前仍不可用。请关闭此项，使用 SDR 录屏。"</string>
+    <string name="ui_keep_hdr_experimental" formatted="false">"保留 HDR（实验）"</string>
+    <string name="ui_record" formatted="false">"录屏"</string>
+    <string name="ui_1_s_reinstall_the_screenshot_module" formatted="false">"%1$s。请重新安装底层模块并重启手机，以应用新范围。"</string>
+    <string name="ui_checking_system_modules" formatted="false">"正在检查底层模块…"</string>
+    <string name="ui_recording_gain_map_fix_not_detected" formatted="false">"未检测到录屏增益修复"</string>
+    <string name="ui_xiaomi_screen_recorder_only" formatted="false">"当前仅对小米录屏生效"</string>
+    <string name="ui_all_apps" formatted="false">"当前范围为所有应用"</string>
+    <string name="ui_try_to_preserve_hdr_when_other" formatted="false">"开启后，其他应用录屏、共享屏幕或投屏时也会尝试保留屏幕 HDR。"</string>
+    <string name="ui_hdr_capture_in_other_apps" formatted="false">"全局捕获 HDR"</string>
+    <string name="ui_capture_scope" formatted="false">"捕获范围"</string>
+    <string name="ui_waiting_for_the_system_module" formatted="false">"等待底层模块连接"</string>
+    <string name="ui_in_use_1_s" formatted="false">"当前使用 %1$s"</string>
+    <string name="ui_saving" formatted="false">"正在保存…"</string>
+    <string name="ui_system_compositor" formatted="false">"系统合成"</string>
+    <string name="ui_recording_status" formatted="false">"录屏状态"</string>
+    <string name="ui_continue_recording_after_a_timeout_turn" formatted="false">"等待超时后继续录屏。关闭此选项后，超时会停止录屏。"</string>
+    <string name="ui_skip_late_frames" formatted="false">"跳过超时帧"</string>
+    <string name="ui_finish_recording_to_change_settings" formatted="false">"录屏结束后可修改设置。"</string>
+    <string name="ui_wake_the_cpu_less_often_while" formatted="false">"等待下一帧时，减少 CPU 唤醒次数。"</string>
+    <string name="ui_reduce_cpu_usage" formatted="false">"降低 CPU 占用"</string>
+    <string name="ui_clear_all_calibration_data" formatted="false">"清除全部校准数据"</string>
+    <string name="ui_record_a_test_clip_to_measure" formatted="false">"录一段测试视频，测量声音和画面的时间差"</string>
+    <string name="ui_1_s_fps_2_s_audio" formatted="false">"%1$s FPS · %2$s · 声音%3$s %4$s"</string>
+    <string name="ui_offset_2" formatted="false">"偏移"</string>
+    <string name="ui_later" formatted="false">"延后"</string>
+    <string name="ui_earlier" formatted="false">"提前"</string>
+    <string name="ui_store_the_measured_start_times_and" formatted="false">"按实测起点和校准值分别标记音轨与画面的播放起点。原始内容保留，支持的播放器会跳过开头未对齐的部分。"</string>
+    <string name="ui_mp4_timing_data_experimental" formatted="false">"MP4 同步标记（实验）"</string>
+    <string name="ui_prefers_48_khz_stereo_the_app" formatted="false">"优先使用 48 kHz 双声道。系统会估算内录延迟，再根据输出音量复核，信号不足时保留估算值。混录沿用系统时序。仅在部分高通设备上测试过。"</string>
+    <string name="ui_standard_align_at_the_start" formatted="false">"普通 · 录屏开始时自动对齐"</string>
+    <string name="ui_automatic_measure_each_recording_without_a" formatted="false">"全自动同步 · 内录自动测量，不使用校准值"</string>
+    <string name="ui_custom_apply_a_saved_offset" formatted="false">"自定义模式 · 在普通同步基础上应用校准值"</string>
+    <string name="ui_align_device_audio_or_the_microphone" formatted="false">"自动对齐系统声音或单独麦克风。混录沿用系统同步方式。"</string>
+    <string name="ui_audio_sync" formatted="false">"音画同步"</string>
+    <string name="ui_keep_both_channels_when_recording_device" formatted="false">"单独录制系统声音时保留左右声道。关闭后录制单声道。混录沿用系统声道。"</string>
+    <string name="ui_auto_sync_uses_stereo_when_available" formatted="false">"全自动同步优先使用双声道，切换模式后恢复原设置。"</string>
+    <string name="ui_stereo_device_audio" formatted="false">"内录双声道"</string>
+    <string name="ui_use_both_channels_in_microphone_only" formatted="false">"仅单独录制麦克风时尝试左右双声道。无法初始化时沿用原输入。"</string>
+    <string name="ui_stereo_microphone" formatted="false">"麦克风录制（立体声）"</string>
+    <string name="ui_recording_only" formatted="false">" · 仅影响录制文件"</string>
+    <string name="ui_original_volume" formatted="false">" · 原始音量"</string>
+    <string name="ui_match_the_selected_frame_rate_by" formatted="false">"按系统录屏选择的帧率持续编码。缺帧或静止时重复上一帧，功耗会增加。"</string>
+    <string name="ui_fixed_frame_rate" formatted="false">"固定帧率"</string>
+    <string name="ui_general" formatted="false">"常规"</string>
+    <string name="ui_loading_settings" formatted="false">"正在读取设置…"</string>
+    <string name="ui_couldn_t_save_try_again_2" formatted="false">"设置保存失败，请重试"</string>
+    <string name="ui_couldn_t_load_recording_settings" formatted="false">"录屏设置读取失败"</string>
+    <string name="ui_couldn_t_close_screenshots_1_s" formatted="false">"停止失败：%1$s"</string>
+    <string name="ui_couldn_t_close_screenshots_1_s_2" formatted="false">"停止失败：%1$s"</string>
+    <string name="ui_screenshots_closed_it_will_restart_on" formatted="false">"系统截屏已停止，下次截图时重新启动。"</string>
+    <string name="ui_settings_2" formatted="false">"设置"</string>
+    <string name="ui_test" formatted="false">"测试"</string>
+    <string name="ui_home" formatted="false">"首页"</string>
+    <string name="ui_1_s_preview_tap_to_toggle" formatted="false">"%1$s 预览，点按切换全屏"</string>
+    <string name="ui_check_image" formatted="false">"检查截图"</string>
+    <string name="ui_checking" formatted="false">"正在检查"</string>
+    <string name="ui_full_screen" formatted="false">"全屏测试"</string>
+    <string name="ui_tap_to_expand_take_a_screenshot" formatted="false">"点图全屏，用系统按键截图，再选取截图检查增益图。实际高光亮度受系统当前 HDR 余量影响。"</string>
+    <string name="ui_hdr_maximum_gain_2f" formatted="false">"真实 HDR · 素材增益上限 %.2f×"</string>
+    <string name="ui_same_area_sdr_on_the_left" formatted="false">"同一区域对照 · 左 SDR / 右 HDR"</string>
+    <string name="ui_sdr_base_image" formatted="false">"当前显示 SDR 底图"</string>
+    <string name="ui_couldn_t_load_images_1_s" formatted="false">"素材加载失败：%1$s"</string>
+    <string name="ui_compare" formatted="false">"左右对照"</string>
+    <string name="ui_brightness_steps" formatted="false">"亮度阶梯"</string>
+    <string name="ui_sunlight" formatted="false">"云层与阳光"</string>
+    <string name="ui_image_credits" formatted="false">"素材来源"</string>
+    <string name="ui_clouds_and_sunlight_mishaal_rahman_cc" formatted="false">"云层与阳光：Mishaal Rahman · CC BY 4.0\nhttps://github.com/MishaalRahmanGH/Ultra_HDR_Samples\nhttps://creativecommons.org/licenses/by/4.0/\n\n使用原始 Ultra HDR JPEG。亮度阶梯由模块生成，线性亮度比例为 1×、2×、4×。"</string>
+    <string name="ui_couldn_t_inspect_the_image_1" formatted="false">"检查失败：%1$s"</string>
+    <string name="ui_about_mi_capture_plus" formatted="false">"关于小米截录增强"</string>
+    <string name="ui_hdr_compatibility" formatted="false">"HDR 兼容测试"</string>
+    <string name="ui_applies_to_the_next_screenshot_files" formatted="false">"下次截图生效。文件可能变大，保存时间可能延长，SDR 显示效果也会变化。"</string>
+    <string name="ui_save_the_gain_map_at_the" formatted="false">"按原图分辨率保存 HDR 增益图。JPG 使用 4:4:4 编码。"</string>
+    <string name="ui_full_resolution_gain_map_experimental" formatted="false">"全分辨率增益图（实验）"</string>
+    <string name="ui_hdr_image_quality" formatted="false">"HDR 图像质量"</string>
+    <string name="ui_the_border_and_badge_appear_only" formatted="false">"边框和标记仅在预览时显示，不影响保存的图片。"</string>
+    <string name="ui_mark_hdr_thumbnails" formatted="false">"在 HDR 截图的缩略图上显示标记。"</string>
+    <string name="ui_hdr_badge" formatted="false">"HDR 标记"</string>
+    <string name="ui_match_the_border_brightness_to_hdr" formatted="false">"让边框随 HDR 高光变亮。"</string>
+    <string name="ui_hdr_glow" formatted="false">"HDR 边框亮度"</string>
+    <string name="ui_show_an_animated_glow_around_the" formatted="false">"在截图预览周围显示流动光效。"</string>
+    <string name="ui_glow_border" formatted="false">"辉光边框"</string>
+    <string name="ui_preview" formatted="false">"预览效果"</string>
+</resources>

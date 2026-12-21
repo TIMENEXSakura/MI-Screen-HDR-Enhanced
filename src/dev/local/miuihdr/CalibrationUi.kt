@@ -59,15 +59,15 @@ internal class CalibrationUi(private val activity: SyncActivity) {
                     key(current) {
                         val back = { if (current is Step.Adjust) intro("") else activity.finish() }
                         BackHandler(enabled = current is Step.Adjust) { back() }
-                        ManagerScaffold("自定义修改", onBack = back) {
+                        ManagerScaffold(appText(R.string.ui_custom_sync), onBack = back) {
                             when (current) {
                                 Step.Intro -> Preparation()
                                 is Step.Adjust -> {
                                     var delay by rememberSaveable { mutableIntStateOf(current.delay) }
-                                    Banner(profileLabel(current.key), shift(SyncFit.effectiveUs(current.base, delay)), "微调后的最终补偿")
+                                    Banner(profileLabel(current.key), shift(SyncFit.effectiveUs(current.base, delay)), appText(R.string.ui_final_adjustment))
                                     DelayWheel(current.base, delay) { delay = it }
                                     Notice(warning)
-                                    MainAction("保存微调", Icons.Default.Check) {
+                                    MainAction(appText(R.string.ui_save_adjustment), Icons.Default.Check) {
                                         activity.adjust(current.key, current.base, delay)
                                     }
                                 }
@@ -104,7 +104,7 @@ internal class CalibrationUi(private val activity: SyncActivity) {
         var choose by remember { mutableStateOf(false) }
         if (keys.isNotEmpty()) {
             Panel {
-                Text("微调已保存的校准", style = MaterialTheme.typography.titleLarge)
+                Text(appText(R.string.ui_fine_tune_saved_calibration), style = MaterialTheme.typography.titleLarge)
                 keys.forEach { entry ->
                     val base = SyncFit.baseUs(table, entry)
                     val delay = SyncFit.delayMs(table, entry)
@@ -117,34 +117,34 @@ internal class CalibrationUi(private val activity: SyncActivity) {
                                 val tag = if (keys.count { profileLabel(it) == profileLabel(entry) } > 1)
                                     " · " + entry.split('.')[2].takeLast(4) else ""
                                 Text(profileLabel(entry) + tag, style = MaterialTheme.typography.titleMedium)
-                                Text(shift(SyncFit.find(table,entry)) + if (delay == 0) "" else " · 微调 ${if (delay > 0) "+" else ""}$delay ms",
+                                Text(shift(SyncFit.find(table,entry)) + if (delay == 0) "" else appText(R.string.ui_adjustment_1_s_2_s_ms, if (delay > 0) "+" else "", delay),
                                     style = MaterialTheme.typography.bodyMedium)
                             }
-                            Icon(Icons.Default.Tune, "调整延迟", tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Default.Tune, appText(R.string.ui_adjust_delay), tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
             }
         }
-        Banner(RecorderOptions.label(backend), "录制校准视频", "约 15 秒  ·  10 组提示音")
+        Banner(RecorderOptions.label(backend), appText(R.string.ui_record_a_calibration_clip), appText(R.string.ui_about_15_seconds_10_tones))
         Panel {
-            GuideRow(1, "选择系统声音或单独麦克风。用麦克风时，请在安静环境中外放提示音。")
-            GuideRow(2, "从控制中心开始录屏")
-            GuideRow(3, "回到这里，点击「播放提示音」")
+            GuideRow(1, appText(R.string.ui_select_device_audio_or_microphone_only))
+            GuideRow(2, appText(R.string.ui_start_screen_recording_in_control_center))
+            GuideRow(3, appText(R.string.ui_return_here_and_tap_play_tones))
         }
         Notice(warning)
-        MainAction("播放提示音", Icons.Default.PlayArrow, activity::play)
+        MainAction(appText(R.string.ui_play_tones), Icons.Default.PlayArrow, activity::play)
         if (keys.isNotEmpty()) {
             TextButton(onClick = { choose = true }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.VideoLibrary, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("导入校准视频")
+                Text(appText(R.string.ui_import_calibration_clip))
             }
         }
         if (choose) {
             var selected by remember { mutableStateOf(keys.first()) }
-            WindowBlurDialog(title = "导入校准视频", text = "请选择录制时使用的模式、帧率、音源和缓冲大小。",
-                confirmText = "下一步", dismissText = "取消", content = {
+            WindowBlurDialog(title = appText(R.string.ui_import_calibration_clip), text = appText(R.string.ui_match_the_recording_mode_frame_rate),
+                confirmText = appText(R.string.ui_next), dismissText = appText(R.string.ui_cancel), content = {
                     Column(Modifier.selectableGroup()) {
                         keys.forEach { entry ->
                             Row(Modifier.fillMaxWidth().selectable(selected = selected == entry,
@@ -153,7 +153,7 @@ internal class CalibrationUi(private val activity: SyncActivity) {
                                 RadioButton(selected = selected == entry, onClick = null)
                                 Column(Modifier.padding(start = 12.dp)) {
                                     Text(profileLabel(entry), style = MaterialTheme.typography.titleMedium)
-                                    Text("当前设置 · " + shift(SyncFit.find(table, entry)), style = MaterialTheme.typography.bodySmall)
+                                    Text(appText(R.string.ui_current_settings) + shift(SyncFit.find(table, entry)), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -167,42 +167,42 @@ internal class CalibrationUi(private val activity: SyncActivity) {
 
     @Composable
     private fun ClipPicker(current: Step.Select) {
-        Banner(profileLabel(current.key), if (current.importing) "导入校准视频" else "提示音已播放完毕",
-            if (current.importing) "使用已有录屏测量音画偏差" else "接下来，请停止系统录屏")
+        Banner(profileLabel(current.key), if (current.importing) appText(R.string.ui_import_calibration_clip) else appText(R.string.ui_tones_finished),
+            if (current.importing) appText(R.string.ui_measure_sync_in_an_existing_clip) else appText(R.string.ui_stop_screen_recording_now))
         Panel {
             if (current.importing) {
-                Text("请选择首次校准前录制的视频。重复导入同一段视频不会重复叠加校准值。")
+                Text(appText(R.string.ui_choose_a_clip_made_before_calibration))
             } else {
-                GuideRow(1, "在控制中心停止录屏")
-                GuideRow(2, "等待视频保存，再选择刚才的录屏")
+                GuideRow(1, appText(R.string.ui_stop_recording_in_control_center))
+                GuideRow(2, appText(R.string.ui_wait_for_the_video_to_save))
             }
         }
         Notice(warning)
         var sources by remember { mutableStateOf(false) }
-        MainAction(if (current.importing) "选择校准视频" else "选择刚才的录屏",
+        MainAction(if (current.importing) appText(R.string.ui_choose_calibration_clip) else appText(R.string.ui_choose_recording),
             Icons.Default.VideoLibrary) { if (activity.canPick()) sources = true }
         if (sources) {
             val gallery = remember { activity.hasGallery() }
-            AlertDialog(onDismissRequest = { sources = false }, title = { Text("选择视频来源") },
+            AlertDialog(onDismissRequest = { sources = false }, title = { Text(appText(R.string.ui_open_video_from)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (gallery) SourceRow("小米相册", Icons.Default.PhotoLibrary) {
+                        if (gallery) SourceRow(appText(R.string.ui_xiaomi_gallery), Icons.Default.PhotoLibrary) {
                             sources = false
                             activity.pickGallery()
                         }
-                        SourceRow("系统文件", Icons.Default.Folder) {
+                        SourceRow(appText(R.string.ui_files), Icons.Default.Folder) {
                             sources = false
                             activity.pickDocument()
                         }
-                        SourceRow("其他应用", Icons.Default.Apps) {
+                        SourceRow(appText(R.string.ui_other_apps), Icons.Default.Apps) {
                             sources = false
                             activity.pickOther()
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { sources = false }) { Text("取消") } })
+                confirmButton = { TextButton(onClick = { sources = false }) { Text(appText(R.string.ui_cancel)) } })
         }
-        Text("视频仅在本机分析，校准后可删除。", Modifier.fillMaxWidth(),
+        Text(appText(R.string.ui_analysis_runs_on_this_device_you), Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -210,9 +210,9 @@ internal class CalibrationUi(private val activity: SyncActivity) {
     @Composable
     private fun Analysis() {
         Panel {
-            Text("正在测量音画偏差", style = MaterialTheme.typography.titleLarge)
+            Text(appText(R.string.ui_measuring_audio_sync), style = MaterialTheme.typography.titleLarge)
             LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text("正在对比方格亮起和提示音响起的时间。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(appText(R.string.ui_comparing_the_flashes_with_the_tones), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
@@ -222,27 +222,27 @@ internal class CalibrationUi(private val activity: SyncActivity) {
         var details by remember { mutableStateOf(false) }
         val residual = fit.residual()
         val measured = when {
-            residual > 0 -> "声音晚了 " + SyncFit.label(residual)
-            residual < 0 -> "声音早了 " + SyncFit.label(residual)
-            else -> "声音与画面同步"
+            residual > 0 -> appText(R.string.ui_audio_is_late_by) + SyncFit.label(residual)
+            residual < 0 -> appText(R.string.ui_audio_is_early_by) + SyncFit.label(residual)
+            else -> appText(R.string.ui_audio_and_video_are_in_sync)
         }
         var delay by rememberSaveable { mutableIntStateOf(0) }
-        Banner(profileLabel(current.key), shift(SyncFit.effectiveUs(fit.applied(), delay)), "微调后的最终补偿")
+        Banner(profileLabel(current.key), shift(SyncFit.effectiveUs(fit.applied(), delay)), appText(R.string.ui_final_adjustment))
         DelayWheel(fit.applied(), delay) { delay = it }
         Panel {
-            Metric("本次偏差（中位数）", measured)
+            Metric(appText(R.string.ui_median_offset), measured)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Metric("波动（绝对偏差中位数）", SyncFit.label(fit.spread()))
-            Metric("有效样本", "${fit.count()} / ${SyncFit.MS.size} 组")
+            Metric(appText(R.string.ui_variation_median_absolute_deviation), SyncFit.label(fit.spread()))
+            Metric(appText(R.string.ui_valid_samples), appText(R.string.ui_1_s_of_2_s, fit.count(), SyncFit.MS.size))
         }
         Notice(warning)
-        MainAction("保存校准结果", Icons.Default.Check) { activity.save(delay) }
+        MainAction(appText(R.string.ui_save_calibration), Icons.Default.Check) { activity.save(delay) }
         TextButton(onClick = { details = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("查看测量明细")
+            Text(appText(R.string.ui_view_measurements))
         }
         if (details) {
-            WindowBlurDialog(title = "音画偏差明细", text = "正数表示声音晚于画面，负数表示声音早于画面。",
-                confirmText = "关闭", content = {
+            WindowBlurDialog(title = appText(R.string.ui_audio_sync_measurements), text = appText(R.string.ui_positive_values_mean_the_sound_is),
+                confirmText = appText(R.string.ui_close), content = {
                     Text(fit.details().trimEnd(), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }) { details = false }
         }
@@ -267,28 +267,28 @@ private fun DelayWheel(base: Int, delay: Int, change: (Int) -> Unit) {
         update(next)
     }
     val label = when {
-        delay > 0 -> "+$delay ms · 延后"
-        delay < 0 -> "$delay ms · 提前"
+        delay > 0 -> appText(R.string.ui_1_s_ms_later, delay)
+        delay < 0 -> appText(R.string.ui_1_s_ms_earlier, delay)
         else -> "0 ms"
     }
     Panel {
-        Metric("自动校准", shift(base))
+        Metric(appText(R.string.ui_auto_calibration), shift(base))
         HorizontalDivider(color = colors.outlineVariant)
-        Text("额外声音延迟", style = MaterialTheme.typography.titleMedium)
+        Text(appText(R.string.ui_extra_audio_delay), style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             FilledTonalIconButton(enabled = delay > low, onClick = { change(delay - 1) }) {
-                Icon(Icons.Default.Remove, "减少 1 毫秒")
+                Icon(Icons.Default.Remove, appText(R.string.ui_decrease_by_1_ms))
             }
             Text(label, Modifier.weight(1f), textAlign = TextAlign.Center,
                 color = colors.primary, style = MaterialTheme.typography.titleLarge)
             FilledTonalIconButton(enabled = delay < high, onClick = { change(delay + 1) }) {
-                Icon(Icons.Default.Add, "增加 1 毫秒")
+                Icon(Icons.Default.Add, appText(R.string.ui_increase_by_1_ms))
             }
         }
         Canvas(Modifier.fillMaxWidth().height(64.dp)
             .background(colors.surfaceContainer, RoundedCornerShape(16.dp))
             .semantics {
-                contentDescription = "额外声音延迟，每格 1 毫秒"
+                contentDescription = appText(R.string.ui_extra_audio_delay_in_1_ms)
                 stateDescription = label
                 progressBarRangeInfo = ProgressBarRangeInfo(delay.toFloat(), low.toFloat()..high.toFloat(), high-low-1)
                 setProgress { value -> change(value.roundToInt().coerceIn(low,high)); true }
@@ -309,10 +309,10 @@ private fun DelayWheel(base: Int, delay: Int, change: (Int) -> Unit) {
             drawLine(colors.primary, Offset(center.x,8.dp.toPx()), Offset(center.x,size.height-8.dp.toPx()),
                 3.dp.toPx(), StrokeCap.Round)
         }
-        Text("每格 1 ms。声音比画面早就调到正值，比画面晚就调到负值。保存后从下次录屏生效。",
+        Text(appText(R.string.ui_if_audio_is_early_increase_the),
             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         TextButton(onClick = { change(0) }, enabled = delay != 0, modifier = Modifier.fillMaxWidth()) {
-            Text("归零，恢复自动校准")
+            Text(appText(R.string.ui_reset_to_automatic_calibration))
         }
     }
 }
@@ -323,9 +323,9 @@ private fun profileLabel(key: String): String {
 }
 
 private fun shift(us: Int): String = when {
-    us > 0 -> "声音提前 " + SyncFit.label(us)
-    us < 0 -> "声音延后 " + SyncFit.label(us)
-    else -> "无需额外调整"
+    us > 0 -> appText(R.string.ui_advance_audio_by) + SyncFit.label(us)
+    us < 0 -> appText(R.string.ui_delay_audio_by) + SyncFit.label(us)
+    else -> appText(R.string.ui_no_adjustment_needed)
 }
 
 @Composable
@@ -438,10 +438,10 @@ private fun Playback(count: Int, cancel: () -> Unit) {
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text("正在校准", style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
+            Text(appText(R.string.ui_calibrating), style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium)
             if (!compact) {
                 Spacer(Modifier.height(10.dp))
-                Text("请保持录屏，直到提示音播放完毕", textAlign = TextAlign.Center,
+                Text(appText(R.string.ui_keep_recording_until_the_tones_finish), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceVariant)
             }
         }
@@ -458,10 +458,10 @@ private fun Playback(count: Int, cancel: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(if (compact) 4.dp else 12.dp))
-                Text("已播放 $count / $total 组", style = MaterialTheme.typography.titleMedium)
+                Text(appText(R.string.ui_1_s_of_2_s_tones, count, total), style = MaterialTheme.typography.titleMedium)
             }
             FilledTonalButton(onClick = cancel, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("取消校准")
+                Text(appText(R.string.ui_cancel_calibration))
             }
         }
     }

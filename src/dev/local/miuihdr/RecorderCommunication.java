@@ -20,7 +20,7 @@ final class RecorderCommunication {
     private static Bundle state=new Bundle();
     static synchronized Bundle current(){return new Bundle(state);}
     private static synchronized Bundle adopt(Bundle reply) {
-        if(reply==null)throw new IllegalStateException("未收到主模块的设置回报");
+        if(reply==null)throw new IllegalStateException(Lang.pick("未收到主模块的设置回报","No reply from the manager"));
         Bundle next=new Bundle(reply);
         // A heartbeat already in flight must not undo a newer confirmed save.
         if(next.getLong("settings_revision",-1)<state.getLong("settings_revision",-1)) {
@@ -123,7 +123,7 @@ final class RecorderCommunication {
     static Bundle saveSystem(Context app,String mode) {
         Bundle request=new Bundle();request.putString("mode",mode);
         Bundle reply=app.getContentResolver().call(URI,"recorder_select",null,request);
-        if(reply==null||!reply.getBoolean("queued"))throw new IllegalStateException("系统后端设置未被接收");
+        if(reply==null||!reply.getBoolean("queued"))throw new IllegalStateException(Lang.pick("系统后端设置未被接收","The system renderer change was not accepted"));
         return settings(app,false);
     }
     static synchronized void start(Context app,String process) {
@@ -132,7 +132,7 @@ final class RecorderCommunication {
     }
     static void ping(){if(started)io.execute(RecorderCommunication::exchange);}
     static void selectSystem(String mode){if(started)io.execute(()->{
-        try {saveSystem(context,mode);}catch(Throwable e){RecorderHook.notifyError("系统后端未保存："+e.getMessage());}
+        try {saveSystem(context,mode);}catch(Throwable e){RecorderHook.notifyError(Lang.pick("系统后端未保存：","Couldn’t save renderer: ")+e.getMessage());}
         exchange();
     });}
     private static void exchange() {
@@ -145,39 +145,39 @@ final class RecorderCommunication {
             if(!edit.isEmpty())audio=sep<0?audio+" · "+edit:audio.substring(0,sep)+" · "+edit+audio.substring(sep);
             request.putString("audio_status",audio);
             Bundle reply=context.getContentResolver().call(URI,"recorder_ping",null,request);
-            if(reply==null||!nonce.equals(reply.getString("nonce")))throw new IllegalStateException("通讯响应未通过校验");
+            if(reply==null||!nonce.equals(reply.getString("nonce")))throw new IllegalStateException(Lang.pick("通讯响应未通过校验","Unable to verify the response"));
             Bundle confirmed=adopt(reply);
             rememberConfirmed(context,confirmed);
         }catch(Throwable e){synchronized(RecorderCommunication.class){
-            state.putString("root_status","主模块通讯失败："+e.getMessage());state.putBoolean("root_fresh",false);
+            state.putString("root_status",Lang.pick("主模块通讯失败：","Manager unavailable: ")+e.getMessage());state.putBoolean("root_fresh",false);
             state.putString("recorder_phase","unknown");state.putString("actual","unknown");
         }}
         main.post(RecorderPreferences::refresh);
     }
     static String recordingLabel(Bundle s) {
         return switch(s.getString("recorder_phase","unknown")) {
-            case "recording"->"正在使用 "+RecorderOptions.label(s.getString("recorder_backend","idle"))+" 录屏";
-            case "prepared"->"正在准备录屏";
-            case "error"->"录屏启动失败";
-            case "unsupported"->"当前小米录屏版本暂未适配";
-            case "loaded","idle"->"录屏已就绪";
-            default->"等待小米录屏连接";
+            case "recording"->Lang.pick("正在使用 ","Recording with ")+RecorderOptions.label(s.getString("recorder_backend","idle"))+Lang.pick(" 录屏"," ");
+            case "prepared"->Lang.pick("正在准备录屏","Preparing to record");
+            case "error"->Lang.pick("录屏启动失败","Couldn’t start recording");
+            case "unsupported"->Lang.pick("当前小米录屏版本暂未适配","This version of Xiaomi Screen Recorder is not supported yet.");
+            case "loaded","idle"->Lang.pick("录屏已就绪","Ready to record");
+            default->Lang.pick("等待小米录屏连接","Waiting for Xiaomi Screen Recorder");
         };
     }
     static String timeoutSummary(Bundle s) {
         try {
             JSONObject stats=new JSONObject(s.getString("recorder_detail",""));
             long count=stats.optLong("fence_timeouts"),fps=stats.optLong("fixed_fps");
-            String line=fps>0?"固定 "+fps+" FPS · 已提交 "+stats.optLong("submitted")+" 帧，其中重复 "+stats.optLong("repeated")+" 帧":"";
-            if(stats.optLong("missed")>0)line+=" · 编码过载，缺 "+stats.optLong("missed")+" 帧";
-            return count>0?line+"  等待超时 "+count+" 帧":line;
+            String line=fps>0?Lang.pick("固定 ","Fixed ")+fps+Lang.pick(" FPS · 已提交 "," FPS · Submitted ")+stats.optLong("submitted")+Lang.pick(" 帧，其中重复 "," frames · Repeated ")+stats.optLong("repeated")+Lang.pick(" 帧"," frames"):"";
+            if(stats.optLong("missed")>0)line+=Lang.pick(" · 编码过载，缺 "," · Encoder overloaded · Dropped ")+stats.optLong("missed")+Lang.pick(" 帧"," frames");
+            return count>0?line+Lang.pick("  等待超时 "," · Timeouts: ")+count+Lang.pick(" 帧"," frames"):line;
         }catch(Exception ignored){return "";}
     }
     static String summary() {
         Bundle s=current();String timeouts=timeoutSummary(s);
-        return recordingLabel(s)+"\n"+s.getString("root_status","等待底层模块连接")+
-            "\n当前系统合成方式为 "+RecorderOptions.label(s.getString("actual","unknown"))+
-            (s.getBoolean("system_saving")?"\n正在保存系统合成方式…":"\n"+s.getString("message",""))+
+        return recordingLabel(s)+"\n"+s.getString("root_status",Lang.pick("等待底层模块连接","Waiting for the system module"))+
+            Lang.pick("\n当前系统合成方式为 ","\nSystem renderer: ")+RecorderOptions.label(s.getString("actual","unknown"))+
+            (s.getBoolean("system_saving")?Lang.pick("\n正在保存系统合成方式…","\nSaving system renderer…"):"\n"+s.getString("message",""))+
             (s.getString("selection_error","").isEmpty()?"":"\n"+s.getString("selection_error"))+
             (timeouts.isEmpty()?"":"\n"+timeouts);
     }

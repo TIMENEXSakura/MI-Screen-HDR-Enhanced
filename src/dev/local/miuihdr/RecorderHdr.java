@@ -23,7 +23,7 @@ final class RecorderHdr {
     private MediaCodec codec;
     private Surface output;
     private long engine;
-    private String result="正在检查 HDR 编码器";
+    private String result=Lang.pick("正在检查 HDR 编码器","Checking HDR encoders");
     private RecorderHdr(Bundle settings){
         vk="vulkan".equals(settings.getString("backend"));
         hs=RecorderOptions.ratio(settings.getInt(RecorderOptions.HS,20));
@@ -31,10 +31,10 @@ final class RecorderHdr {
         String key=hdr?RecorderOptions.CODEC:RecorderOptions.SDR_CODEC;
         selected=RecorderOptions.pick(key,settings.getString(key));
         transfer=RecorderOptions.pick(RecorderOptions.TRANSFER,settings.getString(RecorderOptions.TRANSFER));
-        result="正在检查录屏编码器";
+        result=Lang.pick("正在检查录屏编码器","Checking video encoders");
     }
     private void status(){
-        RecorderHook.hdrStatus=(!hdr||displayReady?"":"无法控制屏幕 HDR 显示。")+result;
+        RecorderHook.hdrStatus=(!hdr||displayReady?"":Lang.pick("无法控制屏幕 HDR 显示。","Can’t control HDR display."))+result;
     }
     static void begin(Object owner,Bundle settings){
         RecorderHook.hdrStatus="";
@@ -54,7 +54,7 @@ final class RecorderHdr {
             NativeBridge.stop(state.engine);
             if(!state.surfaceReturned)state.output.release();
         }
-        if(!failed&&!state.attempted)state.fallback("此版本的系统录屏不支持手动选择编码器");
+        if(!failed&&!state.attempted)state.fallback(Lang.pick("此版本的系统录屏不支持手动选择编码器","This recorder does not support manual encoder selection"));
     }
     static long take(Surface output){
         RecorderHdr state=preparing.get();
@@ -62,7 +62,7 @@ final class RecorderHdr {
         long handle=state.engine;state.engine=0;return handle;
     }
     private void fallback(String why){
-        result=why+"，本次将按系统设置录制 SDR 视频。";status();
+        result=why+Lang.pick("，本次将按系统设置录制 SDR 视频。",". Recording in SDR with system settings.");status();
         RecorderHook.notifyError(result);
     }
     static void enter(Object owner){if(displayReady&&owners.containsKey(owner))lifecycle.set(owner);}
@@ -114,7 +114,7 @@ final class RecorderHdr {
                     p.attempted=true;
                     try {p.prepare();}catch(Throwable e){HookRuntime.log("HDR setup unavailable: "+e);}
                     if(p.codec!=null)c.setResult(p.codec);
-                    else p.fallback("所选编码器或格式不适用于当前录屏设置");
+                    else p.fallback(Lang.pick("所选编码器或格式不适用于当前录屏设置","Encoder or format incompatible with current settings"));
                 }
             });
             encoderReady=true;
@@ -157,7 +157,7 @@ final class RecorderHdr {
                             request.getInteger(KEY_FRAME_RATE),vk,hs,hlg);
                     NativeBridge.configure(handle,false,0);
                 }
-                result=candidate.title()+" · "+(hdr?"10 位 "+RecorderCodecs.transferLabel(mode):"SDR")+" · "+candidate.name();status();
+                result=candidate.title()+" · "+(hdr?Lang.pick("10 位 ","10-bit ")+RecorderCodecs.transferLabel(mode):"SDR")+" · "+candidate.name();status();
                 HookRuntime.log("HDR recorder "+result+" HS="+hs);
                 output=surface;engine=handle;codec=enc;return;
             }catch(Throwable e){HookRuntime.log("HDR "+candidate.name()+" unavailable: "+e);}

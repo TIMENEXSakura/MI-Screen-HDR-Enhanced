@@ -1,0 +1,464 @@
+<resources>
+    <string name="language_title" formatted="false">"App language"</string>
+    <string name="language_help" formatted="false">"Applies only to MI Capture Plus."</string>
+    <string name="language_system" formatted="false">"System default"</string>
+    <string name="language_apply" formatted="false">"Apply"</string>
+    <string name="language_cancel" formatted="false">"Cancel"</string>
+    <string name="module_inactive" formatted="false">"System module inactive"</string>
+    <string name="module_checking" formatted="false">"Checking system modules…"</string>
+    <string name="module_missing" formatted="false">"On Home, install %1$s under System modules, then restart your phone."</string>
+    <string name="module_pending" formatted="false">"%1$s is installed. Restart your phone to enable these features."</string>
+    <string name="module_disabled" formatted="false">"Enable %1$s in your root manager, then restart your phone."</string>
+    <string name="module_removing" formatted="false">"%1$s is pending removal. Cancel removal in your root manager or reinstall after restarting."</string>
+    <string name="module_failed" formatted="false">"%1$s didn’t load. Check the module in your root manager and restart your phone."</string>
+    <string name="module_unknown" formatted="false">"Couldn’t verify %1$s. Check root access and refresh."</string>
+    <string name="module_retry" formatted="false">"Refresh"</string>
+    <string name="module_install_title" formatted="false">"Install %1$s?"</string>
+    <string name="module_update_title" formatted="false">"Update %1$s?"</string>
+    <string name="module_install_body" formatted="false">"%1$s %2$s will take effect after you restart your phone. Other modules won’t change."</string>
+    <string name="test_locked" formatted="false">"Activate the screenshot module to preview HDR images."</string>
+    <string name="so_size" formatted="false">"File size is %1$s bytes."</string>
+    <string name="so_unknown" formatted="false">"Size unknown. The file will be checked as it is read."</string>
+    <string name="task_failed" formatted="false">"Couldn’t start the task."</string>
+    <string name="root_denied" formatted="false">"Check root access."</string>
+    <string name="ui_cancel_calibration" formatted="false">"Cancel calibration"</string>
+    <string name="ui_1_s_of_2_s_tones" formatted="false">"%1$s of %2$s tones"</string>
+    <string name="ui_keep_recording_until_the_tones_finish" formatted="false">"Keep recording until the tones finish."</string>
+    <string name="ui_calibrating" formatted="false">"Calibrating"</string>
+    <string name="ui_no_adjustment_needed" formatted="false">"No adjustment needed"</string>
+    <string name="ui_delay_audio_by" formatted="false">"Delay audio by "</string>
+    <string name="ui_advance_audio_by" formatted="false">"Advance audio by "</string>
+    <string name="ui_reset_to_automatic_calibration" formatted="false">"Reset to automatic calibration"</string>
+    <string name="ui_if_audio_is_early_increase_the" formatted="false">"If audio is early, increase the delay. If it is late, reduce the delay. Changes apply to the next recording."</string>
+    <string name="ui_extra_audio_delay_in_1_ms" formatted="false">"Extra audio delay in 1 ms steps"</string>
+    <string name="ui_increase_by_1_ms" formatted="false">"Increase by 1 ms"</string>
+    <string name="ui_decrease_by_1_ms" formatted="false">"Decrease by 1 ms"</string>
+    <string name="ui_extra_audio_delay" formatted="false">"Extra audio delay"</string>
+    <string name="ui_auto_calibration" formatted="false">"Auto calibration"</string>
+    <string name="ui_1_s_ms_earlier" formatted="false">"%1$s ms · Earlier"</string>
+    <string name="ui_1_s_ms_later" formatted="false">"+%1$s ms · Later"</string>
+    <string name="ui_close" formatted="false">"Close"</string>
+    <string name="ui_positive_values_mean_the_sound_is" formatted="false">"Positive values mean the sound is late. Negative values mean it is early."</string>
+    <string name="ui_audio_sync_measurements" formatted="false">"Audio sync measurements"</string>
+    <string name="ui_view_measurements" formatted="false">"View measurements"</string>
+    <string name="ui_save_calibration" formatted="false">"Save calibration"</string>
+    <string name="ui_1_s_of_2_s" formatted="false">"%1$s of %2$s"</string>
+    <string name="ui_valid_samples" formatted="false">"Valid samples"</string>
+    <string name="ui_variation_median_absolute_deviation" formatted="false">"Variation (median absolute deviation)"</string>
+    <string name="ui_median_offset" formatted="false">"Median offset"</string>
+    <string name="ui_final_adjustment" formatted="false">"Final adjustment"</string>
+    <string name="ui_audio_and_video_are_in_sync" formatted="false">"Audio and video are in sync"</string>
+    <string name="ui_audio_is_early_by" formatted="false">"Audio is early by "</string>
+    <string name="ui_audio_is_late_by" formatted="false">"Audio is late by "</string>
+    <string name="ui_comparing_the_flashes_with_the_tones" formatted="false">"Comparing the flashes with the tones."</string>
+    <string name="ui_measuring_audio_sync" formatted="false">"Measuring audio sync"</string>
+    <string name="ui_analysis_runs_on_this_device_you" formatted="false">"Analysis runs on this device. You can delete the clip after calibration."</string>
+    <string name="ui_cancel" formatted="false">"Cancel"</string>
+    <string name="ui_other_apps" formatted="false">"Other apps"</string>
+    <string name="ui_files" formatted="false">"Files"</string>
+    <string name="ui_xiaomi_gallery" formatted="false">"Xiaomi Gallery"</string>
+    <string name="ui_open_video_from" formatted="false">"Open video from"</string>
+    <string name="ui_choose_recording" formatted="false">"Choose recording"</string>
+    <string name="ui_choose_calibration_clip" formatted="false">"Choose calibration clip"</string>
+    <string name="ui_wait_for_the_video_to_save" formatted="false">"Wait for the video to save, then select it here."</string>
+    <string name="ui_stop_recording_in_control_center" formatted="false">"Stop recording in Control Center."</string>
+    <string name="ui_choose_a_clip_made_before_calibration" formatted="false">"Choose a clip made before calibration. Importing it again won’t apply the adjustment twice."</string>
+    <string name="ui_stop_screen_recording_now" formatted="false">"Stop screen recording now"</string>
+    <string name="ui_measure_sync_in_an_existing_clip" formatted="false">"Measure sync in an existing clip"</string>
+    <string name="ui_tones_finished" formatted="false">"Tones finished"</string>
+    <string name="ui_import_calibration_clip" formatted="false">"Import calibration clip"</string>
+    <string name="ui_current_settings" formatted="false">"Current settings · "</string>
+    <string name="ui_next" formatted="false">"Next"</string>
+    <string name="ui_match_the_recording_mode_frame_rate" formatted="false">"Match the recording mode, frame rate, audio source and buffer size used for this clip."</string>
+    <string name="ui_play_tones" formatted="false">"Play tones"</string>
+    <string name="ui_return_here_and_tap_play_tones" formatted="false">"Return here and tap “Play tones”."</string>
+    <string name="ui_start_screen_recording_in_control_center" formatted="false">"Start screen recording in Control Center."</string>
+    <string name="ui_select_device_audio_or_microphone_only" formatted="false">"Select device audio or microphone only. For microphone calibration, play the tones through the speaker in a quiet room."</string>
+    <string name="ui_about_15_seconds_10_tones" formatted="false">"About 15 seconds · 10 tones"</string>
+    <string name="ui_record_a_calibration_clip" formatted="false">"Record a calibration clip"</string>
+    <string name="ui_adjust_delay" formatted="false">"Adjust delay"</string>
+    <string name="ui_adjustment_1_s_2_s_ms" formatted="false">" · Adjustment %1$s%2$s ms"</string>
+    <string name="ui_fine_tune_saved_calibration" formatted="false">"Fine-tune saved calibration"</string>
+    <string name="ui_save_adjustment" formatted="false">"Save adjustment"</string>
+    <string name="ui_custom_sync" formatted="false">"Custom sync"</string>
+    <string name="ui_increase_by_0_25" formatted="false">"Increase by 0.25×"</string>
+    <string name="ui_decrease_by_0_25" formatted="false">"Decrease by 0.25×"</string>
+    <string name="ui_for_example_set_4_to_use" formatted="false">"For example, set 4× to use that ratio for every screenshot."</string>
+    <string name="ui_at_4_1_gives_5_and" formatted="false">"At 4×, +1 gives 5× and −1 gives 3×. The minimum is 1×."</string>
+    <string name="ui_enter_a_number_from_1_s" formatted="false">"Enter a number from %1$s to %2$s."</string>
+    <string name="ui_fixed_hdr_to_sdr_ratio" formatted="false">"Fixed HDR to SDR ratio"</string>
+    <string name="ui_offset" formatted="false">"Offset (×)"</string>
+    <string name="ui_use_the_same_hdr_to_sdr" formatted="false">"Use the same HDR to SDR ratio for every capture."</string>
+    <string name="ui_fixed_ratio" formatted="false">"Fixed ratio"</string>
+    <string name="ui_add_to_or_subtract_from_the" formatted="false">"Add to or subtract from the system ratio."</string>
+    <string name="ui_relative_adjustment" formatted="false">"Relative adjustment"</string>
+    <string name="ui_apply" formatted="false">"Apply"</string>
+    <string name="ui_choose_how_to_adjust_brightness_changes" formatted="false">"Choose how to adjust brightness. Changes apply to the next screenshot."</string>
+    <string name="ui_adjust_hdr_ratio" formatted="false">"Adjust HDR ratio"</string>
+    <string name="ui_changes_the_highlights_in_hdr_screenshots" formatted="false">"Changes the highlights in HDR screenshots starting with your next capture."</string>
+    <string name="ui_adjust_mode_and_value" formatted="false">"Adjust mode and value"</string>
+    <string name="ui_always_use_1_s" formatted="false">"Always use %1$s×"</string>
+    <string name="ui_adjust_the_current_ratio_by_1" formatted="false">"Adjust the current ratio by %1$s×"</string>
+    <string name="ui_automatic_keep_the_original_ratio_or" formatted="false">"Automatic. Keep the original ratio or use the display’s ratio if it is unavailable."</string>
+    <string name="ui_hdr_brightness_ratio" formatted="false">"HDR brightness ratio"</string>
+    <string name="ui_couldn_t_save_try_again" formatted="false">"Couldn’t save. Try again."</string>
+    <string name="ui_save" formatted="false">"Save"</string>
+    <string name="ui_if_screenshot_colors_look_wrong_try" formatted="false">"If screenshot colors look wrong, try matching the display or using compatibility mode."</string>
+    <string name="ui_hdr_capture_mode" formatted="false">"HDR capture mode"</string>
+    <string name="ui_refresh_and_export_diagnostics" formatted="false">"Refresh and export diagnostics"</string>
+    <string name="ui_couldn_t_export_diagnostics" formatted="false">"Couldn’t export diagnostics"</string>
+    <string name="ui_saved_to_download_mi_capture_plus" formatted="false">"Saved to Download/MI-Capture-Plus/logs"</string>
+    <string name="ui_couldn_t_write_the_diagnostics_file" formatted="false">"Couldn’t write the diagnostics file"</string>
+    <string name="ui_couldn_t_create_the_diagnostics_file" formatted="false">"Couldn’t create the diagnostics file"</string>
+    <string name="ui_no_diagnostics_received" formatted="false">"No diagnostics received"</string>
+    <string name="ui_no_screenshot_diagnostics_for_this_version" formatted="false">"No screenshot diagnostics for this version yet."</string>
+    <string name="ui_used_the_standard_screenshot_method" formatted="false">"Used the standard screenshot method."</string>
+    <string name="ui_the_system_handled_protected_content" formatted="false">"The system handled protected content."</string>
+    <string name="ui_both_capture_methods_failed" formatted="false">"Both capture methods failed."</string>
+    <string name="ui_kept_the_gain_map_standard_metadata" formatted="false">"Kept the gain map. Standard metadata showed no gain. Vendor HDR is unknown."</string>
+    <string name="ui_kept_the_gain_map_supplied_by" formatted="false">"Kept the gain map supplied by the system."</string>
+    <string name="ui_experimental_capture_unavailable_kept_the_original" formatted="false">"Experimental capture unavailable. Kept the original screenshot."</string>
+    <string name="ui_high_precision_data_unavailable_saved_the" formatted="false">"High-precision data unavailable. Saved the system screenshot."</string>
+    <string name="ui_high_precision_capture_failed_saved_the" formatted="false">"High-precision capture failed. Saved the system screenshot."</string>
+    <string name="ui_kept_the_original_system_screenshot" formatted="false">"Kept the original system screenshot."</string>
+    <string name="ui_no_usable_hdr_gain_detected" formatted="false">"No usable HDR gain detected."</string>
+    <string name="ui_last_capture_was_sdr" formatted="false">"Last capture was SDR."</string>
+    <string name="ui_last_capture_used_the_system_hdr" formatted="false">"Last capture used the system HDR gain map."</string>
+    <string name="ui_last_capture_used_a_standard_hdr" formatted="false">"Last capture used a standard HDR gain map."</string>
+    <string name="ui_last_capture_used_a_rebuilt_hdr" formatted="false">"Last capture used a rebuilt HDR gain map."</string>
+    <string name="ui_applies_to_the_next_screenshot_high" formatted="false">"Applies to the next screenshot. High-precision capture may take longer."</string>
+    <string name="ui_preserve_brightness_data_for_each_color" formatted="false">"Preserve brightness data for each color channel. Use a standard gain map on unsupported devices."</string>
+    <string name="ui_keep_rgb_gain_maps" formatted="false">"Keep RGB gain maps"</string>
+    <string name="ui_loading" formatted="false">"Loading…"</string>
+    <string name="ui_system_default" formatted="false">"System default"</string>
+    <string name="ui_compatibility_mode" formatted="false">"Compatibility mode"</string>
+    <string name="ui_match_display_colors" formatted="false">"Match display colors"</string>
+    <string name="ui_couldn_t_save_hdr_settings" formatted="false">"Couldn’t save HDR settings"</string>
+    <string name="ui_hdr_settings_not_confirmed" formatted="false">"HDR settings not confirmed"</string>
+    <string name="ui_couldn_t_load_hdr_settings" formatted="false">"Couldn’t load HDR settings"</string>
+    <string name="ui_no_browser_available" formatted="false">"No browser available"</string>
+    <string name="ui_ui_source" formatted="false">"UI source"</string>
+    <string name="ui_source_code_and_third_party_notices" formatted="false">"Source code and third-party notices"</string>
+    <string name="ui_gpl_3_0_license" formatted="false">"GPL-3.0 license"</string>
+    <string name="ui_hdr_test_photo" formatted="false">"HDR test photo"</string>
+    <string name="ui_dynamic_colors_and_high_quality_jpeg" formatted="false">"Dynamic colors and high-quality JPEG encoding. See the repository for licenses."</string>
+    <string name="ui_module_api_102_see_the_repository" formatted="false">"Module API 102. See the repository for dependencies and licenses."</string>
+    <string name="ui_parts_of_home_installation_logs_about" formatted="false">"Parts of Home, installation, logs, About and theming are adapted from this project (GPL-3.0)."</string>
+    <string name="ui_ui_and_design_system_based_on" formatted="false">"UI and design system based on Jetpack Compose Material 3 Expressive (Apache 2.0)."</string>
+    <string name="ui_licenses_and_credits" formatted="false">"Licenses and credits"</string>
+    <string name="ui_share_logs_and_device_details" formatted="false">"Share logs and device details"</string>
+    <string name="ui_report_an_issue" formatted="false">"Report an issue"</string>
+    <string name="ui_code_build_instructions_and_updates" formatted="false">"Code, build instructions and updates"</string>
+    <string name="ui_source_code" formatted="false">"Source code"</string>
+    <string name="ui_about" formatted="false">"About"</string>
+    <string name="ui_no_activity_yet_nopen_the_screenshot" formatted="false">"No activity yet.\nOpen the screenshot card on Home to install or export."</string>
+    <string name="ui_showing_recent_entries_use_the_save" formatted="false">"Showing recent entries. Use the save button above to export the full log."</string>
+    <string name="ui_saved_to_1_s" formatted="false">"Saved to %1$s"</string>
+    <string name="ui_done" formatted="false">"Done"</string>
+    <string name="ui_save_full_log" formatted="false">"Save full log"</string>
+    <string name="ui_couldn_t_read_the_full_log" formatted="false">"Couldn’t read the full log. %1$s"</string>
+    <string name="ui_back" formatted="false">"Back"</string>
+    <string name="ui_1_s_log" formatted="false">"%1$s log"</string>
+    <string name="ui_1_s_complete" formatted="false">"%1$s complete"</string>
+    <string name="ui_1_s_in_progress" formatted="false">"%1$s in progress"</string>
+    <string name="ui_log_saved" formatted="false">"Log saved"</string>
+    <string name="ui_couldn_t_write_the_file" formatted="false">"Couldn’t write the file"</string>
+    <string name="ui_couldn_t_create_the_log_file" formatted="false">"Couldn’t create the log file"</string>
+    <string name="ui_install" formatted="false">"Install"</string>
+    <string name="ui_patch_and_export" formatted="false">"Patch and export"</string>
+    <string name="ui_restart_to_load_the_module" formatted="false">"Restart to load the module"</string>
+    <string name="ui_after_installation" formatted="false">"After installation"</string>
+    <string name="ui_backed_up_automatically_and_kept_if" formatted="false">"Backed up automatically and kept if installation fails"</string>
+    <string name="ui_original_library" formatted="false">"Original library"</string>
+    <string name="ui_selected_for_your_root_environment" formatted="false">"Selected for your root environment"</string>
+    <string name="ui_mount_method" formatted="false">"Mount method"</string>
+    <string name="ui_open_the_zip_in_the_target" formatted="false">"Open the ZIP in the target device’s root manager"</string>
+    <string name="ui_installation" formatted="false">"Installation"</string>
+    <string name="ui_the_original_device_and_system_version" formatted="false">"The original device and system version"</string>
+    <string name="ui_compatible_with" formatted="false">"Compatible with"</string>
+    <string name="ui_saved_to" formatted="false">"Saved to"</string>
+    <string name="ui_tap_to_choose_another_file" formatted="false">"Tap to choose another file"</string>
+    <string name="ui_no_file_selected" formatted="false">"No file selected"</string>
+    <string name="ui_original_library_selected" formatted="false">"Original library selected"</string>
+    <string name="ui_build_a_module_for_the_system" formatted="false">"Build a module for the system version that supplied the original library."</string>
+    <string name="ui_export_from_an_so_file" formatted="false">"Export from an SO file"</string>
+    <string name="ui_find_and_back_up_the_display" formatted="false">"Find and back up the display library automatically. Restart after installation."</string>
+    <string name="ui_install_on_this_device" formatted="false">"Install on this device"</string>
+    <string name="ui_install_or_export" formatted="false">"Install or export"</string>
+    <string name="ui_close_screenshots" formatted="false">"Close Screenshots"</string>
+    <string name="ui_unsaved_edits_will_be_lost_the" formatted="false">"Unsaved edits will be lost. The Screenshots app will reopen the next time you take a screenshot."</string>
+    <string name="ui_restart_screenshots" formatted="false">"Restart Screenshots"</string>
+    <string name="ui_project_and_licenses" formatted="false">"Project and licenses"</string>
+    <string name="ui_view_installation_and_export_logs" formatted="false">"View installation and export logs"</string>
+    <string name="ui_activity_log" formatted="false">"Activity log"</string>
+    <string name="ui_screenshots" formatted="false">"Screenshots"</string>
+    <string name="ui_system" formatted="false">"System"</string>
+    <string name="ui_device" formatted="false">"Device"</string>
+    <string name="ui_framework" formatted="false">"Framework"</string>
+    <string name="ui_app_version" formatted="false">"App version"</string>
+    <string name="ui_settings" formatted="false">"Settings"</string>
+    <string name="ui_hdr_test" formatted="false">"HDR test"</string>
+    <string name="ui_install_or_export_the_screenshot_module" formatted="false">"Install or export the screenshot module"</string>
+    <string name="ui_hdr_screenshots" formatted="false">"HDR screenshots"</string>
+    <string name="ui_not_detected" formatted="false">"Not detected"</string>
+    <string name="ui_the_app_will_find_and_back" formatted="false">"The app will find and back up the display library on this device."</string>
+    <string name="ui_the_buffer_change_also_affects_other" formatted="false">"The buffer change also affects other apps that record device audio. If audio stops working, disable this module and restart."</string>
+    <string name="ui_this_replaces_the_pending_update" formatted="false">"This replaces the pending update."</string>
+    <string name="ui_update" formatted="false">"Update"</string>
+    <string name="ui_bundled_version" formatted="false">"Bundled version "</string>
+    <string name="ui_up_to_date" formatted="false">" · Up to date"</string>
+    <string name="ui_a_newer_version_is_installed" formatted="false">" · A newer version is installed"</string>
+    <string name="ui_couldn_t_verify_the_module_refresh" formatted="false">"Couldn’t verify the module. Refresh to try again."</string>
+    <string name="ui_not_installed" formatted="false">"Not installed"</string>
+    <string name="ui_pending_restart" formatted="false">"Pending restart  "</string>
+    <string name="ui_refresh_module_status" formatted="false">"Refresh module status"</string>
+    <string name="ui_system_modules" formatted="false">"System modules"</string>
+    <string name="ui_couldn_t_check_module_status" formatted="false">"Couldn’t check module status"</string>
+    <string name="ui_installed" formatted="false">"Installed"</string>
+    <string name="ui_status_out_of_date" formatted="false">"Status out of date"</string>
+    <string name="ui_failed_to_start" formatted="false">"Failed to start"</string>
+    <string name="ui_pending_removal" formatted="false">"Pending removal"</string>
+    <string name="ui_disabled" formatted="false">"Disabled"</string>
+    <string name="ui_waiting_for_startup_checks" formatted="false">"Waiting for startup checks"</string>
+    <string name="ui_restart_required" formatted="false">"Restart required"</string>
+    <string name="ui_active" formatted="false">"Active"</string>
+    <string name="ui_installed_version" formatted="false">"Installed version"</string>
+    <string name="ui_legacy_module_connected" formatted="false">"Legacy module connected"</string>
+    <string name="ui_connected" formatted="false">"Connected"</string>
+    <string name="ui_recording_enhancements" formatted="false">"Recording enhancements"</string>
+    <string name="ui_can_t_read_module_status_check" formatted="false">"Can’t read module status. Check your root manager and permissions."</string>
+    <string name="ui_request_timed_out_check_root_access" formatted="false">"Request timed out. Check root access."</string>
+    <string name="ui_the_previous_1_s_stopped_at" formatted="false">"The previous %1$s stopped at %2$s%%. Check the log for details."</string>
+    <string name="ui_preparing" formatted="false">"Preparing"</string>
+    <string name="ui_see_the_last_1_s_result" formatted="false">"See the last %1$s result above."</string>
+    <string name="ui_export_the_full_log_with_the" formatted="false">"Export the full log with the save button above."</string>
+    <string name="ui_target_library" formatted="false">"Target library: "</string>
+    <string name="ui_couldn_t_automatically_save_the_full" formatted="false">"Couldn’t automatically save the full log. %1$s Use the save button above.\n"</string>
+    <string name="ui_full_log_saved_to_1_s" formatted="false">"Full log saved to %1$s\n"</string>
+    <string name="ui_partial_log_saved_to_1_s" formatted="false">"Partial log saved to %1$s\n"</string>
+    <string name="ui_1_s_result_unknown" formatted="false">"%1$s result unknown"</string>
+    <string name="ui_1_s_the_log_is_incomplete" formatted="false">"%1$s The log is incomplete. Check the entries on this screen."</string>
+    <string name="ui_1_s_stopped_at_2_s" formatted="false">"%1$s stopped at “%2$s” (%3$s%%). %4$s"</string>
+    <string name="ui_1_s_stopped_at_2_s_2" formatted="false">"%1$s stopped at “%2$s” (%3$s%%). See details below."</string>
+    <string name="ui_export_incomplete_no_file_path_was" formatted="false">"Export incomplete. No file path was returned. See the full log."</string>
+    <string name="ui_screenshot_module_installed_restart_to_activate" formatted="false">"Screenshot module installed. Restart to activate it."</string>
+    <string name="ui_recording_module_installed_restart_to_activate" formatted="false">"Recording module installed. Restart to activate it."</string>
+    <string name="ui_module_exported_install_it_on_the" formatted="false">"Module exported. Install it on the matching device and system version."</string>
+    <string name="ui_1_s_canceled_system_libraries_are" formatted="false">"%1$s canceled. System libraries are unchanged."</string>
+    <string name="ui_user_log_failed_1_s_exit" formatted="false">"USER_LOG=Failed: %1$s (exit code %2$s). See the full log."</string>
+    <string name="ui_couldn_t_start_1_s_check" formatted="false">"Couldn’t start %1$s. Check root access."</string>
+    <string name="ui_1_s_stopped_unexpectedly" formatted="false">"%1$s stopped unexpectedly"</string>
+    <string name="ui_1_s_exited_with_code_2" formatted="false">"%1$s exited with code %2$s (0 means success)."</string>
+    <string name="ui_user_log_checking_the_selected_location" formatted="false">"USER_LOG=Checking the selected location and verifying the file again."</string>
+    <string name="ui_invalid_selection" formatted="false">"Invalid selection."</string>
+    <string name="ui_user_log_selection_canceled_no_patches" formatted="false">"USER_LOG=Selection canceled. No patches applied."</string>
+    <string name="ui_incomplete_results_scan_again" formatted="false">"Incomplete results. Scan again."</string>
+    <string name="ui_user_log_requesting_root_access_for" formatted="false">"USER_LOG=Requesting root access for %1$s."</string>
+    <string name="ui_progress_4_preparing" formatted="false">"PROGRESS=4|Preparing"</string>
+    <string name="ui_user_log_detecting_the_display_library" formatted="false">"USER_LOG=Detecting the display library used for screenshots."</string>
+    <string name="ui_user_log_checking_the_device_audio" formatted="false">"USER_LOG=Checking the device audio service for the recording module."</string>
+    <string name="ui_user_log_read_the_original_so" formatted="false">"USER_LOG=Read the original SO file (%1$s bytes)."</string>
+    <string name="ui_progress_1_s_preparing" formatted="false">"PROGRESS=%1$s|Preparing"</string>
+    <string name="ui_read_1_s_of_2_s" formatted="false">"Read %1$s of %2$s bytes."</string>
+    <string name="ui_the_so_file_exceeds_128_mb" formatted="false">"The SO file exceeds 128 MB"</string>
+    <string name="ui_couldn_t_read_the_selected_file" formatted="false">"Couldn’t read the selected file"</string>
+    <string name="ui_progress_1_preparing" formatted="false">"PROGRESS=1|Preparing"</string>
+    <string name="ui_user_log_reading_the_selected_so" formatted="false">"USER_LOG=Reading the selected SO file. %1$s"</string>
+    <string name="ui_user_log_preparing_1_s_checking" formatted="false">"USER_LOG=Preparing %1$s. Checking input and requesting root access."</string>
+    <string name="ui_1_s_incomplete" formatted="false">"%1$s incomplete"</string>
+    <string name="ui_only_the_end_of_the_log" formatted="false">"Only the end of the log is available because saving failed.\n\n%1$s"</string>
+    <string name="ui_log_not_fully_saved" formatted="false">"Log not fully saved"</string>
+    <string name="ui_couldn_t_write_a_log_to" formatted="false">"Couldn’t write a log to Downloads"</string>
+    <string name="ui_couldn_t_create_a_log_in" formatted="false">"Couldn’t create a log in Downloads"</string>
+    <string name="ui_stage" formatted="false">"[Stage "</string>
+    <string name="ui_detailed_logging_failed_waiting_for_the" formatted="false">"Detailed logging failed. Waiting for the result of %1$s.\n"</string>
+    <string name="ui_user_log_failed" formatted="false">"USER_LOG=Failed: "</string>
+    <string name="ui_stage_1_s" formatted="false">"Stage · %1$s"</string>
+    <string name="ui_export_complete" formatted="false">"Export complete"</string>
+    <string name="ui_exporting_the_patched_module" formatted="false">"Exporting the patched module"</string>
+    <string name="ui_installation_complete" formatted="false">"Installation complete"</string>
+    <string name="ui_installing_the_patched_module" formatted="false">"Installing the patched module"</string>
+    <string name="ui_patching" formatted="false">"Patching"</string>
+    <string name="ui_offset_found" formatted="false">"Offset found"</string>
+    <string name="ui_library_found" formatted="false">"Library found"</string>
+    <string name="ui_scanning" formatted="false">"Scanning"</string>
+    <string name="ui_couldn_t_close_the_log" formatted="false">"Couldn’t close the log"</string>
+    <string name="ui_couldn_t_write_the_log" formatted="false">"Couldn’t write the log"</string>
+    <string name="ui_recorder_installation" formatted="false">"Recorder installation"</string>
+    <string name="ui_export" formatted="false">"Export"</string>
+    <string name="ui_apply_patch" formatted="false">"Apply patch"</string>
+    <string name="ui_confirm_and_export" formatted="false">"Confirm and export"</string>
+    <string name="ui_export_report" formatted="false">"Export report"</string>
+    <string name="ui_location_1_s_2_s" formatted="false">"Location %1$s · %2$s"</string>
+    <string name="ui_mi_capture_plus_1_8_2" formatted="false">"MI Capture Plus 1.8.2 · Patch analysis"</string>
+    <string name="ui_show_details" formatted="false">"Show details"</string>
+    <string name="ui_hide_details" formatted="false">"Hide details"</string>
+    <string name="ui_location_1_s_2_s_2" formatted="false">"Location %1$s · %2$s"</string>
+    <string name="ui_there_isn_t_enough_information_to" formatted="false">"There isn’t enough information to recommend a location."</string>
+    <string name="ui_found_1_s_possible_locations_a" formatted="false">"Found %1$s possible locations. A wrong choice may affect screenshots or prevent startup. Export a report first if you are unsure."</string>
+    <string name="ui_select_a_patch_location" formatted="false">"Select a patch location"</string>
+    <string name="ui_recommended" formatted="false">"Recommended"</string>
+    <string name="ui_current_patch" formatted="false">"Current patch"</string>
+    <string name="ui_another_location_is_already_patched" formatted="false">"Another location is already patched"</string>
+    <string name="ui_previous_selection" formatted="false">"Previous selection"</string>
+    <string name="ui_original_instructions" formatted="false">"Original instructions"</string>
+    <string name="ui_patched" formatted="false">"Patched"</string>
+    <string name="ui_status" formatted="false">"Status · "</string>
+    <string name="ui_elf_virtual_address" formatted="false">"ELF virtual address · "</string>
+    <string name="ui_file_offset" formatted="false">"File offset · "</string>
+    <string name="ui_no_symbol" formatted="false">"No symbol"</string>
+    <string name="ui_function" formatted="false">"Function · "</string>
+    <string name="ui_loaded_by_the_display_service" formatted="false">"Loaded by the display service"</string>
+    <string name="ui_library" formatted="false">"Library · "</string>
+    <string name="ui_instructions_match_but_function_details_are" formatted="false">"Instructions match but function details are unavailable"</string>
+    <string name="ui_screenshot_function_and_brightness_checks_match" formatted="false">"Screenshot function and brightness checks match"</string>
+    <string name="ui_duration_is_based_on_44_1" formatted="false">"Duration is based on 44.1 kHz. Shorter reads wake the CPU more often."</string>
+    <string name="ui_1_s_frames" formatted="false">"%1$s frames · "</string>
+    <string name="ui_frames_per_read" formatted="false">"Frames per read"</string>
+    <string name="ui_last_recording" formatted="false">"Last recording · "</string>
+    <string name="ui_the_system_may_increase_the_buffer" formatted="false">"The system may increase the buffer to meet its minimum."</string>
+    <string name="ui_request_the_smallest_buffer_allowed_for" formatted="false">"Request the smallest buffer allowed for the active channels."</string>
+    <string name="ui_start_with_the_system_default_later" formatted="false">"Start with the system default. Later recordings can use a larger buffer if reads stall."</string>
+    <string name="ui_enter_a_value_from_256_to" formatted="false">"Enter a value from 256 to 44,100."</string>
+    <string name="ui_enter_a_frame_count_buffer_duration" formatted="false">"Enter a frame count. Buffer duration and audio offset are different measurements."</string>
+    <string name="ui_target_frames" formatted="false">"Target frames"</string>
+    <string name="ui_44_100_frames" formatted="false">"44,100 frames"</string>
+    <string name="ui_256_frames" formatted="false">"256 frames"</string>
+    <string name="ui_enter_a_valid_frame_count" formatted="false">"Enter a valid frame count"</string>
+    <string name="ui_1_s_frames_2" formatted="false">"%1$s frames"</string>
+    <string name="ui_target_buffer_size" formatted="false">"Target buffer size"</string>
+    <string name="ui_custom" formatted="false">"Custom"</string>
+    <string name="ui_minimum" formatted="false">"Minimum"</string>
+    <string name="ui_auto" formatted="false">"Auto"</string>
+    <string name="ui_capture_buffer" formatted="false">"Capture buffer"</string>
+    <string name="ui_applies_to_the_next_recording_including" formatted="false">"Applies to the next recording, including device audio, microphone and mixed audio."</string>
+    <string name="ui_audio_buffer" formatted="false">"Audio buffer"</string>
+    <string name="ui_requested" formatted="false">"Requested "</string>
+    <string name="ui_actual_buffer" formatted="false">"Actual buffer "</string>
+    <string name="ui_choose_how_long_to_wait_for" formatted="false">"Choose how long to wait for each frame."</string>
+    <string name="ui_applies_to_the_next_recording" formatted="false">"Applies to the next recording."</string>
+    <string name="ui_restart_your_phone_to_apply_this" formatted="false">"Restart your phone to apply this change system-wide."</string>
+    <string name="ui_custom_matches_saved_offsets_to_the" formatted="false">"Custom matches saved offsets to the audio source and buffer size. Older profiles apply to device audio only. Automatic adjusts during recording without prior calibration."</string>
+    <string name="ui_auto_uses_pq_when_supported_and" formatted="false">"Auto uses PQ when supported and HLG otherwise."</string>
+    <string name="ui_frame_timeout" formatted="false">"Frame timeout"</string>
+    <string name="ui_rendering_backend" formatted="false">"Rendering backend"</string>
+    <string name="ui_recording_mode" formatted="false">"Recording mode"</string>
+    <string name="ui_sync_mode" formatted="false">"Sync mode"</string>
+    <string name="ui_hdr_format" formatted="false">"HDR format"</string>
+    <string name="ui_10_seconds" formatted="false">"10 seconds"</string>
+    <string name="ui_5_seconds" formatted="false">"5 seconds"</string>
+    <string name="ui_2_seconds_default" formatted="false">"2 seconds (default)"</string>
+    <string name="ui_1_second" formatted="false">"1 second"</string>
+    <string name="ui_0_5_seconds" formatted="false">"0.5 seconds"</string>
+    <string name="ui_vulkan_experimental" formatted="false">"Vulkan (experimental)"</string>
+    <string name="ui_opengl_es_xiaomi" formatted="false">"OpenGL ES (Xiaomi)"</string>
+    <string name="ui_automatic_live_correction" formatted="false">"Automatic (live correction)"</string>
+    <string name="ui_custom_fixed_offset" formatted="false">"Custom (fixed offset)"</string>
+    <string name="ui_standard" formatted="false">"Standard"</string>
+    <string name="ui_clear_all" formatted="false">"Clear all"</string>
+    <string name="ui_this_removes_saved_offsets_for_all" formatted="false">"This removes saved offsets for all frame rates in both OpenGL ES and Vulkan. You can’t undo this."</string>
+    <string name="ui_clear_all_calibrations" formatted="false">"Clear all calibrations?"</string>
+    <string name="ui_enable" formatted="false">"Enable"</string>
+    <string name="ui_screen_sharing_or_casting_may_look" formatted="false">"Screen sharing or casting may look dim or show incorrect colors. HDR support varies by app. Reinstall the screenshot module and restart to apply."</string>
+    <string name="ui_allow_hdr_capture_in_other_apps" formatted="false">"Allow HDR capture in other apps?"</string>
+    <string name="ui_try_5_db_if_percussion_sounds" formatted="false">"Try −5 dB if percussion sounds too loud."</string>
+    <string name="ui_high_gain_can_distort_loud_sounds" formatted="false">"High gain can distort loud sounds."</string>
+    <string name="ui_reset_to_0_db" formatted="false">"Reset to 0 dB"</string>
+    <string name="ui_set_to_5_db" formatted="false">"Set to −5 dB"</string>
+    <string name="ui_recording_gain" formatted="false">"Recording gain"</string>
+    <string name="ui_affects_both_channels_of_device_audio" formatted="false">"Affects both channels of device audio, microphone and mixed recordings. Playback volume stays the same. Applies to the next recording."</string>
+    <string name="ui_video_encoder" formatted="false">"Video encoder"</string>
+    <string name="ui_use_software" formatted="false">"Use software"</string>
+    <string name="ui_software_encoding_supports_more_formats_but" formatted="false">"Software encoding supports more formats but uses more CPU. Your phone may get warmer and games may run less smoothly."</string>
+    <string name="ui_use_software_encoding" formatted="false">"Use software encoding?"</string>
+    <string name="ui_vendors_are_inferred_from_component_names" formatted="false">"Vendors are inferred from component names. The system reports hardware or software support."</string>
+    <string name="ui_device_codecs" formatted="false">"Device codecs"</string>
+    <string name="ui_view_supported_formats_and_codec_vendors" formatted="false">"View supported formats and codec vendors"</string>
+    <string name="ui_hlg_limits_highlights_to_1_000" formatted="false">"HLG limits highlights to 1,000 nits (about 4.9×)."</string>
+    <string name="ui_increase_to_preserve_brighter_highlights_the" formatted="false">"Increase to preserve brighter highlights. The default is twice the SDR white level."</string>
+    <string name="ui_reset" formatted="false">"Reset"</string>
+    <string name="ui_hdr_to_sdr_ratio" formatted="false">"HDR to SDR ratio"</string>
+    <string name="ui_hdr_recording_is_currently_unavailable_leave" formatted="false">"HDR recording is currently unavailable. Leave this off to record in SDR."</string>
+    <string name="ui_keep_hdr_experimental" formatted="false">"Keep HDR (experimental)"</string>
+    <string name="ui_record" formatted="false">"Record"</string>
+    <string name="ui_1_s_reinstall_the_screenshot_module" formatted="false">"%1$s. Reinstall the screenshot module and restart to apply the new scope."</string>
+    <string name="ui_checking_system_modules" formatted="false">"Checking system modules…"</string>
+    <string name="ui_recording_gain_map_fix_not_detected" formatted="false">"Recording gain map fix not detected"</string>
+    <string name="ui_xiaomi_screen_recorder_only" formatted="false">"Xiaomi Screen Recorder only"</string>
+    <string name="ui_all_apps" formatted="false">"All apps"</string>
+    <string name="ui_try_to_preserve_hdr_when_other" formatted="false">"Try to preserve HDR when other apps record, share or cast your screen."</string>
+    <string name="ui_hdr_capture_in_other_apps" formatted="false">"HDR capture in other apps"</string>
+    <string name="ui_capture_scope" formatted="false">"Capture scope"</string>
+    <string name="ui_waiting_for_the_system_module" formatted="false">"Waiting for the system module"</string>
+    <string name="ui_in_use_1_s" formatted="false">"In use · %1$s"</string>
+    <string name="ui_saving" formatted="false">"Saving…"</string>
+    <string name="ui_system_compositor" formatted="false">"System compositor"</string>
+    <string name="ui_recording_status" formatted="false">"Recording status"</string>
+    <string name="ui_continue_recording_after_a_timeout_turn" formatted="false">"Continue recording after a timeout. Turn off to stop recording on timeout."</string>
+    <string name="ui_skip_late_frames" formatted="false">"Skip late frames"</string>
+    <string name="ui_finish_recording_to_change_settings" formatted="false">"Finish recording to change settings."</string>
+    <string name="ui_wake_the_cpu_less_often_while" formatted="false">"Wake the CPU less often while waiting for a frame."</string>
+    <string name="ui_reduce_cpu_usage" formatted="false">"Reduce CPU usage"</string>
+    <string name="ui_clear_all_calibration_data" formatted="false">"Clear all calibration data"</string>
+    <string name="ui_record_a_test_clip_to_measure" formatted="false">"Record a test clip to measure the audio offset"</string>
+    <string name="ui_1_s_fps_2_s_audio" formatted="false">"%1$s FPS · %2$s · Audio %3$s %4$s"</string>
+    <string name="ui_offset_2" formatted="false">"offset"</string>
+    <string name="ui_later" formatted="false">"later"</string>
+    <string name="ui_earlier" formatted="false">"earlier"</string>
+    <string name="ui_store_the_measured_start_times_and" formatted="false">"Store the measured start times and calibration in the MP4. Compatible players skip the misaligned opening without changing the original tracks."</string>
+    <string name="ui_mp4_timing_data_experimental" formatted="false">"MP4 timing data (experimental)"</string>
+    <string name="ui_prefers_48_khz_stereo_the_app" formatted="false">"Prefers 48 kHz stereo. The app estimates audio delay, checks it against the system mix, then saves timing data when recording stops. If the signal is unclear, it keeps the estimate. Mixed audio uses system timing. Tested only on selected Qualcomm devices."</string>
+    <string name="ui_standard_align_at_the_start" formatted="false">"Standard · Align at the start"</string>
+    <string name="ui_automatic_measure_each_recording_without_a" formatted="false">"Automatic · Measure each recording without a preset"</string>
+    <string name="ui_custom_apply_a_saved_offset" formatted="false">"Custom · Apply a saved offset"</string>
+    <string name="ui_align_device_audio_or_the_microphone" formatted="false">"Align device audio or the microphone with video. Mixed recordings use system timing."</string>
+    <string name="ui_audio_sync" formatted="false">"Audio sync"</string>
+    <string name="ui_keep_both_channels_when_recording_device" formatted="false">"Keep both channels when recording device audio only. Turn off for mono. Mixed audio uses the system settings."</string>
+    <string name="ui_auto_sync_uses_stereo_when_available" formatted="false">"Auto sync uses stereo when available. Changing modes restores your choice."</string>
+    <string name="ui_stereo_device_audio" formatted="false">"Stereo device audio"</string>
+    <string name="ui_use_both_channels_in_microphone_only" formatted="false">"Use both channels in microphone-only recordings. Fall back to the original input if needed."</string>
+    <string name="ui_stereo_microphone" formatted="false">"Stereo microphone"</string>
+    <string name="ui_recording_only" formatted="false">" · Recording only"</string>
+    <string name="ui_original_volume" formatted="false">" · Original volume"</string>
+    <string name="ui_match_the_selected_frame_rate_by" formatted="false">"Match the selected frame rate by repeating still or missing frames. This can increase power use."</string>
+    <string name="ui_fixed_frame_rate" formatted="false">"Fixed frame rate"</string>
+    <string name="ui_general" formatted="false">"General"</string>
+    <string name="ui_loading_settings" formatted="false">"Loading settings…"</string>
+    <string name="ui_couldn_t_save_try_again_2" formatted="false">"Couldn’t save. Try again."</string>
+    <string name="ui_couldn_t_load_recording_settings" formatted="false">"Couldn’t load recording settings"</string>
+    <string name="ui_couldn_t_close_screenshots_1_s" formatted="false">"Couldn’t close Screenshots. %1$s"</string>
+    <string name="ui_couldn_t_close_screenshots_1_s_2" formatted="false">"Couldn’t close Screenshots. %1$s"</string>
+    <string name="ui_screenshots_closed_it_will_restart_on" formatted="false">"Screenshots closed. It will restart on the next capture."</string>
+    <string name="ui_settings_2" formatted="false">"Settings"</string>
+    <string name="ui_test" formatted="false">"Test"</string>
+    <string name="ui_home" formatted="false">"Home"</string>
+    <string name="ui_1_s_preview_tap_to_toggle" formatted="false">"%1$s preview. Tap to toggle full screen."</string>
+    <string name="ui_check_image" formatted="false">"Check image"</string>
+    <string name="ui_checking" formatted="false">"Checking…"</string>
+    <string name="ui_full_screen" formatted="false">"Full screen"</string>
+    <string name="ui_tap_to_expand_take_a_screenshot" formatted="false">"Tap to expand. Take a screenshot with the phone buttons, then select it to inspect the gain map. Peak brightness depends on available HDR headroom."</string>
+    <string name="ui_hdr_maximum_gain_2f" formatted="false">"HDR · Maximum gain %.2f×"</string>
+    <string name="ui_same_area_sdr_on_the_left" formatted="false">"Same area · SDR on the left, HDR on the right"</string>
+    <string name="ui_sdr_base_image" formatted="false">"SDR base image"</string>
+    <string name="ui_couldn_t_load_images_1_s" formatted="false">"Couldn’t load images. %1$s"</string>
+    <string name="ui_compare" formatted="false">"Compare"</string>
+    <string name="ui_brightness_steps" formatted="false">"Brightness steps"</string>
+    <string name="ui_sunlight" formatted="false">"Sunlight"</string>
+    <string name="ui_image_credits" formatted="false">"Image credits"</string>
+    <string name="ui_clouds_and_sunlight_mishaal_rahman_cc" formatted="false">"Clouds and sunlight · Mishaal Rahman · CC BY 4.0\nhttps://github.com/MishaalRahmanGH/Ultra_HDR_Samples\nhttps://creativecommons.org/licenses/by/4.0/\n\nOriginal Ultra HDR JPEG. The app generates the 1×, 2× and 4× brightness steps."</string>
+    <string name="ui_couldn_t_inspect_the_image_1" formatted="false">"Couldn’t inspect the image. %1$s"</string>
+    <string name="ui_about_mi_capture_plus" formatted="false">"About MI Capture Plus"</string>
+    <string name="ui_hdr_compatibility" formatted="false">"HDR compatibility"</string>
+    <string name="ui_applies_to_the_next_screenshot_files" formatted="false">"Applies to the next screenshot. Files may be larger and slower to save. SDR previews may change."</string>
+    <string name="ui_save_the_gain_map_at_the" formatted="false">"Save the gain map at the original resolution and use 4:4:4 JPEG encoding."</string>
+    <string name="ui_full_resolution_gain_map_experimental" formatted="false">"Full-resolution gain map (experimental)"</string>
+    <string name="ui_hdr_image_quality" formatted="false">"HDR image quality"</string>
+    <string name="ui_the_border_and_badge_appear_only" formatted="false">"The border and badge appear only in the preview."</string>
+    <string name="ui_mark_hdr_thumbnails" formatted="false">"Mark HDR thumbnails."</string>
+    <string name="ui_hdr_badge" formatted="false">"HDR badge"</string>
+    <string name="ui_match_the_border_brightness_to_hdr" formatted="false">"Match the border brightness to HDR highlights."</string>
+    <string name="ui_hdr_glow" formatted="false">"HDR glow"</string>
+    <string name="ui_show_an_animated_glow_around_the" formatted="false">"Show an animated glow around the preview."</string>
+    <string name="ui_glow_border" formatted="false">"Glow border"</string>
+    <string name="ui_preview" formatted="false">"Preview"</string>
+</resources>

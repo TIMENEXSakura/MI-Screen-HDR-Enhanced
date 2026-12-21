@@ -21,7 +21,7 @@ import java.util.Set;
  * no mic read, no audio-policy changes. A negative delay means use fallback. */
 final class TeePatch {
     record Result(long delayUs,String label){}
-    private static Result missing(String why){return new Result(-1,"内录路径未确认 · "+why);}
+    private static Result missing(String why){return new Result(-1,Lang.pick("内录路径未确认 · ","Unknown loopback path · ")+why);}
     private static final String SERVICE="android.media.IAudioFlingerService";
     // The native IAudioFlingerService AIDL has no Java stub on these releases.
     // Its first six calls are createTrack, createRecord, sampleRate, format,
@@ -63,21 +63,21 @@ final class TeePatch {
     // A null tap is used only by the offline route diagnostic. It never
     // opens a device and never guesses the parameters of an inactive tap.
     static Snapshot snapshot(AudioRecord tap,Context app)throws Exception{
-        if(Build.VERSION.SDK_INT<34||Build.VERSION.SDK_INT>37)throw new IllegalStateException("接口不可用");
+        if(Build.VERSION.SDK_INT<34||Build.VERSION.SDK_INT>37)throw new IllegalStateException(Lang.pick("接口不可用","API unavailable"));
         Class<?> system=Class.forName("android.media.AudioSystem");
         Class<?> mix=Class.forName("android.media.AudioMixPort");
         Class<?> device=Class.forName("android.media.AudioDevicePort");
         int submix=system.getField("DEVICE_OUT_REMOTE_SUBMIX").getInt(null);
         IBinder service=(IBinder)Class.forName("android.os.ServiceManager")
                 .getMethod("checkService",String.class).invoke(null,"media.audio_flinger");
-        if(service==null||!SERVICE.equals(service.getInterfaceDescriptor()))throw new IllegalStateException("混音服务不可用");
+        if(service==null||!SERVICE.equals(service.getInterfaceDescriptor()))throw new IllegalStateException(Lang.pick("混音服务不可用","Mixer unavailable"));
         AudioDeviceInfo routed=tap==null?null:tap.getRoutedDevice();
         String address=routed==null?"":routed.getAddress();
         ArrayList<Object> ports=new ArrayList<>(),patches=new ArrayList<>();
         int[] a={-1},b={-1};
         if((int)system.getMethod("listAudioPorts",ArrayList.class,int[].class).invoke(null,ports,a)!=0||
            (int)system.getMethod("listAudioPatches",ArrayList.class,int[].class).invoke(null,patches,b)!=0||
-           a[0]!=b[0])throw new IllegalStateException("路由切换中");
+           a[0]!=b[0])throw new IllegalStateException(Lang.pick("路由切换中","Route changing"));
         // PortConfig can contain only a base AudioPort. Resolve both ends
         // against the same generation before accessing device and IO fields.
         Map<Integer,Object> byId=new HashMap<>();
@@ -125,14 +125,14 @@ final class TeePatch {
         return view.source();
     }
     static Result estimate(AudioRecord tap,Context app,AudioTrack keepAlive){
-        if(tap==null)return missing("内录未启动");
+        if(tap==null)return missing(Lang.pick("内录未启动","Device audio not started"));
         try{
             Snapshot view=snapshot(tap,app);
-            if(view.sinks().size()!=1)return missing("内录输出不唯一");
+            if(view.sinks().size()!=1)return missing(Lang.pick("内录输出不唯一","Multiple or missing loopback outputs"));
             TeePatchMath.Output source=playback(view,keepAlive),sink=view.sinks().get(0);
             long delay=TeePatchMath.estimateUs(source,sink,tap.getSampleRate());
-            if(delay<=0)return missing("混音周期不明确");
-            return new Result(delay,String.format(Locale.ROOT,"环回预估 %.2f ms (%d@%d + 2×%d@%d)",
+            if(delay<=0)return missing(Lang.pick("混音周期不明确","Ambiguous mixer period"));
+            return new Result(delay,String.format(Locale.ROOT,Lang.pick("环回预估 %.2f ms (%d@%d + 2×%d@%d)","Loopback %.2f ms (%d@%d + 2×%d@%d)"),
                     delay/1000d,source.frames(),source.rate(),sink.frames(),sink.rate()));
         }catch(Throwable bad){return missing(bad.getClass().getSimpleName());}
     }

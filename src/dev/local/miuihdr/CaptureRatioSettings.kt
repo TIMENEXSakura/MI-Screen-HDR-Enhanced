@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 
 @Composable
-internal fun CaptureRatioSettings() {
+internal fun CaptureRatioSettings(unlocked: Boolean) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("ui_options", Context.MODE_PRIVATE) }
     var automatic by remember { mutableStateOf(prefs.getBoolean("capture_ratio_auto", true)) }
@@ -31,31 +31,31 @@ internal fun CaptureRatioSettings() {
     var offset by remember { mutableFloatStateOf(prefs.getFloat("capture_ratio_offset", 0f)) }
     var forced by remember { mutableFloatStateOf(prefs.getFloat("capture_ratio", 4f)) }
     var editing by rememberSaveable { mutableStateOf(false) }
-    fun failed() { Toast.makeText(context, "保存失败，请重试。", Toast.LENGTH_SHORT).show() }
-    Text("HDR 捕获比例", style = MaterialTheme.typography.titleSmall,
+    fun failed() { Toast.makeText(context, appText(R.string.ui_couldn_t_save_try_again), Toast.LENGTH_SHORT).show() }
+    Text(appText(R.string.ui_hdr_brightness_ratio), style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp))
     Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text("调整 HDR 比例", style = MaterialTheme.typography.titleMedium)
-                    Text(if (automatic) "自动：保留原始比例，异常时参考当前屏幕。"
-                        else if (mode == "offset") "当前比例 ${signedRatio(offset)} 倍"
-                        else "强制使用 ${formatRatio(forced)}×",
+                    Text(appText(R.string.ui_adjust_hdr_ratio), style = MaterialTheme.typography.titleMedium)
+                    Text(if (automatic) appText(R.string.ui_automatic_keep_the_original_ratio_or)
+                        else if (mode == "offset") appText(R.string.ui_adjust_the_current_ratio_by_1, signedRatio(offset))
+                        else appText(R.string.ui_always_use_1_s, formatRatio(forced)),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = !automatic, onCheckedChange = { enabled ->
+                Switch(checked = !automatic, enabled = unlocked, onCheckedChange = { enabled ->
                     if (enabled) editing = true
                     else if (prefs.edit().putBoolean("capture_ratio_auto", true).commit()) automatic = true
                     else failed()
                 })
             }
-            if (!automatic) TextButton(onClick = { editing = true }) { Text("调整方式与数值") }
-            Text("调整已有 HDR 截图的高光亮度，下次截图生效。",
+            if (!automatic) TextButton(enabled = unlocked, onClick = { editing = true }) { Text(appText(R.string.ui_adjust_mode_and_value)) }
+            Text(appText(R.string.ui_changes_the_highlights_in_hdr_screenshots),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (editing) CaptureRatioDialog(mode, offset, forced) { selected, adjustment, fixed ->
+    if (unlocked && editing) CaptureRatioDialog(mode, offset, forced) { selected, adjustment, fixed ->
         if (selected == null) editing = false
         else if (prefs.edit().putBoolean("capture_ratio_auto", false)
                 .putString("capture_ratio_mode", selected).putFloat("capture_ratio_offset", adjustment)
@@ -82,29 +82,29 @@ private fun CaptureRatioDialog(initialMode: String, initialOffset: Float, initia
     val selectedOffset = if (relative && valid) value!! else initialOffset
     val selectedForced = if (!relative && valid) value!! else initialForced
     fun update(text: String) { if (relative) offset = text else forced = text }
-    WindowBlurDialog(title = "调整 HDR 比例", text = "选择调整方式，应用后从下一次截图开始生效。",
-        confirmText = "应用", dismissText = "取消", confirmEnabled = valid,
+    WindowBlurDialog(title = appText(R.string.ui_adjust_hdr_ratio), text = appText(R.string.ui_choose_how_to_adjust_brightness_changes),
+        confirmText = appText(R.string.ui_apply), dismissText = appText(R.string.ui_cancel), confirmEnabled = valid,
         content = {
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                RatioMode("offset", mode, "当前比例加减", "在系统亮度比例上加减指定值。") { mode = it }
-                RatioMode("force", mode, "强制指定比例", "每次使用固定的 HDR / SDR 比例。") { mode = it }
+                RatioMode("offset", mode, appText(R.string.ui_relative_adjustment), appText(R.string.ui_add_to_or_subtract_from_the)) { mode = it }
+                RatioMode("force", mode, appText(R.string.ui_fixed_ratio), appText(R.string.ui_use_the_same_hdr_to_sdr)) { mode = it }
             }
             OutlinedTextField(value = input, onValueChange = ::update, singleLine = true,
-                label = { Text(if (relative) "增减值（倍）" else "固定 HDR / SDR 比例") },
-                supportingText = { Text(if (!valid) "请输入 $low 至 $high 之间的有限数值。"
-                    else if (relative) "例如当前为 4×，+1 得到 5×，−1 得到 3×。结果最低为 1×。"
-                    else "例如设为 4×，截图将始终使用 4×。") },
+                label = { Text(if (relative) appText(R.string.ui_offset) else appText(R.string.ui_fixed_hdr_to_sdr_ratio)) },
+                supportingText = { Text(if (!valid) appText(R.string.ui_enter_a_number_from_1_s, low, high)
+                    else if (relative) appText(R.string.ui_at_4_1_gives_5_and)
+                    else appText(R.string.ui_for_example_set_4_to_use)) },
                 isError = !valid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { update(formatRatio((value!! - .25f).coerceAtLeast(low))) },
                     enabled = valid && value!! > low) {
-                    Icon(Icons.Default.Remove, "减小 0.25 倍", Modifier.size(18.dp)); Text(" 0.25")
+                    Icon(Icons.Default.Remove, appText(R.string.ui_decrease_by_0_25), Modifier.size(18.dp)); Text(" 0.25")
                 }
                 OutlinedButton(onClick = { update(formatRatio((value!! + .25f).coerceAtMost(high))) },
                     enabled = valid && value!! < high) {
-                    Icon(Icons.Default.Add, "增加 0.25 倍", Modifier.size(18.dp)); Text(" 0.25")
+                    Icon(Icons.Default.Add, appText(R.string.ui_increase_by_0_25), Modifier.size(18.dp)); Text(" 0.25")
                 }
             }
         }) { confirmed ->

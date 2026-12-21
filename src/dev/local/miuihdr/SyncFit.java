@@ -27,8 +27,8 @@ final class SyncFit {
     }
     static String sourceLabel(String key){
         String[] parts=key.split("[.]");
-        if(parts.length!=4)return "系统声音 · 旧版";
-        return (parts[3].startsWith("t")?"麦克风立体声":parts[3].startsWith("m")?"麦克风":parts[3].startsWith("s")?"内录双声道":"内录单声道")+" · 缓冲 "+parts[3].substring(1)+" 帧";
+        if(parts.length!=4)return Lang.pick("系统声音 · 旧版","Device audio · Legacy");
+        return (parts[3].startsWith("t")?Lang.pick("麦克风立体声","Stereo microphone"):parts[3].startsWith("m")?Lang.pick("麦克风","Microphone"):parts[3].startsWith("s")?Lang.pick("内录双声道","Stereo device audio"):Lang.pick("内录单声道","Mono device audio"))+Lang.pick(" · 缓冲 "," · Buffer ")+parts[3].substring(1)+Lang.pick(" 帧"," frames");
     }
     static int find(String table,String key) {
         if(!keyOk(key)||table==null||table.length()>1024)return Integer.MIN_VALUE;
@@ -63,14 +63,14 @@ final class SyncFit {
     static int effectiveUs(int base,int delayMs){
         long total=base-1000L*delayMs;
         if(Math.abs((long)base)>LIMIT||Math.abs((long)delayMs)>LIMIT/1000||Math.abs(total)>LIMIT)
-            throw new IllegalArgumentException("调整后超出 200 ms 范围");
+            throw new IllegalArgumentException(Lang.pick("调整后超出 200 ms 范围","Adjustment exceeds 200 ms"));
         return (int)total;
     }
     static String store(String table,String key,int us){
         return store(table,key,us,0);
     }
     static String store(String table,String key,int us,int delayMs){
-        if(!keyOk(key))throw new IllegalArgumentException("校准数据超出范围");
+        if(!keyOk(key))throw new IllegalArgumentException(Lang.pick("校准数据超出范围","Calibration out of range"));
         StringBuilder result=new StringBuilder(key+"="+effectiveUs(us,delayMs));
         if(delayMs!=0)result.append("@delay:").append(delayMs);
         int rows=1;
@@ -97,7 +97,7 @@ final class SyncFit {
     record Estimate(int residual,int applied,int count,int spread,String details){
         Estimate withBase(int recordedBase){
             long total=(long)recordedBase+residual;
-            if(Math.abs(total)>LIMIT)throw new IllegalArgumentException("叠加后超过 200 ms，请重新核对录屏");
+            if(Math.abs(total)>LIMIT)throw new IllegalArgumentException(Lang.pick("叠加后超过 200 ms，请重新核对录屏","Total exceeds 200 ms. Check the clip again."));
             return new Estimate(residual,(int)total,count,spread,details);
         }
     }
@@ -121,24 +121,24 @@ final class SyncFit {
             visible=Math.max(visible,images);
             if(n>best){best=n;deltas=current;starts=times;}
         }
-        if(visible<7)throw new IllegalArgumentException("方格闪烁节奏不符，请选择本次校准视频");
-        if(best<7)throw new IllegalArgumentException("方格亮起前后 200 ms 内只匹配到 "+best+" 组提示音，至少需要 7 组");
+        if(visible<7)throw new IllegalArgumentException(Lang.pick("方格闪烁节奏不符，请选择本次校准视频","Flash sequence mismatch. Select the current calibration clip."));
+        if(best<7)throw new IllegalArgumentException(Lang.pick("方格亮起前后 200 ms 内只匹配到 ","Matched tones within 200 ms of a flash: ")+best+Lang.pick(" 组提示音，至少需要 7 组",". At least seven are required."));
         long m=median(deltas,best);
         long[] deviation=new long[best];
         for(int i=0;i<best;i++)deviation[i]=Math.abs(deltas[i]-m);
         long spread=median(deviation,best);
         int n=0;
-        StringBuilder lines=new StringBuilder("方格亮起 → 提示音开始（秒）\n");
+        StringBuilder lines=new StringBuilder(Lang.pick("方格亮起 → 提示音开始（秒）\n","Flash → tone (seconds)\n"));
         for(int i=0;i<best;i++){
             boolean accepted=deviation[i]<=Math.max(7000,3*spread);
             lines.append(String.format(Locale.ROOT,"%.4f → %.4f   %+.2f ms%s%n",
-                starts[i]/1e6,(starts[i]+deltas[i])/1e6,deltas[i]/1000.0,accepted?"":"（排除）"));
+                starts[i]/1e6,(starts[i]+deltas[i])/1e6,deltas[i]/1000.0,accepted?"":Lang.pick("（排除）"," (excluded)")));
             if(accepted)deltas[n++]=deltas[i];
         }
-        if(n<7||spread>6500)throw new IllegalArgumentException("偏差波动较大，请关闭其他声音后重试");
+        if(n<7||spread>6500)throw new IllegalArgumentException(Lang.pick("偏差波动较大，请关闭其他声音后重试","Offset varies too much. Mute other sounds and try again."));
         m=median(deltas,n);
         long total=previous+m;
-        if(Math.abs(total)>LIMIT)throw new IllegalArgumentException("偏差超过 200 ms，请检查录屏模式和声音来源");
+        if(Math.abs(total)>LIMIT)throw new IllegalArgumentException(Lang.pick("偏差超过 200 ms，请检查录屏模式和声音来源","Offset exceeds 200 ms. Check recording mode and audio source."));
         return new Estimate((int)m,(int)total,n,(int)spread,lines.toString());
     }
     private static long closest(long[] values,long t,long limit){

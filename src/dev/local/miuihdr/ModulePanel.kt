@@ -25,8 +25,8 @@ private fun moduleReports(context: Context): List<ModuleCatalog.Report> {
     val script = context.assets.open("module-query.sh").bufferedReader().use { it.readText() }
     val proc = ProcessBuilder("su", "-c", "nonce=$nonce\n$script").redirectErrorStream(true).start()
     val text = try {
-        if (!proc.waitFor(15, TimeUnit.SECONDS)) throw IOException("查询超时，请检查 Root 授权")
-        if (proc.exitValue() != 0) throw IOException("暂时无法访问模块，请检查 Root 管理器和授权")
+        if (!proc.waitFor(15, TimeUnit.SECONDS)) throw IOException(appText(R.string.ui_request_timed_out_check_root_access))
+        if (proc.exitValue() != 0) throw IOException(appText(R.string.ui_can_t_read_module_status_check))
         proc.inputStream.bufferedReader().use { it.readText() }
     } finally {
         if (proc.isAlive) proc.destroyForcibly()
@@ -41,62 +41,136 @@ private fun moduleReports(context: Context): List<ModuleCatalog.Report> {
 }
 
 private val ModuleCatalog.Report.title: String
-    get() = if (id == ModuleCatalog.HDR) "HDR 截屏" else "录屏增强"
+    get() = if (id == ModuleCatalog.HDR) appText(R.string.ui_hdr_screenshots) else appText(R.string.ui_recording_enhancements)
 
 private fun connection(source: String) = when (source) {
-    "reply" -> "模块已回复"
-    "legacy" -> "旧版已连接"
-    else -> "读取安装信息"
+    "reply" -> appText(R.string.ui_connected)
+    "legacy" -> appText(R.string.ui_legacy_module_connected)
+    else -> appText(R.string.ui_installed_version)
 }
 
 private fun moduleState(state: String) = when (state) {
-    "ready", "hal_loaded" -> "运行中"
-    "reboot" -> "待重启"
-    "waiting", "prepared" -> "等待启动验证"
-    "disabled" -> "已禁用"
-    "removing" -> "待移除"
-    "failed" -> "启动失败"
-    "stale" -> "加载状态已失效"
-    else -> "已安装"
+    "ready", "hal_loaded" -> appText(R.string.ui_active)
+    "reboot" -> appText(R.string.ui_restart_required)
+    "waiting", "prepared" -> appText(R.string.ui_waiting_for_startup_checks)
+    "disabled" -> appText(R.string.ui_disabled)
+    "removing" -> appText(R.string.ui_pending_removal)
+    "failed" -> appText(R.string.ui_failed_to_start)
+    "stale" -> appText(R.string.ui_status_out_of_date)
+    else -> appText(R.string.ui_installed)
 }
 
+// Only the manager process reads root status. The host apps receive a boolean.
+internal object ModuleAccess {
+    @Volatile private var current = emptyList<ModuleCatalog.Report>()
+
+    @Synchronized fun read(context: Context): List<ModuleCatalog.Report> {
+        try {
+            return moduleReports(context).also { current = it }
+        } catch (e: Exception) {
+            current = emptyList()
+            throw e
+        }
+    }
+
+    @JvmStatic fun check(context: Context, id: String): Boolean =
+        try { read(context).any { it.id == id && it.active() } } catch (_: Exception) { false }
+
+    @JvmStatic fun requireActive(id: String) {
+        kotlin.check(current.any { it.id == id && it.active() }) { appText(R.string.module_inactive) }
+    }
+}
+
+internal class Modules(val reports: List<ModuleCatalog.Report>, val loading: Boolean,
+                       val failure: String, val refresh: () -> Unit) {
+    fun report(id: String) = reports.firstOrNull { it.id == id }
+    fun active(id: String) = !loading && report(id)?.active() == true
+}
+
+internal val LocalModules = compositionLocalOf<Modules> { error("Missing module state") }
+
 @Composable
-internal fun ModulePanel(onInstall: (Boolean) -> Unit) {
+internal fun rememberModules(): Modules {
     val context = LocalContext.current
     val lifecycle = (context as? ComponentActivity)?.lifecycle
     var refresh by remember { mutableIntStateOf(0) }
-    var loading by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
     var reports by remember { mutableStateOf<List<ModuleCatalog.Report>>(emptyList()) }
     var failure by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<ModuleCatalog.Report?>(null) }
     val busy = MountJob.busy
     DisposableEffect(lifecycle) {
         var paused = false
         val observer = LifecycleEventObserver { _, e ->
             if (e == Lifecycle.Event.ON_PAUSE) paused = true
-            if (e == Lifecycle.Event.ON_RESUME && paused && !loading) { paused = false; refresh++ }
+            if (e == Lifecycle.Event.ON_RESUME && paused && !loading) { paused = false; loading = true; refresh++ }
         }
         lifecycle?.addObserver(observer)
         onDispose { lifecycle?.removeObserver(observer) }
     }
     LaunchedEffect(refresh, busy) {
-        if (busy) return@LaunchedEffect
+        if (busy) { loading = true; return@LaunchedEffect }
         loading = true
         failure = ""
-        selected = null
         try {
-            reports = withContext(Dispatchers.IO) { moduleReports(context.applicationContext) }
+            reports = withContext(Dispatchers.IO) { ModuleAccess.read(context.applicationContext) }
         } catch (e: CancellationException) { throw e }
-        catch (e: Exception) { reports = emptyList(); failure = e.message ?: "模块查询失败" }
+        catch (e: Exception) { reports = emptyList(); failure = e.message ?: appText(R.string.ui_couldn_t_check_module_status) }
         finally { loading = false }
     }
+    return Modules(reports, loading, failure) { loading = true; refresh++ }
+}
+
+@Composable
+internal fun ModuleNotice(vararg ids: String) {
+    val modules = LocalModules.current
+    val missing = ids.filterNot { modules.active(it) }
+    if (missing.isEmpty()) return
+    if (modules.loading) {
+        Text(appText(R.string.module_checking), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.errorContainer) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(appText(R.string.module_inactive), Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = modules.refresh) { Text(appText(R.string.module_retry)) }
+            }
+            missing.forEach { id ->
+                val r = modules.report(id)
+                val name = appText(if (id == ModuleCatalog.HDR) R.string.ui_hdr_screenshots
+                    else R.string.ui_recording_enhancements)
+                val message = when {
+                    r == null || r.error -> R.string.module_unknown
+                    r.state == "disabled" -> R.string.module_disabled
+                    r.state == "removing" -> R.string.module_removing
+                    r.pending != null || r.state == "reboot" -> R.string.module_pending
+                    r.current == null -> R.string.module_missing
+                    else -> R.string.module_failed
+                }
+                Text(appText(message, name), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ModulePanel(onInstall: (Boolean) -> Unit) {
+    val modules = LocalModules.current
+    val reports = modules.reports
+    val loading = modules.loading
+    val failure = modules.failure
+    val busy = MountJob.busy
+    var selected by remember(reports, loading) { mutableStateOf<ModuleCatalog.Report?>(null) }
     Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceBright) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("底层模块", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(appText(R.string.ui_system_modules), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                IconButton(onClick = { refresh++ }, enabled = !busy && !loading) {
-                    Icon(Icons.Default.Refresh, "重新查询模块")
+                IconButton(onClick = modules.refresh, enabled = !busy && !loading) {
+                    Icon(Icons.Default.Refresh, appText(R.string.ui_refresh_module_status))
                 }
             }
             if (failure.isNotEmpty()) Text(failure, color = MaterialTheme.colorScheme.error)
@@ -106,24 +180,24 @@ internal fun ModulePanel(onInstall: (Boolean) -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(r.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         if (r.canUpdate()) FilledTonalButton(onClick = { selected = r }, enabled = !loading && !busy) {
-                            Text(if (r.newest() == 0) "安装" else "更新")
+                            Text(if (r.newest() == 0) appText(R.string.ui_install) else appText(R.string.ui_update))
                         }
                     }
                     val current = r.current
                     val next = r.pending
                     if (current != null) Text(moduleState(r.state) + "  " + current.label() + "  ·  " + connection(r.via),
                         style = MaterialTheme.typography.bodyMedium)
-                    if (next != null) Text("待重启  " + next.label() + "  ·  " + connection(r.pendingVia),
+                    if (next != null) Text(appText(R.string.ui_pending_restart) + next.label() + "  ·  " + connection(r.pendingVia),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                    if (!r.error && current == null && next == null) Text("未安装")
-                    if (r.error) Text("未能核对模块回复，请刷新重试", color = MaterialTheme.colorScheme.error)
+                    if (!r.error && current == null && next == null) Text(appText(R.string.ui_not_installed))
+                    if (r.error) Text(appText(R.string.ui_couldn_t_verify_the_module_refresh), color = MaterialTheme.colorScheme.error)
                     val note = when {
                         r.blocked() -> ""
-                        r.newest() > r.bundled.code -> " · 已有更高版本"
-                        r.newest() == r.bundled.code && next == null -> " · 已是内置版本"
+                        r.newest() > r.bundled.code -> appText(R.string.ui_a_newer_version_is_installed)
+                        r.newest() == r.bundled.code && next == null -> appText(R.string.ui_up_to_date)
                         else -> ""
                     }
-                    Text("内置 " + r.bundled.label() + note, style = MaterialTheme.typography.bodySmall,
+                    Text(appText(R.string.ui_bundled_version) + r.bundled.label() + note, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -131,12 +205,12 @@ internal fun ModulePanel(onInstall: (Boolean) -> Unit) {
     }
     selected?.let { r ->
         val audio = r.id == ModuleCatalog.AUDIO
-        val action = if (r.newest() == 0) "安装" else "更新"
-        WindowBlurDialog(title = action + r.title, confirmText = action, dismissText = "取消",
+        val action = if (r.newest() == 0) appText(R.string.ui_install) else appText(R.string.ui_update)
+        WindowBlurDialog(title = appText(if (r.newest() == 0) R.string.module_install_title else R.string.module_update_title, r.title), confirmText = action, dismissText = appText(R.string.ui_cancel),
             confirmEnabled = !busy && !loading,
-            text = "仅刷入" + r.title + " " + r.bundled.name + "。重启后加载，另一个模块保持原样。" +
-                (if (r.pending != null) "会替换该模块的待生效版本。" else "") +
-                (if (audio) "内录周期调整会影响其他使用相同内录通路的应用。若音频异常，请禁用录屏增强并重启。" else "将自动匹配本机显示库并备份原文件。")
+            text = appText(R.string.module_install_body, r.title, r.bundled.name) + "\n\n" +
+                (if (r.pending != null) appText(R.string.ui_this_replaces_the_pending_update) + "\n\n" else "") +
+                (if (audio) appText(R.string.ui_the_buffer_change_also_affects_other) else appText(R.string.ui_the_app_will_find_and_back))
         ) { yes ->
             selected = null
             if (yes && !MountJob.busy) onInstall(audio)

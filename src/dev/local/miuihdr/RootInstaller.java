@@ -11,7 +11,7 @@ final class RootInstaller {
         if(value.contains("apatch")||value.contains("kernelpatch"))return Provider.APATCH;
         if(value.contains("kernelsu")||value.contains("sukisu")||value.contains("yukisu"))return Provider.KERNELSU;
         if(value.contains("magisk"))return Provider.MAGISK;
-        throw new IOException("ROOT_PROVIDER_UNKNOWN: 无法确认当前 Root 管理器；ZIP 已保留，可在管理器中手动安装");
+        throw new IOException(Lang.pick("ROOT_PROVIDER_UNKNOWN: 无法确认当前 Root 管理器；ZIP 已保留，可在管理器中手动安装","ROOT_PROVIDER_UNKNOWN: Unknown root manager. Install the saved ZIP manually."));
     }
     static String[] command(Provider provider,String binary,String zip) {
         return provider==Provider.MAGISK?new String[]{binary,"--install-module",zip}:new String[]{binary,"module","install",zip};

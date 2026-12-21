@@ -60,7 +60,7 @@ final class RecorderReserve {
         if(p==null)return "";
         int frames=playback?p.playbackFrames:p.micFrames;
         String rate=p.autoInput?" · "+(p.rate==RecorderRate.RATE?"48":"44.1")+" kHz":"";
-        return rate+(frames>0?" · 申请 "+frames+" 帧":"");
+        return rate+(frames>0?Lang.pick(" · 申请 "," · Requested ")+frames+Lang.pick(" 帧"," frames"):"");
     }
     static void pressure(Object owner,int actual,long worstUs,int gaps){
         Plan p=plans.get(owner);

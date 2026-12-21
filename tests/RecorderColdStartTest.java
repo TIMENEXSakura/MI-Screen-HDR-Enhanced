@@ -30,6 +30,9 @@ public class RecorderColdStartTest {
   require(RecorderOptions.defaultOn("fixed_fps"),"fixed cadence default");
   MockContext c=new MockContext();c.reply=values("vulkan",5000,true,1);
   require("auto".equals(RecorderOptions.pick(RecorderOptions.TRANSFER,"wrong"))&&"auto".equals(RecorderOptions.pick(RecorderOptions.CODEC,"av1")),"invalid selection");
+  Locale.setDefault(Locale.ENGLISH);
+  require("Qualcomm".equals(RecorderOptions.vendor("c2.qti.hevc.encoder.hdr")),"English vendor");
+  Locale.setDefault(Locale.SIMPLIFIED_CHINESE);
   require("高通".equals(RecorderOptions.vendor("c2.qti.hevc.encoder.hdr"))&&"高通".equals(RecorderOptions.vendor("OMX.qcom.video.encoder.hevc")),"Qualcomm names");
   require("联发科".equals(RecorderOptions.vendor("OMX.MTK.VIDEO.DECODER.AVC"))&&"联发科".equals(RecorderOptions.vendor("c2.mtk.hevc.encoder")),"MTK names");
   require("小米".equals(RecorderOptions.vendor("c2.xiaomi.av1.decoder"))&&"OPPO".equals(RecorderOptions.vendor("OMX.OPPO.av1.decoder"))&&"Google".equals(RecorderOptions.vendor("OMX.google.av1.decoder"))&&"未知".equals(RecorderOptions.vendor("c2.other.google.encoder")),"software component vendors");

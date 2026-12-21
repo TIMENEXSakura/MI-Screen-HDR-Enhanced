@@ -55,7 +55,7 @@ public final class SyncActivity extends ComponentActivity implements Choreograph
         ui.intro(message);
     }
     void cancelTest(){
-        stopTone();reset("已取消校准。请记得停止系统录屏。");
+        stopTone();reset(Lang.pick("已取消校准。请记得停止系统录屏。","Calibration canceled. Remember to stop recording."));
     }
     void importClip(String key){
         if(!SyncFit.keyOk(key))return;
@@ -68,22 +68,22 @@ public final class SyncActivity extends ComponentActivity implements Choreograph
             Bundle b=RecorderModuleBridge.snapshot();
             Matcher m=STATE.matcher(b.getString("audio_status",""));
             if(!"recording".equals(b.getString("recorder_phase"))||!m.find()||!SyncFit.keyOk(m.group(1))){
-                reset("请启用自定义修改，单独录制系统声音或麦克风。开始录屏 1 秒后再试。");return;
+                reset(Lang.pick("请启用自定义模式，单独录制系统声音或麦克风。开始录屏 1 秒后再试。","Choose Custom sync and record only device audio or the microphone. Wait one second after starting."));return;
             }
             profile=m.group(1);previous=Integer.parseInt(m.group(2));
             System.loadLibrary("syncmarker");
-            if(!begin(SyncFit.MS)){reset("无法播放提示音，请检查音频输出。");return;}
+            if(!begin(SyncFit.MS)){reset(Lang.pick("无法播放提示音，请检查音频输出。","Can’t play tones. Check audio output."));return;}
             running=true;light=false;began=SystemClock.elapsedRealtime();
             ui.playing();
             patch.setVisibility(View.VISIBLE);
             Choreographer.getInstance().postVsyncCallback(this);
-        }catch(RuntimeException|LinkageError e){stopTone();reset("校准未能启动，请重试。");}
+        }catch(RuntimeException|LinkageError e){stopTone();reset(Lang.pick("校准未能启动，请重试。","Couldn’t start calibration. Try again."));}
     }
     @Override public void onVsync(Choreographer.FrameData data){
         if(!running)return;
         long us=position(data.getPreferredFrameTimeline().getExpectedPresentationTimeNanos());
         if(us==-2||SystemClock.elapsedRealtime()-began>17000){
-            stopTone();reset("音频输出中断。请停止录屏，确认设备连接后重试。");return;
+            stopTone();reset(Lang.pick("音频输出中断。请停止录屏，确认设备连接后重试。","Audio interrupted. Stop recording, check your connection and try again."));return;
         }
         if(us>=14200000){
             stopTone();
@@ -121,13 +121,13 @@ public final class SyncActivity extends ComponentActivity implements Choreograph
     }
     boolean canPick(){
         if(!ready||decoding)return false;
-        if(RecorderModuleBridge.recording()){ui.error("请先停止录屏，等视频保存后再选择。");return false;}
+        if(RecorderModuleBridge.recording()){ui.error(Lang.pick("请先停止录屏，等视频保存后再选择。","Stop recording and wait for the video to save."));return false;}
         return true;
     }
-    void pickGallery(){openVideo(galleryIntent(),"无法打开小米相册，请改用系统文件。");}
-    void pickDocument(){openVideo(videoIntent(Intent.ACTION_OPEN_DOCUMENT),"无法打开系统文件，请尝试其他应用。");}
+    void pickGallery(){openVideo(galleryIntent(),Lang.pick("无法打开小米相册，请改用系统文件。","Can’t open Xiaomi Gallery. Try Files."));}
+    void pickDocument(){openVideo(videoIntent(Intent.ACTION_OPEN_DOCUMENT),Lang.pick("无法打开系统文件，请尝试其他应用。","Can’t open Files. Try another app."));}
     void pickOther(){
-        openVideo(Intent.createChooser(videoIntent(Intent.ACTION_GET_CONTENT),"选择应用"),"没有可用的视频选择应用。");
+        openVideo(Intent.createChooser(videoIntent(Intent.ACTION_GET_CONTENT),Lang.pick("选择应用","Choose app")),Lang.pick("没有可用的视频选择应用。","No app can select videos."));
     }
     private void openVideo(Intent intent,String message){
         if(!canPick())return;
@@ -147,7 +147,7 @@ public final class SyncActivity extends ComponentActivity implements Choreograph
         if(request!=PICK||result!=RESULT_OK||!ready||decoding)return;
         Uri uri=singleVideo(data);
         if(uri==null||!"content".equals(uri.getScheme())){
-            ui.error("无法读取所选视频，请通过系统文件选择一段录屏。");return;
+            ui.error(Lang.pick("无法读取所选视频，请通过系统文件选择一段录屏。","Can’t read this video. Select a recording in Files."));return;
         }
         decoding=true;estimate=null;ui.analyzing();
         worker=new Thread(()->{
@@ -162,7 +162,7 @@ public final class SyncActivity extends ComponentActivity implements Choreograph
             }catch(Exception e){
                 runOnUiThread(()->{
                     if(isDestroyed()||isFinishing())return;
-                    finished();ui.error(e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().matches(".*[一-龥].*")?e.getMessage():"请重新选择刚录制的校准视频。");
+                    finished();ui.error(e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().matches(".*[一-龥].*")?e.getMessage():Lang.pick("请重新选择刚录制的校准视频。","Select the calibration video you just recorded."));
                 });
             }
         },"sync-clip");worker.start();
@@ -183,8 +183,8 @@ public final class SyncActivity extends ComponentActivity implements Choreograph
             b.putInt("sync_delay_ms",delayMs);b.putBoolean("trim_only",trimOnly);
             RecorderCommunication.save(this,b);
             if(!trimOnly)getSharedPreferences("sync_markers",MODE_PRIVATE).edit().putInt(markerId,recordedOffset).apply();
-            Toast.makeText(this,"校准结果已保存",Toast.LENGTH_SHORT).show();finish();
-        }catch(RuntimeException e){ui.error("保存失败。请先停止录屏，并确认录屏模式与校准时一致。");}
+            Toast.makeText(this,Lang.pick("校准结果已保存","Calibration saved"),Toast.LENGTH_SHORT).show();finish();
+        }catch(RuntimeException e){ui.error(Lang.pick("保存失败。请先停止录屏，并确认录屏模式与校准时一致。","Stop recording and select the mode used for calibration before saving."));}
     }
     @Override protected void onSaveInstanceState(Bundle b){
         super.onSaveInstanceState(b);b.putBoolean("ready",ready);b.putInt("previous",previous);b.putString("profile",profile);
@@ -196,7 +196,7 @@ public final class SyncActivity extends ComponentActivity implements Choreograph
         }
     }
     @Override protected void onPause(){
-        if(running){stopTone();reset("校准已中断。请停止录屏后重试。");}
+        if(running){stopTone();reset(Lang.pick("校准已中断。请停止录屏后重试。","Calibration interrupted. Stop recording and try again."));}
         super.onPause();
     }
     @Override protected void onDestroy(){

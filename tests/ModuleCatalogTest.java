@@ -18,6 +18,22 @@ public class ModuleCatalogTest {
         String both=live+endh+pending+enda;
         var r=ModuleCatalog.parse(h,hdr,n,both);
         var s=ModuleCatalog.parse(a,audio,n,both);
+        String audioLive=n+"|"+a+"|current|2.4|8|hal_loaded|reply\n";
+        for(int flags=0;flags<4;flags++){
+            String response=((flags&1)!=0?live:"")+endh+((flags&2)!=0?audioLive:"")+enda;
+            check(ModuleCatalog.parse(h,hdr,n,response).active()==((flags&1)!=0));
+            check(ModuleCatalog.parse(a,audio,n,response).active()==((flags&2)!=0));
+        }
+        check(!s.active());
+        check(ModuleCatalog.parse(a,audio,n,audioLive+pending+enda).active());
+        check(!ModuleCatalog.parse(a,audio,n,audioLive+n+"|"+a+"|error\n"+enda).active());
+        check(!ModuleCatalog.parse(a,audio,n,audioLive.replace("hal_loaded","ready")+enda).active());
+        check(!ModuleCatalog.parse(h,hdr,n,live.replace("ready","hal_loaded")+endh).active());
+        for(String inactive:new String[]{"waiting","prepared","reboot","disabled","removing","stale","failed","installed"}){
+            check(!ModuleCatalog.parse(h,hdr,n,live.replace("ready",inactive)+endh).active());
+            check(!ModuleCatalog.parse(a,audio,n,audioLive.replace("hal_loaded",inactive)+enda).active());
+        }
+        System.out.println("PASS independent screenshot and recording activation; unverified states stay off");
         check(r.current.code==173&&r.pending==null&&r.canUpdate());
         check(s.current==null&&s.pending.code==2&&s.canUpdate());
         check(ModuleCatalog.parse(a,audio,n,pending.replace("1.1|2","1.2|3")+enda).canUpdate());

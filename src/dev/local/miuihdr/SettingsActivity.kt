@@ -31,6 +31,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -74,7 +75,7 @@ class SettingsActivity : ComponentActivity() {
         page = saved?.getInt("page") ?: intent.getIntExtra("page", 0)
         aboutReturn = saved?.getInt("about_return") ?: 0
         MountJob.restore(applicationContext)
-        setContent { HdrTheme { ModuleUi() } }
+        setContent { HdrTheme { CompositionLocalProvider(LocalModules provides rememberModules()) { ModuleUi() } } }
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); if (intent.hasExtra("page")) page = intent.getIntExtra("page", 0) }
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt("page", page); out.putInt("about_return", aboutReturn) }
@@ -117,31 +118,39 @@ class SettingsActivity : ComponentActivity() {
         }
     }
     @Composable private fun SettingsPage() {
-        PageColumn("设置") {
-            SectionTitle("预览效果")
-            Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    EffectSwitch("辉光边框", "在截图预览周围显示流动光效。", "glow")
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    EffectSwitch("HDR 边框亮度", "让边框随 HDR 高光变亮。", "hdr_glow")
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    EffectSwitch("HDR 标记", "在 HDR 截图的缩略图上显示标记。", "badge")
+        PageColumn(appText(R.string.ui_settings_2)) {
+            val unlocked = LocalModules.current.active(ModuleCatalog.HDR)
+            ModuleNotice(ModuleCatalog.HDR)
+            LanguageSetting()
+            key(unlocked) {
+                Column(Modifier.alpha(if (unlocked) 1f else 0.45f),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SectionTitle(appText(R.string.ui_preview))
+                    Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
+                        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                            EffectSwitch(appText(R.string.ui_glow_border), appText(R.string.ui_show_an_animated_glow_around_the), "glow")
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            EffectSwitch(appText(R.string.ui_hdr_glow), appText(R.string.ui_match_the_border_brightness_to_hdr), "hdr_glow")
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            EffectSwitch(appText(R.string.ui_hdr_badge), appText(R.string.ui_mark_hdr_thumbnails), "badge")
+                        }
+                    }
+                    Text(appText(R.string.ui_the_border_and_badge_appear_only), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+                    CaptureRatioSettings(unlocked)
+                    SectionTitle(appText(R.string.ui_hdr_image_quality))
+                    Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
+                        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                            EffectSwitch(appText(R.string.ui_full_resolution_gain_map_experimental), appText(R.string.ui_save_the_gain_map_at_the), "pixel_precision", false)
+                        }
+                    }
+                    Text(appText(R.string.ui_applies_to_the_next_screenshot_files), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+                    SectionTitle(appText(R.string.ui_hdr_compatibility))
+                    HdrCaptureSettingsCard(unlocked)
                 }
             }
-            Text("边框和标记仅在预览时显示，不影响保存的图片。", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
-            CaptureRatioSettings()
-            SectionTitle("HDR 图像质量")
-            Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                    EffectSwitch("全分辨率增益图（实验）", "按原图分辨率保存 HDR 增益图。JPG 使用 4:4:4 编码。", "pixel_precision", false)
-                }
-            }
-            Text("下次截图生效。文件可能变大，保存时间可能延长，SDR 显示效果也会变化。", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
-            SectionTitle("HDR 兼容测试")
-            HdrCaptureSettingsCard()
-            TextButton(onClick = { aboutReturn = 2; page = 5 }) { Icon(Icons.Default.Info, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("关于小米截录增强") }
+            TextButton(onClick = { aboutReturn = 2; page = 5 }) { Icon(Icons.Default.Info, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(appText(R.string.ui_about_mi_capture_plus)) }
         }
     }
     @Composable private fun SectionTitle(title: String) { Text(title, style = MaterialTheme.typography.titleSmall,
@@ -151,33 +160,38 @@ class SettingsActivity : ComponentActivity() {
         var checked by remember { mutableStateOf(prefs.getBoolean(key, defaultValue)) }
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(title, style = MaterialTheme.typography.titleMedium); Spacer(Modifier.height(4.dp)); Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Switch(checked = checked, onCheckedChange = { if (prefs.edit().putBoolean(key, it).commit()) checked = it },
+            Switch(checked = checked, enabled = LocalModules.current.active(ModuleCatalog.HDR), onCheckedChange = { if (prefs.edit().putBoolean(key, it).commit()) checked = it },
                 thumbContent = if (checked) { { Icon(Icons.Default.Check, null, Modifier.size(SwitchDefaults.IconSize)) } } else null)
         }
     }
     @Composable private fun TestPage(full: Boolean, setFull: (Boolean) -> Unit) {
+        val unlocked = LocalModules.current.active(ModuleCatalog.HDR)
+        LaunchedEffect(unlocked) { if (!unlocked && full) setFull(false) }
         var source by rememberSaveable { mutableIntStateOf(0) }
         var mode by rememberSaveable { mutableIntStateOf(1) }
         var report by remember { mutableStateOf<String?>(null) }
         var loadingError by remember { mutableStateOf<String?>(null) }
         var inspecting by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
-        val images by produceState<Array<Bitmap>?>(null) {
+        val images by produceState<Array<Bitmap>?>(null, unlocked) {
+            if (!unlocked) { value = null; return@produceState }
             try { value = withContext(Dispatchers.IO) { HdrTestAssets.load(this@SettingsActivity) } }
             catch (e: Exception) { loadingError = e.message }
         }
         val hdr = images?.get(if (source == 0) 0 else 2)
         val sdr = images?.get(if (source == 0) 1 else 3)
         val ratio = hdr?.gainmap?.displayRatioForFullHdr ?: 1f
-        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) scope.launch {
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (unlocked && uri != null) scope.launch {
             inspecting = true
-            report = withContext(Dispatchers.IO) { try { HdrTestAssets.inspect(this@SettingsActivity, uri) } catch (e: Exception) { "检查失败：${e.message}" } }
+            report = withContext(Dispatchers.IO) { try { HdrTestAssets.inspect(this@SettingsActivity, uri) } catch (e: Exception) { appText(R.string.ui_couldn_t_inspect_the_image_1, e.message) } }
             inspecting = false
         } }
-        DisposableEffect(mode, ratio) {
+        DisposableEffect(mode, ratio, unlocked) {
+            if (unlocked) {
             window.colorMode = if (mode == 0) ActivityInfo.COLOR_MODE_DEFAULT else ActivityInfo.COLOR_MODE_HDR
             if (android.os.Build.VERSION.SDK_INT >= 35) window.setDesiredHdrHeadroom(if (mode == 0) 1f else ratio)
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
             onDispose { window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT; if (android.os.Build.VERSION.SDK_INT >= 35) window.setDesiredHdrHeadroom(1f); window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
         }
         DisposableEffect(full) {
@@ -188,20 +202,25 @@ class SettingsActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().then(if (full) Modifier.background(Color.Black) else Modifier.statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 22.dp, bottom = 106.dp)), verticalArrangement = Arrangement.spacedBy(if (full) 0.dp else 10.dp)) {
             if (!full) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("HDR 测试", style = MaterialTheme.typography.headlineLarge)
-                    IconButton(onClick = { report = "云层与阳光：Mishaal Rahman · CC BY 4.0\nhttps://github.com/MishaalRahmanGH/Ultra_HDR_Samples\nhttps://creativecommons.org/licenses/by/4.0/\n\n使用原始 Ultra HDR JPEG。亮度阶梯由模块生成，线性亮度比例为 1×、2×、4×。" }) { Icon(Icons.Default.Info, "素材来源") }
+                    Text(appText(R.string.ui_hdr_test), style = MaterialTheme.typography.headlineLarge)
+                    IconButton(enabled = unlocked, onClick = { report = appText(R.string.ui_clouds_and_sunlight_mishaal_rahman_cc) }) { Icon(Icons.Default.Info, appText(R.string.ui_image_credits)) }
+                }
+                ModuleNotice(ModuleCatalog.HDR)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    listOf(appText(R.string.ui_sunlight), appText(R.string.ui_brightness_steps)).forEachIndexed { i, text -> SegmentedButton(enabled = unlocked, selected = source == i, onClick = { source = i }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(text) } }
                 }
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf("云层与阳光", "亮度阶梯").forEachIndexed { i, text -> SegmentedButton(selected = source == i, onClick = { source = i }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(text) } }
-                }
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    listOf("SDR", "HDR", "左右对照").forEachIndexed { i, text -> SegmentedButton(selected = mode == i, onClick = { mode = i }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(text) } }
+                    listOf("SDR", "HDR", appText(R.string.ui_compare)).forEachIndexed { i, text -> SegmentedButton(enabled = unlocked, selected = mode == i, onClick = { mode = i }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(text) } }
                 }
             }
             Box(Modifier.fillMaxWidth().then(if (full) Modifier.weight(1f) else Modifier), contentAlignment = Alignment.Center) {
-                if (hdr == null) {
+                if (!unlocked) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).alpha(.45f), contentAlignment = Alignment.Center) {
+                        Text(appText(R.string.test_locked))
+                    }
+                } else if (hdr == null) {
                     Surface(Modifier.fillMaxWidth().aspectRatio(4f / 3f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Box(contentAlignment = Alignment.Center) { if (loadingError != null) Text("素材加载失败：$loadingError") else CircularProgressIndicator() }
+                        Box(contentAlignment = Alignment.Center) { if (loadingError != null) Text(appText(R.string.ui_couldn_t_load_images_1_s, loadingError)) else CircularProgressIndicator() }
                     }
                 } else if (mode == 2) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -212,15 +231,15 @@ class SettingsActivity : ComponentActivity() {
                     false, full, Modifier.fillMaxWidth()) { setFull(!full) }
             }
             if (!full) {
-                Text(if (mode == 0) "当前显示 SDR 底图" else if (mode == 2) "同一区域对照 · 左 SDR / 右 HDR" else String.format(Locale.ROOT, "真实 HDR · 素材增益上限 %.2f×", ratio), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Text("点图全屏，用系统按键截图，再选取截图检查增益图。实际高光亮度受系统当前 HDR 余量影响。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (unlocked) Text(if (mode == 0) appText(R.string.ui_sdr_base_image) else if (mode == 2) appText(R.string.ui_same_area_sdr_on_the_left) else String.format(Locale.ROOT, appText(R.string.ui_hdr_maximum_gain_2f), ratio), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(appText(R.string.ui_tap_to_expand_take_a_screenshot), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilledTonalButton(onClick = { setFull(true) }, Modifier.weight(1f)) { Icon(Icons.Default.Fullscreen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("全屏测试") }
-                    Button(onClick = { picker.launch(arrayOf("image/*")) }, enabled = !inspecting, modifier = Modifier.weight(1f)) { Text(if (inspecting) "正在检查" else "检查截图") }
+                    FilledTonalButton(onClick = { setFull(true) }, modifier = Modifier.weight(1f), enabled = unlocked) { Icon(Icons.Default.Fullscreen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(appText(R.string.ui_full_screen)) }
+                    Button(onClick = { picker.launch(arrayOf("image/*")) }, enabled = unlocked && !inspecting, modifier = Modifier.weight(1f)) { Text(if (inspecting) appText(R.string.ui_checking) else appText(R.string.ui_check_image)) }
                 }
             }
         }
-        if (report != null) WindowBlurDialog("HDR 测试", report!!, "完成") { report = null }
+        if (unlocked && report != null) WindowBlurDialog(appText(R.string.ui_hdr_test), report!!, appText(R.string.ui_done)) { report = null }
     }
 }
 
@@ -236,7 +255,7 @@ class SettingsActivity : ComponentActivity() {
             color = if (full) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 8.dp))
         AndroidView(factory = { HdrPreview(it) }, update = { v ->
-            v.bitmap = image; v.sourceRect = crop; v.contentDescription = "$label 预览，点按切换全屏"
+            v.bitmap = image; v.sourceRect = crop; v.contentDescription = appText(R.string.ui_1_s_preview_tap_to_toggle, label)
             v.setOnClickListener { click() }; v.invalidate()
         }, modifier = Modifier.fillMaxWidth().aspectRatio(crop.width().toFloat() / crop.height()).clip(RoundedCornerShape(24.dp)))
     }
@@ -254,11 +273,11 @@ private class HdrPreview(context: android.content.Context) : View(context) {
 
 // Keep existing intent IDs for shortcuts and restored activity state.
 private data class MainTab(val page: Int, val name: String, val icon: ImageVector)
-private val mainTabs = listOf(
-    MainTab(0, "首页", Icons.Default.Home),
-    MainTab(1, "测试", Icons.Default.Image),
-    MainTab(6, "录屏", Icons.Default.Videocam),
-    MainTab(2, "设置", Icons.Default.Settings)
+private val mainTabs get() = listOf(
+    MainTab(0, appText(R.string.ui_home), Icons.Default.Home),
+    MainTab(1, appText(R.string.ui_test), Icons.Default.Image),
+    MainTab(6, appText(R.string.ui_record), Icons.Default.Videocam),
+    MainTab(2, appText(R.string.ui_settings_2), Icons.Default.Settings)
 )
 
 /** Adapted from SukiSU Nova BottomBarMaterial.kt, GPL-3.0, df84920b. */

@@ -11,16 +11,16 @@ final class RecorderCodecs {
             case "hevc" -> "HEVC（H.265）";
             case "av1" -> "AV1";
             case "avc" -> "H.264";
-            case "vvc" -> "H.266（VVC，实验）";
-            default -> "自动";
+            case "vvc" -> Lang.pick("H.266（VVC，实验）","H.266 (VVC, experimental)");
+            default -> Lang.pick("自动","Auto");
         };
     }
     record Candidate(String id,String name,String mime,int profile,boolean hardware,MediaCodecInfo.CodecCapabilities caps){
         String key(){return (hardware?"hw:":"sw:")+id+":"+name;}
-        String title(){return label(id)+" · "+RecorderOptions.vendor(name)+(hardware?" · 硬件编码":" · 软件编码");}
+        String title(){return label(id)+" · "+RecorderOptions.vendor(name)+(hardware?Lang.pick(" · 硬件编码"," · Hardware encoder"):Lang.pick(" · 软件编码"," · Software encoder"));}
     }
     static String transferLabel(String value){
-        return switch(value){case "pq"->"BT.2020 PQ";case "hlg"->"BT.2020 HLG";default->"自动（优先 PQ）";};
+        return switch(value){case "pq"->"BT.2020 PQ";case "hlg"->"BT.2020 HLG";default->Lang.pick("自动（优先 PQ）","Auto (prefer PQ)");};
     }
     private static int[] accepted(String id){
         return switch(id){
@@ -49,7 +49,7 @@ final class RecorderCodecs {
                     boolean hard=info.isHardwareAccelerated()&&!info.isSoftwareOnly();
                     for(String mime:info.getSupportedTypes()){
                         if(!mime.startsWith("video/"))continue;
-                        String kind=(hard?"硬件":"软件")+(info.isEncoder()?"编码":"解码");
+                        String kind=(hard?Lang.pick("硬件","Hardware"):Lang.pick("软件","Software"))+(info.isEncoder()?Lang.pick("编码","Encoder"):Lang.pick("解码","Decoder"));
                         details.add(kind+" · "+RecorderOptions.vendor(info.getCanonicalName())+" · "+mime.substring(6)+"\n"+info.getName());
                         if(!info.isEncoder())continue;
                         String id=switch(mime){
@@ -90,7 +90,7 @@ final class RecorderCodecs {
     }
     static Map<String,String> options(boolean hdr){
         Map<String,String> rows=new LinkedHashMap<>();
-        rows.put("auto",hdr?"自动（优先使用 HEVC 硬件编码）":"跟随系统");
+        rows.put("auto",hdr?Lang.pick("自动（优先使用 HEVC 硬件编码）","Auto (prefer HEVC hardware)"):Lang.pick("跟随系统","System default"));
         List<Candidate> list=new ArrayList<>(Registry.all);
         list.sort(Comparator.comparingInt(RecorderCodecs::order));
         for(Candidate c:list)if(!hdr||c.profile!=0)rows.put(c.key(),c.title()+"\n"+c.name);
@@ -98,13 +98,13 @@ final class RecorderCodecs {
             if(id.equals("auto"))continue;
             boolean present=list.stream().anyMatch(c->c.id.equals(id));
             if(!present||hdr&&list.stream().noneMatch(c->c.id.equals(id)&&c.profile!=0))
-                rows.put("none:"+id,label(id)+(present?" · 不支持 10 位编码":" · 本机不支持编码"));
+                rows.put("none:"+id,label(id)+(present?Lang.pick(" · 不支持 10 位编码"," · No 10-bit encoding"):Lang.pick(" · 本机不支持编码"," · Encoding unavailable")));
         }
         return rows;
     }
     static String description(String key,boolean hdr){
-        if(key.equals("auto"))return hdr?"自动（优先使用 HEVC 硬件编码）":"跟随系统";
+        if(key.equals("auto"))return hdr?Lang.pick("自动（优先使用 HEVC 硬件编码）","Auto (prefer HEVC hardware)"):Lang.pick("跟随系统","System default");
         for(Candidate c:Registry.all)if(key.equals(c.key()))return c.title()+"\n"+c.name;
-        return "所选编码器已不可用，请重新选择";
+        return Lang.pick("所选编码器已不可用，请重新选择","Encoder unavailable. Select another.");
     }
 }

@@ -50,7 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val RELEASE = "1.8.1"
+private const val RELEASE = "1.8.2"
 private const val PROJECT = "https://github.com/TIMENEXSakura/MI-Capture-Plus"
 
 @Composable
@@ -66,7 +66,7 @@ internal fun ManagerScaffold(title: String, onBack: (() -> Unit)? = null,
         topBar = {
             LargeFlexibleTopAppBar(title = { Text(title) },
                 navigationIcon = { if (onBack != null) IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, appText(R.string.ui_back))
                 } }, actions = actions, scrollBehavior = behavior,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -85,21 +85,22 @@ internal fun ManagerScaffold(title: String, onBack: (() -> Unit)? = null,
 internal fun ManagerHome(onModuleInstall: (Boolean) -> Unit, onInstall: () -> Unit, onTest: () -> Unit, onSettings: () -> Unit,
                          onAbout: () -> Unit, onLog: () -> Unit) {
     val context = LocalContext.current
-    var confirmReload by rememberSaveable { mutableStateOf(false) }
+    val hdrReady = LocalModules.current.active(ModuleCatalog.HDR)
+    var confirmReload by remember(hdrReady) { mutableStateOf(false) }
     val screenshotVersion = remember { try {
         context.packageManager.getPackageInfo("com.miui.screenshot", 0).versionName ?: "—"
-    } catch (_: Exception) { "未检测到" } }
+    } catch (_: Exception) { appText(R.string.ui_not_detected) } }
     val haptic = LocalHapticFeedback.current
-    ManagerScaffold("小米截录增强", bottomSpace = 108, actions = {
+    ManagerScaffold(appText(R.string.app_name), bottomSpace = 108, actions = {
         TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-            tooltip = { PlainTooltip { Text("重新加载系统截屏") } }, state = rememberTooltipState()) {
+            tooltip = { PlainTooltip { Text(appText(R.string.ui_restart_screenshots)) } }, state = rememberTooltipState()) {
             IconButton(onClick = { if (!ScreenshotControl.busy) confirmReload = true },
-                enabled = !ScreenshotControl.busy && !confirmReload) {
+                enabled = hdrReady && !ScreenshotControl.busy && !confirmReload) {
                 if(ScreenshotControl.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Default.PowerSettingsNew, "重新加载系统截屏")
+                else Icon(Icons.Default.PowerSettingsNew, appText(R.string.ui_restart_screenshots))
             }
         }
-        IconButton(onClick = onAbout) { Icon(Icons.Default.Info, "关于") }
+        IconButton(onClick = onAbout) { Icon(Icons.Default.Info, appText(R.string.ui_about)) }
     }) {
         val foreground = MaterialTheme.colorScheme.onPrimary
         Surface(onClick = { haptic.performHapticFeedback(HapticFeedbackType.VirtualKey); onInstall() },
@@ -120,10 +121,10 @@ internal fun ManagerHome(onModuleInstall: (Boolean) -> Unit, onInstall: () -> Un
                     Text("API 102", Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (MountJob.busy) "正在${MountJob.actionName}" else "HDR 截屏",
+                    Text(if (MountJob.busy) appText(R.string.ui_1_s_in_progress, MountJob.actionName) else appText(R.string.ui_hdr_screenshots),
                         style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (MountJob.busy) MountJob.phase else "安装或导出截屏模块",
+                        Text(if (MountJob.busy) MountJob.phase else appText(R.string.ui_install_or_export_the_screenshot_module),
                             modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp))
                     }
@@ -131,29 +132,29 @@ internal fun ManagerHome(onModuleInstall: (Boolean) -> Unit, onInstall: () -> Un
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HomeTile(Icons.Default.HdrOn, "HDR 测试", Modifier.weight(1f), onTest)
-            HomeTile(Icons.Default.Tune, "增强设置", Modifier.weight(1f), onSettings)
+            HomeTile(Icons.Default.HdrOn, appText(R.string.ui_hdr_test), Modifier.weight(1f), onTest)
+            HomeTile(Icons.Default.Tune, appText(R.string.ui_settings), Modifier.weight(1f), onSettings)
         }
         ModulePanel(onModuleInstall)
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceBright) {
             Column {
-                InfoRow("应用版本", "$RELEASE · 184")
-                InfoRow("注入框架", "LSPosed · API 102")
-                InfoRow("设备", Build.MODEL)
-                InfoRow("系统版本", "Android ${Build.VERSION.RELEASE}")
-                InfoRow("系统截屏", screenshotVersion, last = true)
+                InfoRow(appText(R.string.ui_app_version), "$RELEASE · 185")
+                InfoRow(appText(R.string.ui_framework), "LSPosed · API 102")
+                InfoRow(appText(R.string.ui_device), Build.MODEL)
+                InfoRow(appText(R.string.ui_system), "Android ${Build.VERSION.RELEASE}")
+                InfoRow(appText(R.string.ui_screenshots), screenshotVersion, last = true)
             }
         }
         Segments {
-            ManagerLink("任务记录", "查看安装与导出日志", Icons.Default.Terminal, true, onLog)
-            ManagerLink("关于", "开源项目与许可", Icons.Default.Info, false, onAbout)
+            ManagerLink(appText(R.string.ui_activity_log), appText(R.string.ui_view_installation_and_export_logs), Icons.Default.Terminal, true, onLog)
+            ManagerLink(appText(R.string.ui_about), appText(R.string.ui_project_and_licenses), Icons.Default.Info, false, onAbout)
         }
     }
-    if (confirmReload) WindowBlurDialog(
-        title = "重新加载系统截屏",
-        text = "未保存的编辑会丢失。下次截图时会自动启动系统截屏。",
-        confirmText = "确认停止",
-        dismissText = "取消"
+    if (hdrReady && confirmReload) WindowBlurDialog(
+        title = appText(R.string.ui_restart_screenshots),
+        text = appText(R.string.ui_unsaved_edits_will_be_lost_the),
+        confirmText = appText(R.string.ui_close_screenshots),
+        dismissText = appText(R.string.ui_cancel)
     ) { confirmed ->
         confirmReload = false
         if (confirmed && !ScreenshotControl.busy) ScreenshotControl.stop(context)
@@ -221,10 +222,10 @@ internal fun ManagerInstall(onBack: () -> Unit, onInstall: (Uri?) -> Unit) {
             } } catch (_: Exception) { null }
         }
     }
-    ManagerScaffold("安装与导出", onBack, collapse = true) {
+    ManagerScaffold(appText(R.string.ui_install_or_export), onBack, collapse = true) {
         Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            InstallOption("在本机安装", "自动查找显示库并备份原文件。安装后需重启。", method == 0) { method = 0 }
-            InstallOption("选择 SO 文件并导出", "使用原始显示库生成对应系统版本的模块。", method == 1) {
+            InstallOption(appText(R.string.ui_install_on_this_device), appText(R.string.ui_find_and_back_up_the_display), method == 0) { method = 0 }
+            InstallOption(appText(R.string.ui_export_from_an_so_file), appText(R.string.ui_build_a_module_for_the_system), method == 1) {
                 method = 1; picker.launch(arrayOf("*/*"))
             }
         }
@@ -234,9 +235,9 @@ internal fun ManagerInstall(onBack: () -> Unit, onInstall: (Uri?) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Icon(Icons.Default.InsertDriveFile, null, tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
-                    Text(fileName ?: if(selectedUri != null) "已选择原始库" else "尚未选择文件", style = MaterialTheme.typography.titleSmall,
+                    Text(fileName ?: if(selectedUri != null) appText(R.string.ui_original_library_selected) else appText(R.string.ui_no_file_selected), style = MaterialTheme.typography.titleSmall,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("点按重新选择", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(appText(R.string.ui_tap_to_choose_another_file), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
             }
@@ -244,19 +245,19 @@ internal fun ManagerInstall(onBack: () -> Unit, onInstall: (Uri?) -> Unit) {
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceBright) {
             Column {
                 if (method == 1) {
-                    InfoRow("保存位置", "Download/MI-Screen-HDR-Enhanced")
-                    InfoRow("使用范围", "原始库对应的设备及系统版本")
-                    InfoRow("安装方式", "在目标设备的 Root 管理器中选择 ZIP", last = true)
+                    InfoRow(appText(R.string.ui_saved_to), "Download/MI-Capture-Plus")
+                    InfoRow(appText(R.string.ui_compatible_with), appText(R.string.ui_the_original_device_and_system_version))
+                    InfoRow(appText(R.string.ui_installation), appText(R.string.ui_open_the_zip_in_the_target), last = true)
                 } else {
-                    InfoRow("挂载方式", "自动适配当前 Root 环境")
-                    InfoRow("原始运行库", "自动备份，异常时保留原库")
-                    InfoRow("安装之后", "重启设备后加载", last = true)
+                    InfoRow(appText(R.string.ui_mount_method), appText(R.string.ui_selected_for_your_root_environment))
+                    InfoRow(appText(R.string.ui_original_library), appText(R.string.ui_backed_up_automatically_and_kept_if))
+                    InfoRow(appText(R.string.ui_after_installation), appText(R.string.ui_restart_to_load_the_module), last = true)
                 }
             }
         }
         Button(onClick = { onInstall(if(method == 1) Uri.parse(selectedUri!!) else null) },
             enabled = !MountJob.busy && (method == 0 || selectedUri != null), modifier = Modifier.fillMaxWidth()) {
-            Text(if (method == 1) "修补并导出" else "安装")
+            Text(if (method == 1) appText(R.string.ui_patch_and_export) else appText(R.string.ui_install))
         }
     }
 }
@@ -295,10 +296,10 @@ internal fun ManagerFlash(onBack: () -> Unit) {
         if(uri != null) scope.launch {
             val error = withContext(Dispatchers.IO) { try {
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(exportText) }
-                    ?: error("无法创建日志文件")
+                    ?: error(appText(R.string.ui_couldn_t_create_the_log_file))
                 null
-            } catch(e: Exception) { e.message ?: "写入失败" } }
-            Toast.makeText(context, error ?: "日志已保存", Toast.LENGTH_SHORT).show()
+            } catch(e: Exception) { e.message ?: appText(R.string.ui_couldn_t_write_the_file) } }
+            Toast.makeText(context, error ?: appText(R.string.ui_log_saved), Toast.LENGTH_SHORT).show()
         }
     }
     MountJob.decision?.let { pending ->
@@ -309,8 +310,8 @@ internal fun ManagerFlash(onBack: () -> Unit) {
     }
     LaunchedEffect(snapshot, scroll.maxValue) { if(MountJob.busy) scroll.animateScrollTo(scroll.maxValue) }
     Scaffold(containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        topBar = { TopAppBar(title = { Text(if(MountJob.busy) "正在${MountJob.actionName}" else if(MountJob.success) "${MountJob.actionName}成功" else "${MountJob.actionName}记录") },
-            navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") } },
+        topBar = { TopAppBar(title = { Text(if(MountJob.busy) appText(R.string.ui_1_s_in_progress, MountJob.actionName) else if(MountJob.success) appText(R.string.ui_1_s_complete, MountJob.actionName) else appText(R.string.ui_1_s_log, MountJob.actionName)) },
+            navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, appText(R.string.ui_back)) } },
             actions = { IconButton(onClick = {
                 preparingExport = true
                 scope.launch {
@@ -318,13 +319,13 @@ internal fun ManagerFlash(onBack: () -> Unit) {
                         exportText = withContext(Dispatchers.IO) { MountJob.exportLog(context) }
                         save.launch("MI-Capture-Plus-$RELEASE-${MountJob.mode}.txt")
                     } catch (e: Exception) {
-                        Toast.makeText(context, "读取完整日志失败：${e.message}", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, appText(R.string.ui_couldn_t_read_the_full_log, e.message), Toast.LENGTH_LONG).show()
                     } finally { preparingExport = false }
                 }
-            }, enabled = snapshot.isNotEmpty() && !preparingExport) { Icon(Icons.Default.Save, "保存完整日志") } },
+            }, enabled = snapshot.isNotEmpty() && !preparingExport) { Icon(Icons.Default.Save, appText(R.string.ui_save_full_log)) } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) },
         floatingActionButton = { if(!MountJob.busy) ExtendedFloatingActionButton(onClick = onBack,
-            icon = { Icon(Icons.Default.Check, null) }, text = { Text("完成") }) }) { padding ->
+            icon = { Icon(Icons.Default.Check, null) }, text = { Text(appText(R.string.ui_done)) }) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if(MountJob.busy || MountJob.status != null) {
                 LinearProgressIndicator(progress = { displayedProgress }, modifier = Modifier.fillMaxWidth())
@@ -339,16 +340,16 @@ internal fun ManagerFlash(onBack: () -> Unit) {
             if(!MountJob.busy && MountJob.status != null) Text(MountJob.status!!, style = MaterialTheme.typography.bodyMedium)
             if(!MountJob.busy && MountJob.success && MountJob.isExport && MountJob.generatedZip != null) {
                 androidx.compose.foundation.text.selection.SelectionContainer {
-                    Text("保存位置：${MountJob.generatedZip}", style = MaterialTheme.typography.bodySmall,
+                    Text(appText(R.string.ui_saved_to_1_s, MountJob.generatedZip), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if(MountJob.truncated) Text("仅显示最近记录，可从右上角导出完整日志。",
+            if(MountJob.truncated) Text(appText(R.string.ui_showing_recent_entries_use_the_save),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Surface(modifier = Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceBright, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 androidx.compose.foundation.text.selection.SelectionContainer {
-                    Text(if(snapshot.isEmpty()) "还没有任务记录。\n从主页状态卡进入安装与导出。" else snapshot,
+                    Text(if(snapshot.isEmpty()) appText(R.string.ui_no_activity_yet_nopen_the_screenshot) else snapshot,
                         Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp).padding(bottom = 80.dp),
                         style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 }
@@ -361,7 +362,7 @@ internal fun ManagerFlash(onBack: () -> Unit) {
 @Composable
 internal fun ManagerAbout(onBack: () -> Unit) {
     val context = LocalContext.current
-    ManagerScaffold("关于", onBack) {
+    ManagerScaffold(appText(R.string.ui_about), onBack) {
         Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary) {
             Column(Modifier.fillMaxWidth().heightIn(min = 240.dp).padding(24.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -370,32 +371,32 @@ internal fun ManagerAbout(onBack: () -> Unit) {
                     Icon(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(64.dp))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("小米截录增强", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-                    Text("MI Capture Plus", style = MaterialTheme.typography.bodyMedium)
+                    Text(appText(R.string.app_name), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+                    if (appText(R.string.app_name) != "MI Capture Plus") Text("MI Capture Plus", style = MaterialTheme.typography.bodyMedium)
                     Text("$RELEASE · LSPosed API 102", style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
                 }
             }
         }
         Segments {
-            ManagerLink("开源项目", "源代码、构建说明与更新", Icons.Default.Code, true) { openLink(context, PROJECT) }
-            ManagerLink("反馈问题", "提交日志与设备信息", Icons.Default.BugReport, false) { openLink(context, "$PROJECT/issues") }
+            ManagerLink(appText(R.string.ui_source_code), appText(R.string.ui_code_build_instructions_and_updates), Icons.Default.Code, true) { openLink(context, PROJECT) }
+            ManagerLink(appText(R.string.ui_report_an_issue), appText(R.string.ui_share_logs_and_device_details), Icons.Default.BugReport, false) { openLink(context, "$PROJECT/issues") }
         }
-        Text("开源许可与致谢", Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.titleSmall,
+        Text(appText(R.string.ui_licenses_and_credits), Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary)
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceBright) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Credit("Google / AndroidX", "界面框架与设计规范：Jetpack Compose Material 3 Expressive（Apache 2.0）。")
-                Credit("SukiSU Nova", "主页、安装、日志、关于页及部分主题和导航代码改编自该项目（GPL-3.0）。")
-                Credit("LSPosed", "模块注入接口：API 102。接口依赖及许可见开源项目。")
-                Credit("MaterialKolor · libjpeg-turbo", "动态主题配色与高质量 JPEG 编码；许可详见开源项目。")
-                Credit("HDR 测试照片", "Mishaal Rahman · Ultra HDR Samples（CC BY 4.0）。")
+                Credit("Google / AndroidX", appText(R.string.ui_ui_and_design_system_based_on))
+                Credit("SukiSU Nova", appText(R.string.ui_parts_of_home_installation_logs_about))
+                Credit("LSPosed", appText(R.string.ui_module_api_102_see_the_repository))
+                Credit("MaterialKolor · libjpeg-turbo", appText(R.string.ui_dynamic_colors_and_high_quality_jpeg))
+                Credit(appText(R.string.ui_hdr_test_photo), "Mishaal Rahman · Ultra HDR Samples（CC BY 4.0）。")
             }
         }
         Segments {
-            ManagerLink("GPL-3.0 开源许可", "本应用对应源码及第三方声明", Icons.Default.Description, true) {
+            ManagerLink(appText(R.string.ui_gpl_3_0_license), appText(R.string.ui_source_code_and_third_party_notices), Icons.Default.Description, true) {
                 openLink(context, "$PROJECT/blob/v$RELEASE/LICENSE")
             }
-            ManagerLink("界面代码来源", "SukiSU Nova · GitHub", Icons.Default.OpenInNew, false) {
+            ManagerLink(appText(R.string.ui_ui_source), "SukiSU Nova · GitHub", Icons.Default.OpenInNew, false) {
                 openLink(context, "https://github.com/SukiSU-Nova/SukiSU-Nova")
             }
         }
@@ -412,5 +413,5 @@ private fun Credit(title: String, body: String) {
 
 private fun openLink(context: Context, url: String) {
     try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-    catch(_: Exception) { Toast.makeText(context, "没有可打开链接的浏览器", Toast.LENGTH_SHORT).show() }
+    catch(_: Exception) { Toast.makeText(context, appText(R.string.ui_no_browser_available), Toast.LENGTH_SHORT).show() }
 }

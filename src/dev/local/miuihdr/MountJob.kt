@@ -24,7 +24,7 @@ internal object MountJob {
     var busy by mutableStateOf(false); private set
     var success by mutableStateOf(false); private set
     var status by mutableStateOf<String?>(null); private set
-    var phase by mutableStateOf("开始阶段"); private set
+    var phase by mutableStateOf(appText(R.string.ui_preparing)); private set
     var progress by mutableIntStateOf(0); private set
     var text by mutableStateOf(""); private set
     var truncated by mutableStateOf(false); private set
@@ -32,8 +32,8 @@ internal object MountJob {
     var mode by mutableStateOf("install"); private set
     var generatedZip by mutableStateOf<String?>(null); private set
     val isExport: Boolean get() = mode == "export"
-    val actionName: String get() = if (isExport) "导出" else if (mode == "submix") "安装录屏增强" else "安装"
-    val completedPhase: String get() = if (isExport) "导出完成" else "刷入完成"
+    val actionName: String get() = if (isExport) appText(R.string.ui_export) else if (mode == "submix") appText(R.string.ui_recorder_installation) else appText(R.string.ui_install)
+    val completedPhase: String get() = if (isExport) appText(R.string.ui_export_complete) else appText(R.string.ui_installation_complete)
     class Decision(val options: List<PatchChoice.Item>, val previous: String?) {
         val answer = CompletableDeferred<String?>()
     }
@@ -53,18 +53,18 @@ internal object MountJob {
         fun append(value: String) {
             if (failure != null) return
             try { writer.appendLine(value); writer.flush() }
-            catch (e: Exception) { failure = e.message ?: "无法写入日志文件" }
+            catch (e: Exception) { failure = e.message ?: appText(R.string.ui_couldn_t_write_the_log) }
         }
         override fun close() {
-            try { writer.close() } catch (e: Exception) { failure = failure ?: e.message ?: "无法关闭日志文件" }
+            try { writer.close() } catch (e: Exception) { failure = failure ?: e.message ?: appText(R.string.ui_couldn_t_close_the_log) }
         }
     }
     private fun quote(s: String) = "'" + s.replace("'", "'\\''") + "'"
     private fun stageName(value: String): String? = when(value) {
-        "STAGE=prepare" -> "开始阶段"; "STAGE=discover" -> "扫描阶段"; "STAGE=library" -> "获取到库"
-        "STAGE=offset" -> "获取到偏移量"; "STAGE=patch" -> "开始修补"
-        "STAGE=install" -> "修补完成，正在刷入"; "STAGE=complete" -> "刷入完成"
-        "STAGE=export" -> "修补完成，正在导出"; "STAGE=export_complete" -> "导出完成"; else -> null
+        "STAGE=prepare" -> appText(R.string.ui_preparing); "STAGE=discover" -> appText(R.string.ui_scanning); "STAGE=library" -> appText(R.string.ui_library_found)
+        "STAGE=offset" -> appText(R.string.ui_offset_found); "STAGE=patch" -> appText(R.string.ui_patching)
+        "STAGE=install" -> appText(R.string.ui_installing_the_patched_module); "STAGE=complete" -> appText(R.string.ui_installation_complete)
+        "STAGE=export" -> appText(R.string.ui_exporting_the_patched_module); "STAGE=export_complete" -> appText(R.string.ui_export_complete); else -> null
     }
     private fun appendUi(displayed: String) {
         val combined = text + displayed
@@ -109,22 +109,22 @@ internal object MountJob {
     private suspend fun emit(writer: InstallLog, prefs: SharedPreferences, started: Long, value: String) {
         val event = InstallProgress.parse(value)
         val stamp = timestamp(started)
-        val body = event?.let { "[${it.percent}%] ${it.phase}" } ?: stageName(value)?.let { "阶段：$it" } ?: value
+        val body = event?.let { "[${it.percent}%] ${it.phase}" } ?: stageName(value)?.let { appText(R.string.ui_stage_1_s, it) } ?: value
         writer.append(stamp + body)
         if (value == "STAGE=prepare") writer.rootStarted = true
-        if (value.startsWith("USER_LOG=未完成：")) writer.failureExplained = true
+        if (value.startsWith(appText(R.string.ui_user_log_failed))) writer.failureExplained = true
         if (event != null || stageName(value) != null || value.startsWith("GENERATED_ZIP=")) writer.controls.add(value)
         // Keep stage summaries, selected library details and the root manager's install output.
         InstallProgress.userLine(value)?.let { writer.visible.append(it).append('\n') }
         if (!writer.warned && writer.failure != null) {
             writer.warned = true
-            writer.visible.append("详细日志写入失败，正在等待实际${actionName}结果。\n")
+            writer.visible.append(appText(R.string.ui_detailed_logging_failed_waiting_for_the, actionName))
         }
-        flushUi(writer, prefs, value.startsWith("[阶段 "))
+        flushUi(writer, prefs, value.startsWith(appText(R.string.ui_stage)))
     }
     private fun publishLog(context: Context): String {
-        val folder = "${Environment.DIRECTORY_DOWNLOADS}/MI-Screen-HDR-Enhanced/logs"
-        val name = "$mode-1.8.1-${SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())}.txt"
+        val folder = "${Environment.DIRECTORY_DOWNLOADS}/MI-Capture-Plus/logs"
+        val name = "$mode-1.8.2-${SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())}.txt"
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -132,13 +132,13 @@ internal object MountJob {
             put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("无法创建下载目录日志")
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error(appText(R.string.ui_couldn_t_create_a_log_in))
         try {
             resolver.openOutputStream(uri)?.use { output ->
                 if (incompleteLog) output.write(exportLog(context).toByteArray(Charsets.UTF_8))
                 else File(context.filesDir, LOG_FILE).inputStream().use { it.copyTo(output) }
-            } ?: error("无法写入下载目录日志")
-            check(resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) > 0) { "日志文件未能完成保存" }
+            } ?: error(appText(R.string.ui_couldn_t_write_a_log_to))
+            check(resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) > 0) { appText(R.string.ui_log_not_fully_saved) }
             return "$folder/$name"
         } catch (e: Exception) {
             try { resolver.delete(uri, null, null) } catch (_: Exception) { }
@@ -147,7 +147,7 @@ internal object MountJob {
     }
     /** Called on an IO dispatcher by the export action. */
     fun exportLog(context: Context): String = File(context.filesDir, LOG_FILE).let {
-        if (incompleteLog) "注意：日志文件写入曾失败，以下为界面保留的日志末尾，并非完整记录。\n\n$text"
+        if (incompleteLog) appText(R.string.ui_only_the_end_of_the_log, text)
         else if (it.isFile) it.readText() else text
     }
     fun start(context: Context, uri: Uri?, audio: Boolean = false) {
@@ -157,12 +157,12 @@ internal object MountJob {
         val log = File(app.filesDir, LOG_FILE)
         val started = SystemClock.elapsedRealtime()
         mode = if (audio) "submix" else if (uri == null) "install" else "export"
-        busy = true; success = false; text = ""; truncated = false; incompleteLog = false; logLocation = null; generatedZip = null; status = null; phase = "开始阶段"; progress = 0
+        busy = true; success = false; text = ""; truncated = false; incompleteLog = false; logLocation = null; generatedZip = null; status = null; phase = appText(R.string.ui_preparing); progress = 0
         prefs.edit().putString("last_job_mode", mode).putBoolean("job_in_progress", true).putBoolean("last_job_success", false)
             .putInt("last_job_progress", 0).putString("last_job_phase", phase).putString("last_job_detail", "")
             .putBoolean("last_job_log_incomplete", false).putString("last_job_log_location", null)
             .putString("last_job_generated_zip", null)
-            .putInt("install_log_ui_version", 3).putString("last_job_result", "${actionName}尚未完成").apply()
+            .putInt("install_log_ui_version", 3).putString("last_job_result", appText(R.string.ui_1_s_incomplete, actionName)).apply()
         scope.launch {
             var imported: File? = null
             var installLog: InstallLog? = null
@@ -170,36 +170,36 @@ internal object MountJob {
                 val result = withContext(Dispatchers.IO) {
                     InstallLog(log).also { installLog = it }.use { writer ->
                         try {
-                        emit(writer, prefs, started, "USER_LOG=准备${actionName}，检查输入文件并请求 Root 权限。")
+                        emit(writer, prefs, started, appText(R.string.ui_user_log_preparing_1_s_checking, actionName))
                         if (uri != null) {
                             val length = try { app.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
                                 if (it.moveToFirst() && !it.isNull(0)) it.getLong(0).takeIf { n -> n > 0 } else null
                             } } catch (_: Exception) { null }
-                            emit(writer, prefs, started, "USER_LOG=读取选定的原始 SO：${length?.let { "文件大小 $it 字节" } ?: "文件提供方未返回总大小，将按实际读取字节检查"}。")
-                            emit(writer, prefs, started, "PROGRESS=1|开始阶段")
+                            emit(writer, prefs, started, appText(R.string.ui_user_log_reading_the_selected_so, if (length != null) appText(R.string.so_size, length) else appText(R.string.so_unknown)))
+                            emit(writer, prefs, started, appText(R.string.ui_progress_1_preparing))
                             imported = File.createTempFile("original-", ".so", app.cacheDir)
                             app.contentResolver.openInputStream(uri).use { input ->
-                                requireNotNull(input) { "无法读取所选文件" }
+                                requireNotNull(input) { appText(R.string.ui_couldn_t_read_the_selected_file) }
                                 imported!!.outputStream().use { output ->
                                     val buffer = ByteArray(32768); var total = 0L; var reported = 1
                                     while (true) { val n = input.read(buffer); if (n < 0) break
-                                        total += n; require(total <= 128L * 1024 * 1024) { "SO 文件超过 128 MB" }; output.write(buffer, 0, n)
+                                        total += n; require(total <= 128L * 1024 * 1024) { appText(R.string.ui_the_so_file_exceeds_128_mb) }; output.write(buffer, 0, n)
                                         val percent = length?.let { (total * 4 / it).coerceIn(1, 4).toInt() } ?: 1
                                         if (percent > reported) {
-                                            emit(writer, prefs, started, "已读取原始 SO：$total / $length 字节。")
-                                            emit(writer, prefs, started, "PROGRESS=$percent|开始阶段"); reported = percent
+                                            emit(writer, prefs, started, appText(R.string.ui_read_1_s_of_2_s, total, length))
+                                            emit(writer, prefs, started, appText(R.string.ui_progress_1_s_preparing, percent)); reported = percent
                                         }
                                     }
-                                    emit(writer, prefs, started, "USER_LOG=原始 SO 读取完成：$total 字节。")
+                                    emit(writer, prefs, started, appText(R.string.ui_user_log_read_the_original_so, total))
                                 }
                             }
-                        } else emit(writer, prefs, started, if (audio) "USER_LOG=仅安装录屏增强，检查本机内录服务。" else "USER_LOG=输入方式：自动查找本机截屏所需的运行库。")
-                        emit(writer, prefs, started, "PROGRESS=4|开始阶段")
-                        emit(writer, prefs, started, "USER_LOG=请求 Root 权限，准备${actionName}。")
+                        } else emit(writer, prefs, started, if (audio) appText(R.string.ui_user_log_checking_the_device_audio) else appText(R.string.ui_user_log_detecting_the_display_library))
+                        emit(writer, prefs, started, appText(R.string.ui_progress_4_preparing))
+                        emit(writer, prefs, started, appText(R.string.ui_user_log_requesting_root_access_for, actionName))
                         flushUi(writer, prefs, true)
                         val apk = app.applicationInfo.sourceDir
                         val hdrScope = if (!audio && prefs.getBoolean("capture_hdr_global", false)) " --global-hdr" else ""
-                        val command = "export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk; CLASSPATH=${quote(apk)} /system/bin/app_process /system/bin dev.local.miuihdr.RootSetup ${quote(apk)} $mode${imported?.let { " " + quote(it.absolutePath) } ?: ""}$hdrScope"
+                        val command = "export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk; MI_CAPTURE_LANG=${Lang.pick("zh", "en")} CLASSPATH=${quote(apk)} /system/bin/app_process /system/bin dev.local.miuihdr.RootSetup ${quote(apk)} $mode${imported?.let { " " + quote(it.absolutePath) } ?: ""}$hdrScope"
                         var answer: String? = null
                         var code: Int
                         while (true) {
@@ -215,7 +215,7 @@ internal object MountJob {
                             }
                             code = process.waitFor()
                             if (code != PatchChoice.WAIT) break
-                            check(answer == null && rows.size in 2..32) { "候选信息不完整，请重新扫描。" }
+                            check(answer == null && rows.size in 2..32) { appText(R.string.ui_incomplete_results_scan_again) }
                             val items = rows.map { PatchChoice.parse(it) }
                             val prompt = Decision(items, prefs.getString("confirmed_site_$mode", null))
                             flushUi(writer, prefs, true)
@@ -225,17 +225,17 @@ internal object MountJob {
                             }
                             if (answer == null) {
                                 code = CANCELLED
-                                emit(writer, prefs, started, "USER_LOG=已取消选择，未写入任何补丁。")
+                                emit(writer, prefs, started, appText(R.string.ui_user_log_selection_canceled_no_patches))
                                 break
                             }
-                            check(items.any { it.available() && it.token() == answer }) { "选择无效。" }
-                            emit(writer, prefs, started, "USER_LOG=正在重新扫描，核对所选位置和文件校验值。")
+                            check(items.any { it.available() && it.token() == answer }) { appText(R.string.ui_invalid_selection) }
+                            emit(writer, prefs, started, appText(R.string.ui_user_log_checking_the_selected_location))
                         }
                         if (code != CANCELLED) {
-                            emit(writer, prefs, started, "${actionName}进程退出码：$code（0 表示成功）。")
+                            emit(writer, prefs, started, appText(R.string.ui_1_s_exited_with_code_2, actionName, code))
                             if (code != 0 && !writer.failureExplained) {
-                                val reason = if (writer.rootStarted) "${actionName}进程提前结束" else "Root ${actionName}进程未能启动，请检查 Root 授权"
-                                emit(writer, prefs, started, "USER_LOG=未完成：$reason（退出码 $code）；具体错误请查看完整日志。")
+                                val reason = if (writer.rootStarted) appText(R.string.ui_1_s_stopped_unexpectedly, actionName) else appText(R.string.ui_couldn_t_start_1_s_check, actionName)
+                                emit(writer, prefs, started, appText(R.string.ui_user_log_failed_1_s_exit, reason, code))
                             }
                             if (code == 0) prefs.edit().putString("confirmed_site_$mode", answer).apply()
                         }
@@ -247,30 +247,30 @@ internal object MountJob {
                 progress = InstallProgress.finish(progress, success)
                 if (success) phase = completedPhase
                 status = when {
-                    result == CANCELLED -> "已取消${actionName}，没有改动系统库。"
-                    success && isExport -> "挂载模块已导出，可在对应设备及系统版本上安装。"
-                    success && audio -> "录屏增强已刷入，重启设备后加载。"
-                    success -> "HDR 截屏已刷入，重启设备后加载。"
-                    result == 0 && isExport -> "导出未完成：未收到生成包的保存路径。请查看完整日志。"
-                    else -> "${actionName}未完成，停留在“$phase”（$progress%）。请查看下方失败原因。"
+                    result == CANCELLED -> appText(R.string.ui_1_s_canceled_system_libraries_are, actionName)
+                    success && isExport -> appText(R.string.ui_module_exported_install_it_on_the)
+                    success && audio -> appText(R.string.ui_recording_module_installed_restart_to_activate)
+                    success -> appText(R.string.ui_screenshot_module_installed_restart_to_activate)
+                    result == 0 && isExport -> appText(R.string.ui_export_incomplete_no_file_path_was)
+                    else -> appText(R.string.ui_1_s_stopped_at_2_s_2, actionName, phase, progress)
                 }
             } catch (e: Exception) {
                 success = false; progress = InstallProgress.finish(progress, false)
-                status = "${actionName}未完成，停留在“$phase”（$progress%）：${e.message ?: "无法启动任务"}"
+                status = appText(R.string.ui_1_s_stopped_at_2_s, actionName, phase, progress, e.message ?: appText(R.string.task_failed))
             } finally {
                 incompleteLog = incompleteLog || installLog == null || installLog?.failure != null
-                if (incompleteLog) status = "$status 日志文件保存不完整，请查看当前界面记录。"
-                val summary = timestamp(started) + (status ?: "${actionName}结果未确认")
+                if (incompleteLog) status = appText(R.string.ui_1_s_the_log_is_incomplete, status)
+                val summary = timestamp(started) + (status ?: appText(R.string.ui_1_s_result_unknown, actionName))
                 withContext(Dispatchers.IO) {
                     try { log.appendText(summary + "\n") } catch (_: Exception) { }
                     imported?.delete()
                 }
-                appendUi((status ?: "${actionName}结果未确认") + "\n")
+                appendUi((status ?: appText(R.string.ui_1_s_result_unknown, actionName)) + "\n")
                 try {
                     logLocation = withContext(Dispatchers.IO) { publishLog(app) }
-                    appendUi(if (incompleteLog) "日志已保存（记录不完整）：$logLocation\n" else "完整日志已保存：$logLocation\n")
+                    appendUi(if (incompleteLog) appText(R.string.ui_partial_log_saved_to_1_s, logLocation) else appText(R.string.ui_full_log_saved_to_1_s, logLocation))
                 } catch (e: Exception) {
-                    appendUi("完整日志自动保存失败：${e.message}；可使用右上角保存按钮。\n")
+                    appendUi(appText(R.string.ui_couldn_t_automatically_save_the_full, e.message))
                 }
                 busy = false
                 prefs.edit().putString("last_job_result", status).putString("last_job_detail", text)
@@ -303,15 +303,15 @@ internal object MountJob {
                     val content = line.substringAfter("] ", line)
                     val visible = InstallProgress.userLine(content)
                     if (visible != null) selected.append(visible).append('\n')
-                    else if (content.startsWith("LIBRARY_SELECTED=")) selected.append("目标库：").append(content.removePrefix("LIBRARY_SELECTED=")).append('\n')
+                    else if (content.startsWith("LIBRARY_SELECTED=")) selected.append(appText(R.string.ui_target_library)).append(content.removePrefix("LIBRARY_SELECTED=")).append('\n')
                 }
                 text = selected.toString().takeLast(LOG_LIMIT)
-            } catch (_: Exception) { text = "完整记录可使用右上角保存按钮导出。" }
-            else text = "上次${actionName}结果见上方状态。"
+            } catch (_: Exception) { text = appText(R.string.ui_export_the_full_log_with_the) }
+            else text = appText(R.string.ui_see_the_last_1_s_result, actionName)
         }
         success = p.getBoolean(key("last_job_success", "last_install_success"), false) && !interrupted
         progress = if (success) 100 else p.getInt(key("last_job_progress", "last_install_progress"), 0).coerceIn(0, 99)
-        phase = if (success) completedPhase else p.getString(key("last_job_phase", "last_install_phase"), "开始阶段") ?: "开始阶段"
-        if (interrupted) status = "上次${actionName}记录中断，结果未知（$progress%）。请查看日志。"
+        phase = if (success) completedPhase else p.getString(key("last_job_phase", "last_install_phase"), appText(R.string.ui_preparing)) ?: appText(R.string.ui_preparing)
+        if (interrupted) status = appText(R.string.ui_the_previous_1_s_stopped_at, actionName, progress)
     }
 }

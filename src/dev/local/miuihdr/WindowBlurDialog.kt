@@ -73,7 +73,7 @@ internal fun WindowBlurDialog(title: String, text: String, confirmText: String,
                     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     content?.invoke(this)
                 }
-                Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                     if (dismissText != null) TextButton(enabled = decision == null,
                         onClick = { decide(false) }) { Text(dismissText) }
                     TextButton(enabled = decision == null && confirmEnabled,

@@ -155,11 +155,11 @@ final class LibraryLocator {
     Candidate select(Probe probe) throws Exception {
         List<Candidate> matches = matching(probe);
         if(matches.size()==1)return matches.get(0);
-        throw new IOException("LIBRARY_AMBIGUOUS: 多个库匹配，无法唯一确认挂载目标；保留原库");
+        throw new IOException(Lang.pick("LIBRARY_AMBIGUOUS: 多个库匹配，无法唯一确认挂载目标；保留原库","LIBRARY_AMBIGUOUS: Multiple libraries matched. Kept the original."));
     }
     List<Candidate> matching(Probe probe) throws Exception {
-        if(loadedUnavailable)throw new IOException("LOADED_LIBRARY_UNAVAILABLE: 已加载库不可读或已被替换，保留原库");
-        if(candidates.isEmpty())throw new IOException("LIBRARY_NOT_FOUND: 常见系统目录及已加载映射中没有找到显示运行库");
+        if(loadedUnavailable)throw new IOException(Lang.pick("LOADED_LIBRARY_UNAVAILABLE: 已加载库不可读或已被替换，保留原库","LOADED_LIBRARY_UNAVAILABLE: The loaded library changed or cannot be read. Kept the original."));
+        if(candidates.isEmpty())throw new IOException(Lang.pick("LIBRARY_NOT_FOUND: 常见系统目录及已加载映射中没有找到显示运行库","LIBRARY_NOT_FOUND: No display library found in system folders or active mappings."));
         boolean hasLoaded=false;for(Candidate c:candidates)hasLoaded|=c.loaded;
         List<Candidate> matches=new ArrayList<>();List<String> errors=new ArrayList<>();
         int completed=0;progress("probe",0,candidates.size());
@@ -170,15 +170,15 @@ final class LibraryLocator {
                     " aliases="+c.aliases+" loaded="+c.loaded+" size="+size+" payload="+c.payload);
             if(hasLoaded&&!c.loaded) {log("SKIP_NOT_LOADED "+c.target);progress("probe",++completed,candidates.size());continue;}
             String problem;
-            if(c.payload==null)problem="MOUNT_PATH_UNSUPPORTED: 当前挂载方案不支持此位置";
+            if(c.payload==null)problem=Lang.pick("MOUNT_PATH_UNSUPPORTED: 当前挂载方案不支持此位置","MOUNT_PATH_UNSUPPORTED: The mount method does not support this location.");
             else try {problem=probe.check(c);}catch(Exception e){problem=e.toString();}
             if(problem==null) {matches.add(c);log("MATCH "+c.target+" loaded="+c.loaded);}
             else {String detail=c.target+": "+problem;errors.add(detail);log("REJECT "+detail);}
             progress("probe",++completed,candidates.size());
         }
         for(String error:errors)if(error.contains("PATCH_ERROR: ambiguous clamp sequence"))
-            throw new IOException("CLAMP_AMBIGUOUS: 同一库中有多个截屏亮度判断，无法确定修补位置。\n"+error);
+            throw new IOException(Lang.pick("CLAMP_AMBIGUOUS: 同一库中有多个截屏亮度判断，无法确定修补位置。\n","CLAMP_AMBIGUOUS: Multiple brightness checks found. Choose a patch location.\n")+error);
         if(!matches.isEmpty())return matches;
-        throw new IOException("LIBRARY_UNSUPPORTED: 找到了运行库，但不能生成对应补丁\n"+String.join("\n",errors.subList(0,Math.min(12,errors.size())))+(errors.size()>12?"\n其余候选见定位报告":""));
+        throw new IOException(Lang.pick("LIBRARY_UNSUPPORTED: 找到了运行库，但不能生成对应补丁\n","LIBRARY_UNSUPPORTED: No compatible patch for this library.\n")+String.join("\n",errors.subList(0,Math.min(12,errors.size())))+(errors.size()>12?Lang.pick("\n其余候选见定位报告","\nSee the report for other matches."):""));
     }
 }

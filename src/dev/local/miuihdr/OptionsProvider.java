@@ -9,11 +9,22 @@ public final class OptionsProvider extends ContentProvider {
   int uid=Binder.getCallingUid();boolean own=uid==android.os.Process.myUid()||uid==0||uid==1000;
   boolean screenshot=false,recorder=false;String[] packages=getContext().getPackageManager().getPackagesForUid(uid);
   if(packages!=null)for(String name:packages){if("com.miui.screenshot".equals(name))screenshot=true;if("com.miui.screenrecorder".equals(name))recorder=true;}
+  if("module_active".equals(method)){
+   boolean audio=ModuleCatalog.AUDIO.equals(arg);
+   if(audio?!recorder:!screenshot||!ModuleCatalog.HDR.equals(arg))
+    throw new SecurityException("Unexpected module status request");
+   Bundle reply=new Bundle();
+   reply.putBoolean("active",ModuleAccess.check(getContext(),arg));
+   return reply;
+  }
   if(method.startsWith("hdr_capture_")){
    if("hdr_capture_report".equals(method)){if(!screenshot)throw new SecurityException("Caller is not the screenshot app");return HdrCaptureSettings.report(getContext(),extras);}
    if(!own)throw new SecurityException("Caller is not the manager");
    if("hdr_capture_settings".equals(method))return HdrCaptureSettings.read(getContext());
-   if("hdr_capture_configure".equals(method))return HdrCaptureSettings.save(getContext(),extras);
+   if("hdr_capture_configure".equals(method)){
+    ModuleAccess.requireActive(ModuleCatalog.HDR);
+    return HdrCaptureSettings.save(getContext(),extras);
+   }
    throw new IllegalArgumentException("Unknown HDR capture method");
   }
   if(method.startsWith("recorder_")){
@@ -27,12 +38,19 @@ public final class OptionsProvider extends ContentProvider {
     if(extras!=null&&extras.getBoolean("refresh",false))RecorderModuleBridge.refresh();
     return RecorderSettings.read(getContext());
    }
-   if("recorder_configure".equals(method))return RecorderSettings.write(getContext(),extras);
+   if("recorder_configure".equals(method)){
+    ModuleAccess.requireActive(ModuleCatalog.AUDIO);
+    return RecorderSettings.write(getContext(),extras);
+   }
    if("recorder_ping".equals(method)){
     Bundle reply=RecorderModuleBridge.ping(Binder.getCallingPid(),extras);
     reply.putAll(RecorderSettings.read(getContext()));return reply;
    }
-   if("recorder_select".equals(method))return RecorderModuleBridge.select(extras);
+   if("recorder_select".equals(method)){
+    ModuleAccess.requireActive(ModuleCatalog.AUDIO);
+    ModuleAccess.requireActive(ModuleCatalog.HDR);
+    return RecorderModuleBridge.select(extras);
+   }
    throw new IllegalArgumentException("Unknown recorder method");
   }
   if(!own&&!screenshot)throw new SecurityException("Caller is not the screenshot app");

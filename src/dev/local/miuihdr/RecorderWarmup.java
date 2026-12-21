@@ -49,7 +49,7 @@ final class RecorderWarmup {
                 }
                 previous=next;
             }
-            route=previous!=null&&previous.delayUs()<0?previous:new TeePatch.Result(-1,"环回路径不稳定，沿用读取时钟");
+            route=previous!=null&&previous.delayUs()<0?previous:new TeePatch.Result(-1,Lang.pick("环回路径不稳定，沿用读取时钟","Unstable audio route. Using read time"));
         }catch(Throwable error){HookRuntime.log("Loopback timing unavailable: "+error);}
         finally{
             queried=true;

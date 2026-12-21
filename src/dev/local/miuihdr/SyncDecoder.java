@@ -16,9 +16,9 @@ final class SyncDecoder {
     private SyncTone detector;
     static SyncFit.Estimate analyze(Context context,Uri uri,int previous)throws Exception{
         long[] video=new SyncDecoder().decode(context,uri,true);
-        if(video.length<7)throw new IllegalArgumentException("只找到 "+video.length+" 次方格亮起，请选择完整的校准录屏");
+        if(video.length<7)throw new IllegalArgumentException(Lang.pick("只找到 ","Detected only ")+video.length+Lang.pick(" 次方格亮起，请选择完整的校准录屏"," flashes. Select the full calibration clip."));
         long[] audio=new SyncDecoder().decode(context,uri,false);
-        if(audio.length<7)throw new IllegalArgumentException("只找到 "+audio.length+" 声 1000 Hz 提示音，请检查提示音是否录入。麦克风模式请使用外放");
+        if(audio.length<7)throw new IllegalArgumentException(Lang.pick("只找到 ","Detected only ")+audio.length+Lang.pick(" 声 1000 Hz 提示音，请检查提示音是否录入。麦克风模式请使用外放"," tones at 1000 Hz. Check that the tones were recorded. Use the speaker with microphone input."));
         return SyncFit.measure(video,audio,previous);
     }
     private long[] decode(Context context,Uri uri,boolean video)throws Exception{
@@ -33,13 +33,13 @@ final class SyncDecoder {
                     source=f;ex.selectTrack(i);break;
                 }
             }
-            if(source==null)throw new IllegalArgumentException(video?"没有视频轨道":"没有音频轨道");
+            if(source==null)throw new IllegalArgumentException(video?Lang.pick("没有视频轨道","No video track"):Lang.pick("没有音频轨道","No audio track"));
             long duration=source.getLong(MediaFormat.KEY_DURATION,0);
-            if(duration>60_000_000L)throw new IllegalArgumentException("请选择一分钟以内的校准录屏");
+            if(duration>60_000_000L)throw new IllegalArgumentException(Lang.pick("请选择一分钟以内的校准录屏","Choose a calibration clip up to one minute long."));
             String type=source.getString(MediaFormat.KEY_MIME);
             if(video){
                 long pixels=(long)source.getInteger(MediaFormat.KEY_WIDTH)*source.getInteger(MediaFormat.KEY_HEIGHT);
-                if(pixels<=0||pixels>10000000)throw new IllegalArgumentException("不支持此视频尺寸");
+                if(pixels<=0||pixels>10000000)throw new IllegalArgumentException(Lang.pick("不支持此视频尺寸","Unsupported video dimensions"));
                 source.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
             }
             codec=MediaCodec.createDecoderByType(type);
@@ -51,7 +51,7 @@ final class SyncDecoder {
             MediaFormat format=source;
             for(;;){
                 if(Thread.interrupted())throw new InterruptedException();
-                if(SystemClock.elapsedRealtime()>until)throw new IOException("解码超时");
+                if(SystemClock.elapsedRealtime()>until)throw new IOException(Lang.pick("解码超时","Decoding timed out"));
                 if(!eos){
                     int input=codec.dequeueInputBuffer(1500);
                     if(input>=0){
@@ -87,7 +87,7 @@ final class SyncDecoder {
         if(t-last>500000&&edges.size()<100){last=t;edges.add(t);}
     }
     private void image(Image image,long time)throws IOException{
-        if(image==null)throw new IOException("无法读取画面");
+        if(image==null)throw new IOException(Lang.pick("无法读取画面","Can’t read video frames"));
         Image.Plane plane=image.getPlanes()[0];
         ByteBuffer data=plane.getBuffer();
         android.graphics.Rect crop=image.getCropRect();
@@ -104,7 +104,7 @@ final class SyncDecoder {
     }
     private void audio(ByteBuffer data,MediaFormat format,long time)throws IOException{
         if(data==null||format.getInteger(MediaFormat.KEY_PCM_ENCODING,AudioFormat.ENCODING_PCM_16BIT)!=AudioFormat.ENCODING_PCM_16BIT)
-            throw new IOException("不支持此音频编码");
+            throw new IOException(Lang.pick("不支持此音频编码","Unsupported audio codec"));
         int channels=format.getInteger(MediaFormat.KEY_CHANNEL_COUNT),rate=format.getInteger(MediaFormat.KEY_SAMPLE_RATE);
         if(channels<1||channels>8||rate<8000||rate>192000)throw new IOException();
         ShortBuffer pcm=data.order(ByteOrder.nativeOrder()).asShortBuffer();

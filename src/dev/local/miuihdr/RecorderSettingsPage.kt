@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -30,6 +31,9 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun RecorderSettingsPage() {
+    val modules = LocalModules.current
+    val audioReady = modules.active(ModuleCatalog.AUDIO)
+    val hdrReady = modules.active(ModuleCatalog.HDR)
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("local_status", android.content.Context.MODE_PRIVATE) }
     var requestedGlobal by remember { mutableStateOf(prefs.getBoolean("capture_hdr_global", false)) }
@@ -43,6 +47,7 @@ internal fun RecorderSettingsPage() {
         }
     }
     fun setScope(all: Boolean) {
+        if (!audioReady || !hdrReady) return
         requestedGlobal = all
         prefs.edit().putBoolean("capture_hdr_global", all).apply()
     }
@@ -70,11 +75,12 @@ internal fun RecorderSettingsPage() {
                 withContext(Dispatchers.IO) { RecorderCommunication.settings(context, true) }
                 state = RecorderCommunication.current()
             } catch (e: CancellationException) { throw e }
-              catch (e: Exception) { error = e.message ?: "录屏设置读取失败" }
+              catch (e: Exception) { error = e.message ?: appText(R.string.ui_couldn_t_load_recording_settings) }
             delay(2000)
         }
     }
     fun save(option: String, selected: String, cpuConfirmed: Boolean = false, readFrames: Int = AudioBufferPolicy.READ) {
+        if (!audioReady || (option == "system" && !hdrReady)) return
         saving = true; error = ""
         scope.launch {
             try {
@@ -100,48 +106,49 @@ internal fun RecorderSettingsPage() {
                 }
                 state = RecorderCommunication.current()
             } catch (e: CancellationException) { throw e }
-              catch (e: Exception) { error = e.message ?: "设置保存失败，请重试" }
+              catch (e: Exception) { error = e.message ?: appText(R.string.ui_couldn_t_save_try_again_2) }
             finally { saving = false }
         }
     }
     val s = state
-    val enabled = s != null && !saving && !s.getBoolean("recording")
-    val systemEnabled = enabled && s?.getBoolean("system_saving") == false &&
+    val enabled = audioReady && s != null && !saving && !s.getBoolean("recording")
+    val systemEnabled = enabled && hdrReady && s?.getBoolean("system_saving") == false &&
         s.getBoolean("root_fresh") && s.getString("root_stage") == "ready"
     val vulkan = s?.getString("backend") == "vulkan"
     fun open(option: String, current: String) { choice = current; dialog = option }
-    ManagerScaffold("录屏", bottomSpace = 108) {
+    ManagerScaffold(appText(R.string.ui_record), bottomSpace = 108) {
+        ModuleNotice(ModuleCatalog.AUDIO, ModuleCatalog.HDR)
         if (s == null) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text("正在读取设置…", style = MaterialTheme.typography.bodyMedium)
+            Text(appText(R.string.ui_loading_settings), style = MaterialTheme.typography.bodyMedium)
         } else {
-            RecorderSection("常规") {
-                RecorderChoice("录屏模式", RecorderOptions.label(s.getString("backend", "gles")), enabled) {
+            RecorderSection(appText(R.string.ui_general)) {
+                RecorderChoice(appText(R.string.ui_recording_mode), RecorderOptions.label(s.getString("backend", "gles")), enabled) {
                     open("backend", s.getString("backend", "gles"))
                 }
-                RecorderSwitch("固定帧率", "按系统录屏选择的帧率持续编码。缺帧或静止时重复上一帧，功耗会增加。", s.getBoolean("fixed_fps", true), enabled) {
+                RecorderSwitch(appText(R.string.ui_fixed_frame_rate), appText(R.string.ui_match_the_selected_frame_rate_by), s.getBoolean("fixed_fps", true), enabled) {
                     save("fixed_fps", if (it) "on" else "off")
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                RecorderChoice("全局音频缓冲", AudioBufferPolicy.summary(
+                RecorderChoice(appText(R.string.ui_audio_buffer), AudioBufferPolicy.summary(
                     s.getInt(AudioBufferPolicy.BUFFER, AudioBufferPolicy.AUTO),
                     s.getInt(AudioBufferPolicy.BLOCK, AudioBufferPolicy.READ), if (s.getBoolean("auto_sync") && s.getBoolean("audio_sync", true)) 48000 else 44100), enabled) {
                     dialog = AudioBufferPolicy.BUFFER
                 }
                 val gain = s.getInt(PcmGain.KEY, 0)
-                RecorderChoice("录屏增益", PcmGain.label(gain) + if (gain == 0) " · 原始音量" else " · 仅影响录制文件", enabled) {
+                RecorderChoice(appText(R.string.ui_recording_gain), PcmGain.label(gain) + if (gain == 0) appText(R.string.ui_original_volume) else appText(R.string.ui_recording_only), enabled) {
                     dialog = PcmGain.KEY
                 }
                 if (remember(context) { MicStereo.available(context) }) {
-                    RecorderSwitch("麦克风录制（立体声）", "仅单独录制麦克风时尝试左右双声道。无法初始化时沿用原输入。", s.getBoolean("stereo_mic"), enabled) {
+                    RecorderSwitch(appText(R.string.ui_stereo_microphone), appText(R.string.ui_use_both_channels_in_microphone_only), s.getBoolean("stereo_mic"), enabled) {
                         save("stereo_mic", if (it) "on" else "off")
                     }
                 }
                 val autoStereo = s.getBoolean("audio_sync", true) && s.getBoolean("auto_sync") && !s.getBoolean("advanced_sync")
-                RecorderSwitch("内录双声道", if (autoStereo) "全自动同步优先使用双声道，切换模式后恢复原设置。" else "单独录制系统声音时保留左右声道。关闭后录制单声道。混录沿用系统声道。", autoStereo || s.getBoolean("stereo_playback", true), enabled && !autoStereo) {
+                RecorderSwitch(appText(R.string.ui_stereo_device_audio), if (autoStereo) appText(R.string.ui_auto_sync_uses_stereo_when_available) else appText(R.string.ui_keep_both_channels_when_recording_device), autoStereo || s.getBoolean("stereo_playback", true), enabled && !autoStereo) {
                     save("stereo_playback", if (it) "on" else "off")
                 }
-                RecorderSwitch("音画同步", "自动对齐系统声音或单独麦克风。混录沿用系统同步方式。", s.getBoolean("audio_sync", true), enabled) {
+                RecorderSwitch(appText(R.string.ui_audio_sync), appText(R.string.ui_align_device_audio_or_the_microphone), s.getBoolean("audio_sync", true), enabled) {
                     save("audio_sync", if (it) "on" else "off")
                 }
                 if (s.getBoolean("audio_sync", true)) {
@@ -151,121 +158,126 @@ internal fun RecorderSettingsPage() {
                         else -> "normal"
                     }
                     val summary = when (mode) {
-                        "advanced" -> "自定义修改 · 在普通同步基础上应用校准值"
-                        "automatic" -> "全自动同步 · 内录自动测量，不使用校准值"
-                        else -> "普通 · 录屏开始时自动对齐"
+                        "advanced" -> appText(R.string.ui_custom_apply_a_saved_offset)
+                        "automatic" -> appText(R.string.ui_automatic_measure_each_recording_without_a)
+                        else -> appText(R.string.ui_standard_align_at_the_start)
                     }
-                    RecorderChoice("同步方式", summary, enabled) { open("sync_mode", mode) }
+                    RecorderChoice(appText(R.string.ui_sync_mode), summary, enabled) { open("sync_mode", mode) }
                     if (mode == "automatic") {
-                        Text("优先使用 48 kHz 双声道，内录先估算环回延迟，再用系统输出音量复核。信号不足时保留估算。录完写入同步标记。混录沿用系统时序。",
+                        Text(appText(R.string.ui_prefers_48_khz_stereo_the_app),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (mode == "advanced") {
-                        RecorderSwitch("MP4 同步标记（实验）", "按实测起点和校准值分别标记音轨与画面的播放起点。原始内容保留，支持的播放器会跳过开头未对齐的部分。", s.getBoolean("mp4_edit_list", false), enabled) {
+                        RecorderSwitch(appText(R.string.ui_mp4_timing_data_experimental), appText(R.string.ui_store_the_measured_start_times_and), s.getBoolean("mp4_edit_list", false), enabled) {
                             save("mp4_edit_list", if (it) "on" else "off")
                         }
                         val entries = s.getString("sync_profiles", "").split(",").filter { it.startsWith(if (vulkan) "vulkan." else "gles.") }
                         val saved = entries.mapNotNull { row ->
                             val us = row.substringAfter("=").substringBefore("@").toIntOrNull() ?: return@mapNotNull null
                             val fps = row.split(".").getOrNull(1) ?: return@mapNotNull null
-                            val shift = when { us > 0 -> "提前"; us < 0 -> "延后"; else -> "偏移" }
-                            "$fps FPS · ${SyncFit.sourceLabel(row.substringBefore('='))} · 声音$shift ${SyncFit.label(us)}"
+                            val shift = when { us > 0 -> appText(R.string.ui_earlier); us < 0 -> appText(R.string.ui_later); else -> appText(R.string.ui_offset_2) }
+                            appText(R.string.ui_1_s_fps_2_s_audio, fps, SyncFit.sourceLabel(row.substringBefore('=')), shift, SyncFit.label(us))
                         }
-                        RecorderChoice("自定义修改", if (saved.isEmpty()) "录一段测试视频，测量声音和画面的时间差" else saved.joinToString("，"), enabled) {
+                        RecorderChoice(appText(R.string.ui_custom_sync), if (saved.isEmpty()) appText(R.string.ui_record_a_test_clip_to_measure) else saved.joinToString(" · "), enabled) {
                             context.startActivity(android.content.Intent(context, SyncActivity::class.java))
                         }
                         if (s.getString("sync_profiles", "").isNotEmpty()) {
-                            TextButton(enabled = enabled, onClick = { dialog = "clear" }) { Text("清除全部校准数据") }
+                            TextButton(enabled = enabled, onClick = { dialog = "clear" }) { Text(appText(R.string.ui_clear_all_calibration_data)) }
                         }
                     }
                 }
-                RecorderSwitch("降低 CPU 占用", "等待下一帧时，减少 CPU 唤醒次数。", s.getBoolean("efficient_video", true), enabled) {
+                RecorderSwitch(appText(R.string.ui_reduce_cpu_usage), appText(R.string.ui_wake_the_cpu_less_often_while), s.getBoolean("efficient_video", true), enabled) {
                     save("efficient_video", if (it) "on" else "off")
                 }
-                Text(if (s.getBoolean("recording")) "录屏结束后可修改设置。" else "下次录屏时生效。",
+                Text(if (s.getBoolean("recording")) appText(R.string.ui_finish_recording_to_change_settings) else appText(R.string.ui_applies_to_the_next_recording),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (vulkan) RecorderSection("Vulkan") {
-                RecorderChoice("最长等待时间", RecorderOptions.waitLabel(s.getInt("timeout_ms", 2000)), enabled) {
+                RecorderChoice(appText(R.string.ui_frame_timeout), RecorderOptions.waitLabel(s.getInt("timeout_ms", 2000)), enabled) {
                     open("timeout_ms", s.getInt("timeout_ms", 2000).toString())
                 }
-                RecorderSwitch("跳过超时帧", "等待超时后继续录屏。关闭此选项后，超时会停止录屏。", !s.getBoolean("timeout_fatal"), enabled) {
+                RecorderSwitch(appText(R.string.ui_skip_late_frames), appText(R.string.ui_continue_recording_after_a_timeout_turn), !s.getBoolean("timeout_fatal"), enabled) {
                     save("timeout_fatal", if (it) "continue" else "stop")
                 }
             }
-            RecorderSection("录屏状态") {
+            RecorderSection(appText(R.string.ui_recording_status)) {
                 Text(RecorderCommunication.recordingLabel(s), style = MaterialTheme.typography.bodyMedium)
                 val audio = s.getString("audio_status", "").substringBefore("|")
                 if (audio.isNotBlank()) Text(audio, style = MaterialTheme.typography.bodySmall)
                 val timeouts = RecorderCommunication.timeoutSummary(s)
                 if (timeouts.isNotEmpty()) Text(timeouts, style = MaterialTheme.typography.bodySmall)
             }
-            RecorderSection("系统合成") {
-                RecorderChoice("合成方式", if (s.getBoolean("system_saving")) "正在保存…"
+            RecorderSection(appText(R.string.ui_system_compositor), needsHdr = true) {
+                RecorderChoice(appText(R.string.ui_rendering_backend), if (s.getBoolean("system_saving")) appText(R.string.ui_saving)
                     else RecorderOptions.label(s.getString("selected", "default")), systemEnabled) {
                     open("system", s.getString("selected", "default"))
                 }
                 val current = RecorderOptions.label(s.getString("actual", "unknown"))
-                if (s.getBoolean("root_fresh")) Text("当前使用 $current", style = MaterialTheme.typography.bodyMedium)
-                else Text(s.getString("root_status", "等待底层模块连接"), style = MaterialTheme.typography.bodySmall)
+                if (s.getBoolean("root_fresh")) Text(appText(R.string.ui_in_use_1_s, current), style = MaterialTheme.typography.bodyMedium)
+                else Text(s.getString("root_status", appText(R.string.ui_waiting_for_the_system_module)), style = MaterialTheme.typography.bodySmall)
                 val message = s.getString("message", "")
-                Text(message.ifBlank { "更改后需重启手机，对整个系统生效。" },
+                Text(message.ifBlank { appText(R.string.ui_restart_your_phone_to_apply_this) },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val failure = s.getString("selection_error", "")
                 if (failure.isNotBlank()) Text(failure, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            RecorderSection("捕获范围") {
-                RecorderSwitch("全局捕获 HDR", "开启后，其他应用录屏、共享屏幕或投屏时也会尝试保留屏幕 HDR。", requestedGlobal, enabled, divider = false) {
+            RecorderSection(appText(R.string.ui_capture_scope), needsHdr = true) {
+                RecorderSwitch(appText(R.string.ui_hdr_capture_in_other_apps), appText(R.string.ui_try_to_preserve_hdr_when_other), requestedGlobal, enabled && hdrReady, divider = false) {
                     if (it) dialog = "global_hdr" else setScope(false)
                 }
                 val active = when (activeScope) {
-                    "global" -> "当前范围为所有应用"
-                    "xiaomi" -> "当前仅对小米录屏生效"
-                    "none" -> "未检测到录屏增益修复"
-                    else -> "正在检查底层模块…"
+                    "global" -> appText(R.string.ui_all_apps)
+                    "xiaomi" -> appText(R.string.ui_xiaomi_screen_recorder_only)
+                    "none" -> appText(R.string.ui_recording_gain_map_fix_not_detected)
+                    else -> appText(R.string.ui_checking_system_modules)
                 }
                 val pending = activeScope != null && (activeScope == "global") != requestedGlobal
-                Text(if (pending) "$active。请重新安装底层模块并重启手机，以应用新范围。" else active,
+                Text(if (pending) appText(R.string.ui_1_s_reinstall_the_screenshot_module, active) else active,
                     style = MaterialTheme.typography.bodySmall)
             }
-            RecorderSection("录屏") {
+            RecorderSection(appText(R.string.ui_record)) {
                 val keep = s.getBoolean("keep_hdr")
-                RecorderSwitch("保留 HDR（实验）", "录屏时尽量保留 HDR 画面的亮部细节。关闭后以 SDR 录制。", keep, enabled, divider = false) {
+                RecorderSwitch(appText(R.string.ui_keep_hdr_experimental), appText(R.string.ui_hdr_recording_is_currently_unavailable_leave), keep, enabled && (hdrReady || keep), divider = false) {
                     save("keep_hdr", if (it) "on" else "off")
                 }
                 val codecKey = if (keep) RecorderOptions.CODEC else RecorderOptions.SDR_CODEC
                 val codec = s.getString(codecKey, "auto")
-                RecorderChoice("录屏编码器", if (inventory == null) "正在读取…" else RecorderCodecs.description(codec, keep),
-                    enabled && inventory != null) { open(codecKey, codec) }
+                RecorderChoice(appText(R.string.ui_video_encoder), if (inventory == null) appText(R.string.ui_loading) else RecorderCodecs.description(codec, keep),
+                    enabled && (!keep || hdrReady) && inventory != null) { open(codecKey, codec) }
                 if (keep) {
+                    val hdrEnabled = enabled && hdrReady
                     val transfer = s.getString(RecorderOptions.TRANSFER, "auto")
-                    RecorderChoice("HDR 格式", RecorderCodecs.transferLabel(transfer), enabled) {
+                    RecorderChoice(appText(R.string.ui_hdr_format), RecorderCodecs.transferLabel(transfer), hdrEnabled) {
                         open(RecorderOptions.TRANSFER, transfer)
                     }
                     val hs = s.getInt(RecorderOptions.HS, RecorderOptions.DEFAULT_HS)
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     var value by remember(hs, saving, enabled) { mutableIntStateOf(hs) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("HDR/SDR比例", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Text(appText(R.string.ui_hdr_to_sdr_ratio), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         Text("${value / 10}.${value % 10}×", style = MaterialTheme.typography.titleMedium)
-                        TextButton(enabled = enabled && hs != RecorderOptions.DEFAULT_HS,
-                            onClick = { save(RecorderOptions.HS, RecorderOptions.DEFAULT_HS.toString()) }) { Text("恢复默认") }
+                        TextButton(enabled = hdrEnabled && hs != RecorderOptions.DEFAULT_HS,
+                            onClick = { save(RecorderOptions.HS, RecorderOptions.DEFAULT_HS.toString()) }) { Text(appText(R.string.ui_reset)) }
                     }
-                    Slider(value = value.toFloat(), valueRange = 10f..80f, steps = 69, enabled = enabled,
+                    Slider(value = value.toFloat(), valueRange = 10f..80f, steps = 69, enabled = hdrEnabled,
                         onValueChange = { value = it.roundToInt() },
-                        onValueChangeFinished = { if (value != hs && enabled) save(RecorderOptions.HS, value.toString()) })
-                    Text("调高比例可保留更亮的高光。默认亮度上限为 SDR 白色的 2 倍。", style = MaterialTheme.typography.bodySmall)
-                    if (transfer == "hlg") Text("使用 HLG 时，亮度最高为 1000 尼特（约 4.9 倍）。", style = MaterialTheme.typography.bodySmall)
+                        onValueChangeFinished = { if (value != hs && hdrEnabled) save(RecorderOptions.HS, value.toString()) })
+                    Text(appText(R.string.ui_increase_to_preserve_brighter_highlights_the), style = MaterialTheme.typography.bodySmall)
+                    if (transfer == "hlg") Text(appText(R.string.ui_hlg_limits_highlights_to_1_000), style = MaterialTheme.typography.bodySmall)
                 }
-                RecorderChoice("本机编解码器", "查看手机支持的视频格式和编解码器厂商", inventory != null) { dialog = "inventory" }
+                RecorderChoice(appText(R.string.ui_device_codecs), appText(R.string.ui_view_supported_formats_and_codec_vendors), enabled && inventory != null) { dialog = "inventory" }
                 val hdr = s.getString("hdr_status", "")
                 if (hdr.isNotBlank()) Text(hdr, style = MaterialTheme.typography.bodySmall)
             }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
     }
+    if (!enabled || (!hdrReady && dialog in setOf("global_hdr", "system", RecorderOptions.CODEC, RecorderOptions.TRANSFER))) {
+        LaunchedEffect(Unit) { dialog = ""; cpuChoice = "" }
+        return
+    }
     if (dialog == "inventory") {
-        WindowBlurDialog(title = "本机编解码器", text = "厂商根据组件名称识别，软硬件类型由系统提供。", confirmText = "关闭",
+        WindowBlurDialog(title = appText(R.string.ui_device_codecs), text = appText(R.string.ui_vendors_are_inferred_from_component_names), confirmText = appText(R.string.ui_close),
             content = { inventory.orEmpty().forEach { Text(it, style = MaterialTheme.typography.bodySmall) } }) { dialog = "" }
     } else if (dialog == RecorderOptions.CODEC || dialog == RecorderOptions.SDR_CODEC) {
         val key = dialog
@@ -273,16 +285,16 @@ internal fun RecorderSettingsPage() {
         if (cpuChoice.isNotEmpty()) {
             AlertDialog(onDismissRequest = { cpuChoice = "" },
                 icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-                title = { Text("要使用软件编码吗？") },
-                text = { Text("软件编码支持更多视频格式，但会增加 CPU 负载。录屏时手机可能发热，游戏也可能掉帧。") },
+                title = { Text(appText(R.string.ui_use_software_encoding)) },
+                text = { Text(appText(R.string.ui_software_encoding_supports_more_formats_but)) },
                 confirmButton = { TextButton(enabled = enabled, onClick = {
                     val selected = cpuChoice
                     cpuChoice = ""; dialog = ""
                     save(key, selected, cpuConfirmed = true)
-                }) { Text("仍要使用") } },
-                dismissButton = { TextButton(onClick = { cpuChoice = "" }) { Text("取消") } })
+                }) { Text(appText(R.string.ui_use_software)) } },
+                dismissButton = { TextButton(onClick = { cpuChoice = "" }) { Text(appText(R.string.ui_cancel)) } })
         } else {
-            AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("录屏编码器") },
+            AlertDialog(onDismissRequest = { dialog = "" }, title = { Text(appText(R.string.ui_video_encoder)) },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                         rows.forEach { (code, label) ->
@@ -301,13 +313,13 @@ internal fun RecorderSettingsPage() {
                             }
                         }
                     }
-                }, confirmButton = { TextButton(onClick = { dialog = "" }) { Text("取消") } })
+                }, confirmButton = { TextButton(onClick = { dialog = "" }) { Text(appText(R.string.ui_cancel)) } })
         }
     } else if (dialog == PcmGain.KEY && s != null) {
         var db by remember { mutableIntStateOf(s.getInt(PcmGain.KEY, 0)) }
-        WindowBlurDialog(title = "录屏增益",
-            text = "系统声音、麦克风和混录共用。左右声道等比例调整，手机播放音量不变。下次录屏生效。",
-            confirmText = "保存", dismissText = "取消", confirmEnabled = enabled,
+        WindowBlurDialog(title = appText(R.string.ui_recording_gain),
+            text = appText(R.string.ui_affects_both_channels_of_device_audio),
+            confirmText = appText(R.string.ui_save), dismissText = appText(R.string.ui_cancel), confirmEnabled = enabled,
             content = {
                 Column(Modifier.fillMaxWidth()) {
                     Text(PcmGain.label(db), style = MaterialTheme.typography.headlineMedium)
@@ -315,7 +327,7 @@ internal fun RecorderSettingsPage() {
                         valueRange = PcmGain.MIN.toFloat()..PcmGain.MAX.toFloat(),
                         steps = PcmGain.MAX - PcmGain.MIN - 1, enabled = enabled,
                         modifier = Modifier.fillMaxWidth().semantics {
-                            contentDescription = "录屏增益"
+                            contentDescription = appText(R.string.ui_recording_gain)
                             stateDescription = PcmGain.label(db)
                         })
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -323,10 +335,10 @@ internal fun RecorderSettingsPage() {
                         Text(PcmGain.label(PcmGain.MAX), style = MaterialTheme.typography.labelSmall)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(enabled = enabled, onClick = { db = -5 }) { Text("设为 -5 dB") }
-                        TextButton(enabled = enabled, onClick = { db = 0 }) { Text("恢复 0 dB") }
+                        TextButton(enabled = enabled, onClick = { db = -5 }) { Text(appText(R.string.ui_set_to_5_db)) }
+                        TextButton(enabled = enabled, onClick = { db = 0 }) { Text(appText(R.string.ui_reset_to_0_db)) }
                     }
-                    Text(if (db > 0) "增益过高可能使响亮的片段失真。" else "打击音过响时，可以先试试 -5 dB。",
+                    Text(if (db > 0) appText(R.string.ui_high_gain_can_distort_loud_sounds) else appText(R.string.ui_try_5_db_if_percussion_sounds),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (db > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -340,27 +352,27 @@ internal fun RecorderSettingsPage() {
             save(AudioBufferPolicy.BUFFER, capacity.toString(), readFrames = frames)
         }
     } else if (dialog == "global_hdr") {
-        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("开启全局捕获 HDR？") },
-            text = { Text("共享屏幕或投屏时，部分应用可能出现画面偏暗或颜色异常。视频能否保留 HDR 取决于应用本身。更改范围后需重新安装底层模块并重启手机。") },
-            confirmButton = { TextButton(enabled = enabled, onClick = { dialog = ""; setScope(true) }) { Text("开启") } },
-            dismissButton = { TextButton(onClick = { dialog = "" }) { Text("取消") } })
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text(appText(R.string.ui_allow_hdr_capture_in_other_apps)) },
+            text = { Text(appText(R.string.ui_screen_sharing_or_casting_may_look)) },
+            confirmButton = { TextButton(enabled = enabled, onClick = { dialog = ""; setScope(true) }) { Text(appText(R.string.ui_enable)) } },
+            dismissButton = { TextButton(onClick = { dialog = "" }) { Text(appText(R.string.ui_cancel)) } })
     } else if (dialog == "clear") {
-        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("清除全部校准数据？") },
-            text = { Text("将清除小米原生和 Vulkan 模式下所有帧率的校准记录。") },
-            confirmButton = { TextButton(enabled = enabled, onClick = { dialog = ""; save("clear_sync", "on") }) { Text("清除") } },
-            dismissButton = { TextButton(onClick = { dialog = "" }) { Text("取消") } })
+        AlertDialog(onDismissRequest = { dialog = "" }, title = { Text(appText(R.string.ui_clear_all_calibrations)) },
+            text = { Text(appText(R.string.ui_this_removes_saved_offsets_for_all)) },
+            confirmButton = { TextButton(enabled = enabled, onClick = { dialog = ""; save("clear_sync", "on") }) { Text(appText(R.string.ui_clear_all)) } },
+            dismissButton = { TextButton(onClick = { dialog = "" }) { Text(appText(R.string.ui_cancel)) } })
     } else if (dialog.isNotEmpty()) {
         val option = dialog
         val options = when (option) {
             RecorderOptions.TRANSFER -> listOf("auto", "pq", "hlg").map { it to RecorderCodecs.transferLabel(it) }
-            "sync_mode" -> listOf("normal" to "普通", "advanced" to "自定义修改（固定偏移）", "automatic" to "全自动同步（实时校正）")
-            "backend" -> listOf("gles" to "OpenGL ES（小米原生）", "vulkan" to "Vulkan（实验）")
-            "system" -> listOf("default" to "系统默认", "gles" to "OpenGL ES", "vulkan" to "Vulkan")
-            else -> listOf("500" to "0.5 秒", "1000" to "1 秒", "2000" to "2 秒（默认）", "5000" to "5 秒", "10000" to "10 秒")
+            "sync_mode" -> listOf("normal" to appText(R.string.ui_standard), "advanced" to appText(R.string.ui_custom_fixed_offset), "automatic" to appText(R.string.ui_automatic_live_correction))
+            "backend" -> listOf("gles" to appText(R.string.ui_opengl_es_xiaomi), "vulkan" to appText(R.string.ui_vulkan_experimental))
+            "system" -> listOf("default" to appText(R.string.ui_system_default), "gles" to "OpenGL ES", "vulkan" to "Vulkan")
+            else -> listOf("500" to appText(R.string.ui_0_5_seconds), "1000" to appText(R.string.ui_1_second), "2000" to appText(R.string.ui_2_seconds_default), "5000" to appText(R.string.ui_5_seconds), "10000" to appText(R.string.ui_10_seconds))
         }
-        WindowBlurDialog(title = when (option) { RecorderOptions.TRANSFER -> "HDR 格式"; "sync_mode" -> "同步方式"; "backend" -> "录屏模式"; "system" -> "合成方式"; else -> "最长等待时间" },
-            text = when (option) { RecorderOptions.TRANSFER -> "选择「自动」时优先使用 PQ，设备不支持时改用 HLG。"; "sync_mode" -> "自定义修改按音源和实际缓冲大小匹配校准值。旧版记录仅用于系统声音。全自动同步会实时调整，无需提前校准。"; "system" -> "更改后需重启手机，对整个系统生效。"; "backend" -> "下次录屏时生效。"; else -> "设置录屏时等待单帧画面的最长时间。" },
-            confirmText = "保存", dismissText = "取消", confirmEnabled = if (option == "system") systemEnabled else enabled,
+        WindowBlurDialog(title = when (option) { RecorderOptions.TRANSFER -> appText(R.string.ui_hdr_format); "sync_mode" -> appText(R.string.ui_sync_mode); "backend" -> appText(R.string.ui_recording_mode); "system" -> appText(R.string.ui_rendering_backend); else -> appText(R.string.ui_frame_timeout) },
+            text = when (option) { RecorderOptions.TRANSFER -> appText(R.string.ui_auto_uses_pq_when_supported_and); "sync_mode" -> appText(R.string.ui_custom_matches_saved_offsets_to_the); "system" -> appText(R.string.ui_restart_your_phone_to_apply_this); "backend" -> appText(R.string.ui_applies_to_the_next_recording); else -> appText(R.string.ui_choose_how_long_to_wait_for) },
+            confirmText = appText(R.string.ui_save), dismissText = appText(R.string.ui_cancel), confirmEnabled = if (option == "system") systemEnabled else enabled,
             content = {
                 Column(Modifier.selectableGroup()) {
                     options.forEach { (code, label) ->
@@ -392,10 +404,13 @@ private fun RecorderSwitch(name: String, description: String, checked: Boolean, 
 }
 
 @Composable
-private fun RecorderSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Text(title, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.titleSmall,
+private fun RecorderSection(title: String, needsHdr: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val modules = LocalModules.current
+    val active = modules.active(ModuleCatalog.AUDIO) && (!needsHdr || modules.active(ModuleCatalog.HDR))
+    val opacity = if (active) 1f else .45f
+    Text(title, Modifier.alpha(opacity).padding(horizontal = 12.dp, vertical = 4.dp), style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary)
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceBright) {
+    Surface(modifier = Modifier.alpha(opacity), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceBright) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }
@@ -424,16 +439,16 @@ private fun GlobalBufferDialog(settings: Bundle, enabled: Boolean, cancel: () ->
     val frames = if (mode == 1) custom.toIntOrNull() ?: 0 else mode
     val valid = mode != 1 || frames in AudioBufferPolicy.MIN_CUSTOM..AudioBufferPolicy.RATE
     val audio = settings.getString("audio_status", "").substringBefore("|").split(" · ")
-    val actual = audio.firstOrNull { it.startsWith("实际缓冲 ") }
-    val requested = audio.firstOrNull { it.startsWith("申请 ") }
-    WindowBlurDialog(title = "全局音频缓冲",
-        text = "保存后从下次录屏生效，系统声音、麦克风和混录共用。",
-        confirmText = "保存", dismissText = "取消", confirmEnabled = enabled && valid,
+    val actual = audio.firstOrNull { it.startsWith(appText(R.string.ui_actual_buffer)) }
+    val requested = audio.firstOrNull { it.startsWith(appText(R.string.ui_requested)) }
+    WindowBlurDialog(title = appText(R.string.ui_audio_buffer),
+        text = appText(R.string.ui_applies_to_the_next_recording_including),
+        confirmText = appText(R.string.ui_save), dismissText = appText(R.string.ui_cancel), confirmEnabled = enabled && valid,
         content = {
             Column(Modifier.fillMaxWidth()) {
-                Text("采集缓冲容量", style = MaterialTheme.typography.titleMedium)
+                Text(appText(R.string.ui_capture_buffer), style = MaterialTheme.typography.titleMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(AudioBufferPolicy.AUTO to "自动", AudioBufferPolicy.MINIMUM to "系统最小", 1 to "自定义").forEach { (id, label) ->
+                    listOf(AudioBufferPolicy.AUTO to appText(R.string.ui_auto), AudioBufferPolicy.MINIMUM to appText(R.string.ui_minimum), 1 to appText(R.string.ui_custom)).forEach { (id, label) ->
                         FilterChip(selected = mode == id, onClick = { mode = id }, enabled = enabled, label = { Text(label) })
                     }
                 }
@@ -443,12 +458,12 @@ private fun GlobalBufferDialog(settings: Bundle, enabled: Boolean, cancel: () ->
                         valueRange = 0f..stops.lastIndex.toFloat(), enabled = enabled,
                         onValueChange = { custom = stops[it.roundToInt().coerceIn(stops.indices)].toString() },
                         modifier = Modifier.fillMaxWidth().semantics {
-                            contentDescription = "目标缓冲容量"
-                            stateDescription = if (valid) "$frames 帧" else "请输入有效帧数"
+                            contentDescription = appText(R.string.ui_target_buffer_size)
+                            stateDescription = if (valid) appText(R.string.ui_1_s_frames_2, frames) else appText(R.string.ui_enter_a_valid_frame_count)
                         })
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("256 帧", style = MaterialTheme.typography.labelSmall)
-                        Text("44100 帧", style = MaterialTheme.typography.labelSmall)
+                        Text(appText(R.string.ui_256_frames), style = MaterialTheme.typography.labelSmall)
+                        Text(appText(R.string.ui_44_100_frames), style = MaterialTheme.typography.labelSmall)
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(value = custom, onValueChange = { value ->
@@ -457,32 +472,32 @@ private fun GlobalBufferDialog(settings: Bundle, enabled: Boolean, cancel: () ->
                             stops = AudioBufferPolicy.sliderStops(value.toIntOrNull() ?: 0)
                         }
                     }, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = !valid, enabled = enabled,
-                        label = { Text("目标帧数") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = { Text(appText(R.string.ui_target_frames)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         suffix = { if (valid) Text(AudioBufferPolicy.duration(frames, preferredRate)) },
-                        supportingText = { Text(if (valid) "可直接输入帧数。容量时长不代表音画延迟。" else "请输入 256 到 44100") })
+                        supportingText = { Text(if (valid) appText(R.string.ui_enter_a_frame_count_buffer_duration) else appText(R.string.ui_enter_a_value_from_256_to)) })
                 }
             }
             Text(when (mode) {
-                AudioBufferPolicy.AUTO -> "从系统默认容量开始。遇到读取阻塞时，后续录制可增加缓冲。"
-                AudioBufferPolicy.MINIMUM -> "按实际声道数申请系统允许的最小容量。"
-                else -> "目标低于系统下限时，申请值或实际容量会被调高。"
+                AudioBufferPolicy.AUTO -> appText(R.string.ui_start_with_the_system_default_later)
+                AudioBufferPolicy.MINIMUM -> appText(R.string.ui_request_the_smallest_buffer_allowed_for)
+                else -> appText(R.string.ui_the_system_may_increase_the_buffer)
             }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (actual != null) {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                     Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("最近录屏 · " + audio.first(), style = MaterialTheme.typography.labelMedium)
+                        Text(appText(R.string.ui_last_recording) + audio.first(), style = MaterialTheme.typography.labelMedium)
                         Text(listOfNotNull(requested, actual).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
             HorizontalDivider()
-            Text("每次读取", style = MaterialTheme.typography.titleMedium)
+            Text(appText(R.string.ui_frames_per_read), style = MaterialTheme.typography.titleMedium)
             Column(Modifier.selectableGroup()) {
                 listOf(256, 512, 1024).forEach { n ->
-                    BufferOption("$n 帧 · " + AudioBufferPolicy.duration(n, preferredRate), block == n) { block = n }
+                    BufferOption(appText(R.string.ui_1_s_frames, n) + AudioBufferPolicy.duration(n, preferredRate), block == n) { block = n }
                 }
             }
-            Text("时长按 44.1 kHz 计算。读取越短，唤醒越频繁。", style = MaterialTheme.typography.bodySmall)
+            Text(appText(R.string.ui_duration_is_based_on_44_1), style = MaterialTheme.typography.bodySmall)
         }) { confirmed ->
             if (confirmed && valid) save(frames, block) else cancel()
         }

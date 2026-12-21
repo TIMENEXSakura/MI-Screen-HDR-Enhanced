@@ -11,7 +11,7 @@ final class RecorderModuleBridge {
     private static final ExecutorService io=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"hdr-module-channel");t.setDaemon(true);return t;});
     private static final Map<Integer,Child> children=new HashMap<>();
     private static Map<String,String> root=Map.of();
-    private static String message="", rootStatus="等待底层模块连接";
+    private static String message="", rootStatus=Lang.pick("等待底层模块连接","Waiting for the system module");
     private static long lastRoot, lastAttempt=-10000;
     private static boolean reading,saving;
     private static String pendingMode="",selectionError="";
@@ -45,7 +45,7 @@ final class RecorderModuleBridge {
         response.putString("hdr_status",child==null?"":child.hdr);
         response.putString("audio_status",child==null?"":child.audio);
         response.putBoolean("recording",recording());
-        response.putString("root_status",lastRoot>0&&!fresh?"底层状态已过期，正在重新确认":rootStatus);
+        response.putString("root_status",lastRoot>0&&!fresh?Lang.pick("底层状态已过期，正在重新确认","Checking module status again"):rootStatus);
         response.putBoolean("root_fresh",fresh);
         response.putString("root_stage",fresh?root.getOrDefault("stage","waiting"):"unknown");
         response.putString("selected",root.getOrDefault("selected","default"));
@@ -76,38 +76,38 @@ final class RecorderModuleBridge {
     static synchronized Bundle select(Bundle request) {
         String mode=request==null?"":request.getString("mode","");
         if(!List.of("default","gles","vulkan").contains(mode))throw new IllegalArgumentException("Invalid backend");
-        if(recording())throw new IllegalStateException("请先停止录屏");
-        if(saving)throw new IllegalStateException("正在保存系统后端，请稍后重试");
+        if(recording())throw new IllegalStateException(Lang.pick("请先停止录屏","Stop recording first"));
+        if(saving)throw new IllegalStateException(Lang.pick("正在保存系统后端，请稍后重试","Saving renderer. Try again shortly."));
         saving=true;pendingMode=mode;selectionError="";io.execute(()->update("select",mode));
         Bundle reply=new Bundle();reply.putBoolean("queued",true);return reply;
     }
     private static void update(String action,String args) {
         try {
             Map<String,String> result=exchange(action,args);
-            if(action.equals("select")&&!args.equals(result.get("selected")))throw new IOException("系统后端未确认保存，请重试");
+            if(action.equals("select")&&!args.equals(result.get("selected")))throw new IOException(Lang.pick("系统后端未确认保存，请重试","Couldn’t verify the saved renderer. Try again."));
             synchronized(RecorderModuleBridge.class){
                 root=result;lastRoot=SystemClock.elapsedRealtime();
                 rootStatus=switch(result.get("stage")){
-                    case "ready"->"底层模块已连接";
-                    case "prepared"->"底层模块已安装，正在校验启动";
-                    case "disabled"->"底层模块已停用";
-                    case "removing"->"底层模块等待卸载";
-                    case "stale"->"底层进程已变化，请重启后重新校验";
-                    default->"正在连接底层模块";
+                    case "ready"->Lang.pick("底层模块已连接","System module connected");
+                    case "prepared"->Lang.pick("底层模块已安装，正在校验启动","Checking startup");
+                    case "disabled"->Lang.pick("底层模块已停用","System module disabled");
+                    case "removing"->Lang.pick("底层模块等待卸载","Removal pending");
+                    case "stale"->Lang.pick("底层进程已变化，请重启后重新校验","System process changed. Restart to verify.");
+                    default->Lang.pick("正在连接底层模块","Connecting to system module");
                 };
                 message=switch(result.getOrDefault("result","")){
-                    case "queued"->"系统合成设置已保存，重启手机后生效。";
-                    case "verified"->"系统合成方式已生效。";
-                    case "pending"->"正在检查系统合成方式。";
-                    case "not_verified","previous_boot_failed","failed","property_error"->"切换失败，已撤销更改。请重启手机。";
-                    case "unsupported"->"系统未检测到所需后端，保留默认。";
-                    case "conflict"->"其他模块已设置系统合成方式。";
-                    default->"跟随系统设置。";
+                    case "queued"->Lang.pick("系统合成设置已保存，重启手机后生效。","Renderer saved. Restart to apply.");
+                    case "verified"->Lang.pick("系统合成方式已生效。","System renderer active.");
+                    case "pending"->Lang.pick("正在检查系统合成方式。","Checking system renderer.");
+                    case "not_verified","previous_boot_failed","failed","property_error"->Lang.pick("切换失败，已撤销更改。请重启手机。","Change rolled back. Restart your phone.");
+                    case "unsupported"->Lang.pick("系统未检测到所需后端，保留默认。","Renderer unavailable. Kept the system default.");
+                    case "conflict"->Lang.pick("其他模块已设置系统合成方式。","Another module controls the system renderer.");
+                    default->Lang.pick("跟随系统设置。","Using system settings.");
                 };
             }
         }catch(Exception e){synchronized(RecorderModuleBridge.class){
-            if(action.equals("select"))selectionError=e.getMessage()==null?"系统后端保存失败":e.getMessage();
-            else{rootStatus="底层模块未连接";message=e.getMessage();lastRoot=0;}
+            if(action.equals("select"))selectionError=e.getMessage()==null?Lang.pick("系统后端保存失败","Couldn’t save renderer"):e.getMessage();
+            else{rootStatus=Lang.pick("底层模块未连接","System module not connected");message=e.getMessage();lastRoot=0;}
         }}
         finally{synchronized(RecorderModuleBridge.class){if(action.equals("select")){saving=false;pendingMode="";}else reading=false;}}
     }
@@ -123,22 +123,22 @@ final class RecorderModuleBridge {
         java.lang.Process process=new ProcessBuilder("su","-c",script).redirectError(new File("/dev/null")).start();
         FutureTask<String> output=new FutureTask<>(()->{
             try(InputStream in=process.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-                byte[] block=new byte[1024];int n;while((n=in.read(block))>=0){if(out.size()+n>8192)throw new IOException("模块回报异常");out.write(block,0,n);}return out.toString(StandardCharsets.UTF_8);
+                byte[] block=new byte[1024];int n;while((n=in.read(block))>=0){if(out.size()+n>8192)throw new IOException(Lang.pick("模块回报异常","Invalid module response"));out.write(block,0,n);}return out.toString(StandardCharsets.UTF_8);
             }
         });
         Thread reader=new Thread(output,"hdr-module-response");reader.setDaemon(true);reader.start();
         try {
-            if(!process.waitFor(15,TimeUnit.SECONDS))throw new IOException("底层读取超时，请检查 HDR 增强的 Root 授权");
+            if(!process.waitFor(15,TimeUnit.SECONDS))throw new IOException(Lang.pick("检查模块超时，请确认小米截录增强已获得 Root 授权。","Module check timed out. Check root access for MI Capture Plus."));
             String response=output.get(2,TimeUnit.SECONDS);
-            if(process.exitValue()==11)throw new IOException("请从 HDR 增强主页安装或更新 1.6.9 底层模块");
-            if(process.exitValue()!=0&&response.contains("error=mode_save"))throw new IOException("系统合成设置未保存，请检查待更新模块");
-            if(process.exitValue()!=0)throw new IOException(response.contains("error=unsupported")?"未检测到所需系统后端":response.contains("error=conflict")?"其他模块正在设置系统后端":response.contains("error=boot_busy")?"启动校验尚未完成":response.contains("error=disabled")?"底层模块已停用":"操作未完成，请检查 Root 授权与模块状态");
+            if(process.exitValue()==11)throw new IOException(Lang.pick("请在小米截录增强首页安装或更新「HDR 截屏」模块。","Install or update the HDR screenshot module on Home."));
+            if(process.exitValue()!=0&&response.contains("error=mode_save"))throw new IOException(Lang.pick("系统合成设置未保存，请检查待更新模块","Renderer not saved. Check pending updates."));
+            if(process.exitValue()!=0)throw new IOException(response.contains("error=unsupported")?Lang.pick("未检测到所需系统后端","Required renderer unavailable"):response.contains("error=conflict")?Lang.pick("其他模块正在设置系统后端","Another module controls this renderer"):response.contains("error=boot_busy")?Lang.pick("启动校验尚未完成","Startup check in progress"):response.contains("error=disabled")?Lang.pick("底层模块已停用","System module disabled"):Lang.pick("操作未完成，请检查 Root 授权与模块状态","Check root access and module status."));
             Map<String,String> values=new HashMap<>();
-            for(String line:response.split("\n")){if(line.isEmpty())continue;int at=line.indexOf('=');if(at<1||values.put(line.substring(0,at),line.substring(at+1))!=null)throw new IOException("通讯格式异常");}
+            for(String line:response.split("\n")){if(line.isEmpty())continue;int at=line.indexOf('=');if(at<1||values.put(line.substring(0,at),line.substring(at+1))!=null)throw new IOException(Lang.pick("通讯格式异常","Invalid response format"));}
             String uuid="[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
             if(!"mi-screen-hdr-enhanced/2".equals(values.get("protocol"))||!nonce.equals(values.get("challenge"))||
                 !values.getOrDefault("installation","").matches(uuid)||!values.getOrDefault("boot","").matches(uuid)||!values.get("boot").equals(values.get("current_boot"))||
-                !values.getOrDefault("stage","").matches("waiting|prepared|ready|stale|disabled|removing")||!values.getOrDefault("actual","").matches("unknown|gles|vulkan")||!values.getOrDefault("selected","").matches("default|gles|vulkan"))throw new IOException("底层通讯校验失败");
+                !values.getOrDefault("stage","").matches("waiting|prepared|ready|stale|disabled|removing")||!values.getOrDefault("actual","").matches("unknown|gles|vulkan")||!values.getOrDefault("selected","").matches("default|gles|vulkan"))throw new IOException(Lang.pick("底层通讯校验失败","Couldn’t verify system module response"));
             return values;
         }finally{process.destroyForcibly();output.cancel(true);}
     }

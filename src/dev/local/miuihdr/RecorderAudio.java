@@ -36,17 +36,17 @@ final class RecorderAudio {
         int old=block.getInt(owner);
         int size=AudioBufferPolicy.readBytes(old,RecorderReserve.block(owner),channels);
         if(size<old)block.setInt(owner,size);
-        String source=tap==null?(channels==2?"麦克风双声道":"麦克风"):mic==null?(channels==2?"内录双声道":"内录单声道"):"混录";
+        String source=tap==null?(channels==2?Lang.pick("麦克风双声道","Stereo microphone"):Lang.pick("麦克风","Microphone")):mic==null?(channels==2?Lang.pick("内录双声道","Stereo device audio"):Lang.pick("内录单声道","Mono device audio")):Lang.pick("混录","Mixed audio");
         String capacity=tap==null?Integer.toString(mic.getBufferSizeInFrames()):
             Integer.toString(tap.getBufferSizeInFrames())+(mic==null?"":" / "+mic.getBufferSizeInFrames());
-        RecorderHook.audioStatus=source+RecorderReserve.target(owner,tap!=null)+" · 录屏增益 "+PcmGain.label(db)+" · 实际缓冲 "+capacity+" 帧 · 每次读取 "+size/(2*channels)+" 帧";
+        RecorderHook.audioStatus=source+RecorderReserve.target(owner,tap!=null)+Lang.pick(" · 录屏增益 "," · Recording gain ")+PcmGain.label(db)+Lang.pick(" · 实际缓冲 "," · Actual buffer ")+capacity+Lang.pick(" 帧 · 每次读取 "," frames · Read ")+size/(2*channels)+Lang.pick(" 帧"," frames");
         RecorderCommunication.ping();
     }
     private static volatile boolean installed;
     private static Field playback,other,codecField,block,mux,running,info,pts;
     private static Method drain;
     private static long now(){return SystemClock.elapsedRealtimeNanos()/1000L;}
-    private static String reason="当前录屏版本使用系统音频时序";
+    private static String reason=Lang.pick("当前录屏版本使用系统音频时序","This recorder uses system audio timing");
     static void unavailable(Throwable failure){
         installed=false;HookRuntime.log("Recorder audio adapter inactive: "+failure);
     }
@@ -157,7 +157,7 @@ final class RecorderAudio {
                 }catch(Throwable e){
                     // Never retry a chunk that may already be in the encoder.
                     s.closeWarmup();s.primed.countDown();
-                    RecorderHook.audioStatus="系统音频编码失败";
+                    RecorderHook.audioStatus=Lang.pick("系统音频编码失败","System audio encoding failed");
                     c.setThrowable(e instanceof InvocationTargetException&&e.getCause()!=null?e.getCause():e);
                 }
             }
@@ -179,7 +179,7 @@ final class RecorderAudio {
         HookRuntime.add(begin,new HookRuntime.Callback(){
             protected void before(HookRuntime.Call c)throws Exception{
                 Session old=current;if(old!=null)old.closeWarmup();
-                current=null;RecorderHook.audioStatus="沿用系统录音设置";
+                current=null;RecorderHook.audioStatus=Lang.pick("沿用系统录音设置","Using system audio settings");
                 readOwner=installed?c.thisObject:null;
                 if(!installed||(!RecorderHook.audioSync&&!RecorderReserve.auto(c.thisObject)))return;
                 AudioRecord tap=(AudioRecord)playback.get(c.thisObject);
@@ -199,7 +199,7 @@ final class RecorderAudio {
                 // marker. Other encoders have different priming and must be profiled.
                 if(!"c2.android.aac.encoder".equals(codec.getName()))return;
                 current=new Session(c.thisObject,tap,codec,mic);
-                RecorderHook.audioStatus=mic?"正在同步麦克风":"正在同步系统声音";
+                RecorderHook.audioStatus=mic?Lang.pick("正在同步麦克风","Syncing microphone"):Lang.pick("正在同步系统声音","Syncing device audio");
             }
             protected void after(HookRuntime.Call c)throws Exception{
                 if(c.hasThrowable()){Session failed=current;if(failed!=null)failed.closeWarmup();current=null;readOwner=null;return;}
@@ -262,7 +262,7 @@ final class RecorderAudio {
             if(automatic)AacPriming.prepare(rate,frameBytes/2);
             owner=o;tap=a;codec=c;
             capacity=a.getBufferSizeInFrames();
-            source=(mic?(inputBytes==4?"麦克风双声道":inputBytes!=frameBytes?"麦克风单声道复制到双声道":"麦克风"):frameBytes==4?"内录双声道":"内录单声道")+RecorderReserve.target(o,!mic)+" · 录屏增益 "+PcmGain.label(RecorderReserve.gain(o));
+            source=(mic?(inputBytes==4?Lang.pick("麦克风双声道","Stereo microphone"):inputBytes!=frameBytes?Lang.pick("麦克风单声道复制到双声道","Mono microphone duplicated to stereo"):Lang.pick("麦克风","Microphone")):frameBytes==4?Lang.pick("内录双声道","Stereo device audio"):Lang.pick("内录单声道","Mono device audio"))+RecorderReserve.target(o,!mic)+Lang.pick(" · 录屏增益 "," · Recording gain ")+PcmGain.label(RecorderReserve.gain(o));
             silence=new byte[AAC*frameBytes];
             clock=new CaptureClock(a.getSampleRate(),capacity,mic);
             if(automatic)clock.automatic(-1);
@@ -350,7 +350,7 @@ final class RecorderAudio {
                 if(t-begin<350000&&((warmup!=null&&!warmup.queried)||measuredFrames<1))return;
                 TeePatch.Result route=warmup==null?null:warmup.route;
                 clock.automatic(route==null?-1:route.delayUs());
-                routeInfo=microphone?"麦克风采样时钟":route==null?"环回查询超时，沿用读取时钟":route.label();
+                routeInfo=microphone?Lang.pick("麦克风采样时钟","Microphone clock"):route==null?Lang.pick("环回查询超时，沿用读取时钟","Loopback check timed out. Using read time"):route.label();
                 measured=measuredFrames>0;
                 primingFrames=measured?measuredFrames:2*AAC;
             }
@@ -363,7 +363,7 @@ final class RecorderAudio {
                 }
                 if(edits==null){
                     if(!measured||primingFrames%AAC!=0){primingFrames=2*AAC;measured=false;}
-                    RecorderHook.editStatus="起点或文件不可用，已沿用原预热处理";
+                    RecorderHook.editStatus=Lang.pick("起点或文件不可用，已沿用原预热处理","Start time or file unavailable. Using standard priming");
                 }
             }
             // Drop only samples captured before the first displayed frame. Do
@@ -434,14 +434,14 @@ final class RecorderAudio {
             outputFrames+=AAC;packets++;previous=time;
         }
         void report(){
-            String label=automatic?"全自动同步 · "+routeInfo+" · AAC "+primingFrames+(measured?" 帧实测":" 帧回退")+
-                " · 阶跃修正 "+clock.phase.events+" 次"+(loopback!=null&&edits!=null?" · "+loopback.status():""):edits!=null?"自定义修改 · 保留原始音轨":advanced?
-                (setting==Integer.MIN_VALUE?"自定义修改 · 未设置偏移":clock.calibrated?
-                "自定义修改 · 声音"+(clock.applied<0?"延后 ":"提前 ")+SyncFit.label(clock.applied):"自定义修改 · 本次未采用校准值")
-                :"已按采样时钟对齐";
-            RecorderHook.audioStatus=(packets==0?"沿用系统录音设置":
-                source+" · "+(clock.timestamped?label:"已按读取时间对齐")+
-                " · 实际缓冲 "+capacity+" 帧 · 首次读取 "+firstBlock+" 帧")+
+            String label=automatic?Lang.pick("全自动同步 · ","Automatic · ")+routeInfo+" · AAC "+primingFrames+(measured?Lang.pick(" 帧实测"," frames measured"):Lang.pick(" 帧回退"," frames estimated"))+
+                Lang.pick(" · 阶跃修正 "," · Clock corrections: ")+clock.phase.events+Lang.pick(" 次"," times")+(loopback!=null&&edits!=null?" · "+loopback.status():""):edits!=null?Lang.pick("自定义模式 · 保留原始音轨","Custom · Original audio kept"):advanced?
+                (setting==Integer.MIN_VALUE?Lang.pick("自定义模式 · 未设置偏移","Custom · No offset"):clock.calibrated?
+                Lang.pick("自定义模式 · 声音","Custom · Audio ")+(clock.applied<0?Lang.pick("延后 ","delayed "):Lang.pick("提前 ","advanced "))+SyncFit.label(clock.applied):Lang.pick("自定义模式 · 本次未采用校准值","Custom · No calibration applied"))
+                :Lang.pick("已按采样时钟对齐","Aligned to the sample clock");
+            RecorderHook.audioStatus=(packets==0?Lang.pick("沿用系统录音设置","Using system audio settings"):
+                source+" · "+(clock.timestamped?label:Lang.pick("已按读取时间对齐","Aligned to read time"))+
+                Lang.pick(" · 实际缓冲 "," · Actual buffer ")+capacity+Lang.pick(" 帧 · 首次读取 "," frames · First read ")+firstBlock+Lang.pick(" 帧"," frames"))+
                 "|profile="+(advanced&&clock.timestamped&&packets>0?profile:"")+" applied="+clock.applied+" pcm="+readFrames+" start="+clock.start+" lag="+clock.transport+" submitted="+submitted+
                 " packets="+packets+" retries="+retries+" skips="+clock.rejected+" gaps="+clock.losses+
                 " adjust="+clock.correction+" peak="+peak+" base="+(videoBase-begin)+" first="+(videoStart-begin)+

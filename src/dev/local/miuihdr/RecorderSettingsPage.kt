@@ -87,7 +87,7 @@ internal fun RecorderSettingsPage() {
                                 putInt(AudioBufferPolicy.BUFFER, selected.toInt())
                                 putInt(AudioBufferPolicy.BLOCK, readFrames)
                             }
-                            RecorderOptions.HS, "timeout_ms" -> putInt(option, selected.toInt())
+                            PcmGain.KEY, RecorderOptions.HS, "timeout_ms" -> putInt(option, selected.toInt())
                             "timeout_fatal" -> putBoolean(option, selected == "stop")
                             "sync_mode" -> {
                                 putBoolean("advanced_sync", selected == "advanced")
@@ -127,6 +127,10 @@ internal fun RecorderSettingsPage() {
                     s.getInt(AudioBufferPolicy.BUFFER, AudioBufferPolicy.AUTO),
                     s.getInt(AudioBufferPolicy.BLOCK, AudioBufferPolicy.READ)), enabled) {
                     dialog = AudioBufferPolicy.BUFFER
+                }
+                val gain = s.getInt(PcmGain.KEY, 0)
+                RecorderChoice("录屏增益", PcmGain.label(gain) + if (gain == 0) " · 原始音量" else " · 仅影响录制文件", enabled) {
+                    dialog = PcmGain.KEY
                 }
                 RecorderSwitch("内录双声道", "单独录制系统声音时保留左右声道。关闭后录制单声道。麦克风和混录沿用系统声道。", s.getBoolean("stereo_playback", true), enabled) {
                     save("stereo_playback", if (it) "on" else "off")
@@ -289,6 +293,37 @@ internal fun RecorderSettingsPage() {
                     }
                 }, confirmButton = { TextButton(onClick = { dialog = "" }) { Text("取消") } })
         }
+    } else if (dialog == PcmGain.KEY && s != null) {
+        var db by remember { mutableIntStateOf(s.getInt(PcmGain.KEY, 0)) }
+        WindowBlurDialog(title = "录屏增益",
+            text = "系统声音、麦克风和混录共用。左右声道等比例调整，手机播放音量不变。下次录屏生效。",
+            confirmText = "保存", dismissText = "取消", confirmEnabled = enabled,
+            content = {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(PcmGain.label(db), style = MaterialTheme.typography.headlineMedium)
+                    Slider(value = db.toFloat(), onValueChange = { db = it.roundToInt() },
+                        valueRange = PcmGain.MIN.toFloat()..PcmGain.MAX.toFloat(),
+                        steps = PcmGain.MAX - PcmGain.MIN - 1, enabled = enabled,
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = "录屏增益"
+                            stateDescription = PcmGain.label(db)
+                        })
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(PcmGain.label(PcmGain.MIN), style = MaterialTheme.typography.labelSmall)
+                        Text(PcmGain.label(PcmGain.MAX), style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(enabled = enabled, onClick = { db = -5 }) { Text("设为 -5 dB") }
+                        TextButton(enabled = enabled, onClick = { db = 0 }) { Text("恢复 0 dB") }
+                    }
+                    Text(if (db > 0) "增益过高可能使响亮的片段失真。" else "打击音过响时，可以先试试 -5 dB。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (db > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }) { confirmed ->
+                dialog = ""
+                if (confirmed) save(PcmGain.KEY, db.toString())
+            }
     } else if (dialog == AudioBufferPolicy.BUFFER && s != null) {
         GlobalBufferDialog(s, enabled, cancel = { dialog = "" }) { capacity, frames ->
             dialog = ""

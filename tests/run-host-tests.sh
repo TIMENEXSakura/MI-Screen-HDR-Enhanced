@@ -35,9 +35,10 @@ PY
 HDR_TEST_CP="build/host-tests/libxposed-api.jar:${ANDROID_HOME:?}/platforms/android-37.0/android.jar"
 javac -cp "$HDR_TEST_CP" -d build/host-tests src/dev/local/miuihdr/HookRuntime.java tests/HookRuntimeTest.java
 java -cp "build/host-tests:$HDR_TEST_CP" dev.local.miuihdr.HookRuntimeTest
-javac -d build/cold src/dev/local/miuihdr/{AudioBufferPolicy,CaptureClock,SyncFit}.java $(find tests/recorder-cache-stubs -name '*.java') src/dev/local/miuihdr/Recorder{Communication,Options,Snapshot,Context,Settings}.java tests/RecorderColdStartTest.java tests/GlobalBufferTest.java
+javac -d build/cold src/dev/local/miuihdr/{AudioBufferPolicy,CaptureClock,SyncFit,PcmGain}.java $(find tests/recorder-cache-stubs -name '*.java') src/dev/local/miuihdr/Recorder{Communication,Options,Snapshot,Context,Settings}.java tests/RecorderColdStartTest.java tests/GlobalBufferTest.java tests/PcmGainTest.java
 java -cp build/cold dev.local.miuihdr.RecorderColdStartTest
 java -cp build/cold dev.local.miuihdr.GlobalBufferTest
+java -cp build/cold dev.local.miuihdr.PcmGainTest
 javac -d build/host-tests src/dev/local/miuihdr/PatchChoice.java tests/PatchChoiceTest.java
 java -cp build/host-tests dev.local.miuihdr.PatchChoiceTest
 javac -d build/host-tests src/dev/local/miuihdr/{AudioBufferPolicy,CaptureClock,PcmFifo,SyncFit,SyncTone,SyncFlash}.java tests/CaptureClockTest.java tests/BufferSyncTest.java

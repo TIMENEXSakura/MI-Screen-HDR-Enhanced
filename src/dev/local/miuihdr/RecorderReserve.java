@@ -16,10 +16,11 @@ import java.util.WeakHashMap;
 final class RecorderReserve {
     private static volatile int extra;
     private static final class Plan {
-        final int capacity,block,reserve;
+        final int capacity,block,reserve,gain;
         final boolean stereo;
         int micFrames,playbackFrames;
         Plan(Bundle b){
+            gain=PcmGain.validOrZero(b.getInt(PcmGain.KEY,0));
             capacity=AudioBufferPolicy.capacity(b.getInt(AudioBufferPolicy.BUFFER,AudioBufferPolicy.AUTO));
             block=AudioBufferPolicy.block(b.getInt(AudioBufferPolicy.BLOCK,AudioBufferPolicy.READ));
             reserve=capacity==AudioBufferPolicy.AUTO?extra:0;
@@ -30,6 +31,10 @@ final class RecorderReserve {
         }
     }
     private static final Map<Object,Plan> plans=Collections.synchronizedMap(new WeakHashMap<>());
+    static int gain(Object owner){
+        Plan plan=plans.get(owner);
+        return plan!=null?plan.gain:PcmGain.validOrZero(RecorderCommunication.current().getInt(PcmGain.KEY,0));
+    }
     static int block(Object owner){
         Plan plan=plans.get(owner);
         return plan!=null?plan.block:new Plan(RecorderCommunication.current()).block;

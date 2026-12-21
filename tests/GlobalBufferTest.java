@@ -12,6 +12,13 @@ public class GlobalBufferTest {
         check(RecorderSettings.read(app),0,512);
         if(!RecorderSettings.read(app).getBoolean("stereo_playback"))throw new AssertionError("stereo default");
         Bundle settings=new Bundle();
+        if(RecorderSettings.read(app).getInt(PcmGain.KEY,1)!=0)throw new AssertionError("gain default");
+        for(int gain:new int[]{-25,13,100}){
+            Bundle bad=new Bundle();bad.putInt(PcmGain.KEY,gain);
+            try{RecorderSettings.write(app,bad);throw new AssertionError("bad gain");}
+            catch(IllegalArgumentException expected){}
+        }
+        settings.putInt(PcmGain.KEY,-5);
         if(RecorderSettings.read(app).getBoolean("mp4_edit_list",true))throw new AssertionError("edit list default");
         settings.putBoolean("mp4_edit_list",true);
         settings.putBoolean("stereo_playback",false);settings.putInt(CAP,4096); settings.putInt(READ,256);
@@ -24,6 +31,7 @@ public class GlobalBufferTest {
             check(RecorderSettings.write(app,next),4096,256);
             if(RecorderSettings.read(app).getBoolean("stereo_playback"))throw new AssertionError("mono selection");
             if(!RecorderSettings.read(app).getBoolean("mp4_edit_list"))throw new AssertionError("edit preference lost");
+            if(RecorderSettings.read(app).getInt(PcmGain.KEY)!=-5)throw new AssertionError("gain preference lost");
         }
         for(int n:new int[]{-5,255,44101,8192}){
             Bundle bad=new Bundle();

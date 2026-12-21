@@ -13,6 +13,7 @@ final class RecorderSettings {
             Bundle reply=RecorderModuleBridge.snapshot();
             reply.putString("backend",p.getString("backend","gles"));
             for(String key:RecorderOptions.PICKS)reply.putString(key,RecorderOptions.pick(key,p.getString(key,"auto")));
+            reply.putInt(PcmGain.KEY,PcmGain.validOrZero(p.getInt(PcmGain.KEY,0)));
             reply.putInt(AudioBufferPolicy.BUFFER,AudioBufferPolicy.capacity(p.getInt(AudioBufferPolicy.BUFFER,AudioBufferPolicy.AUTO)));
             reply.putInt(AudioBufferPolicy.BLOCK,AudioBufferPolicy.block(p.getInt(AudioBufferPolicy.BLOCK,AudioBufferPolicy.READ)));
             reply.putInt(RecorderOptions.HS,RecorderOptions.ratio(p.getInt(RecorderOptions.HS,RecorderOptions.DEFAULT_HS)));
@@ -30,6 +31,11 @@ final class RecorderSettings {
             if(RecorderModuleBridge.recording())throw new IllegalStateException("请先结束录屏，再修改设置");
             SharedPreferences prefs=context.getSharedPreferences("recorder_test",Context.MODE_PRIVATE);
             SharedPreferences.Editor edit=prefs.edit().putLong("revision",prefs.getLong("revision",0)+1);
+            if(request.containsKey(PcmGain.KEY)){
+                if(!(request.get(PcmGain.KEY) instanceof Integer db)||db!=PcmGain.validOrZero(db))
+                    throw new IllegalArgumentException("录屏增益范围为 -24 到 +12 dB");
+                edit.putInt(PcmGain.KEY,db);
+            }
             if(request.containsKey("backend")) {
                 String backend=request.getString("backend","");
                 if(!RecorderOptions.validBackend(backend))throw new IllegalArgumentException("不支持此录屏模式");

@@ -15,6 +15,7 @@ final class RecorderAudio {
     private static final int AAC=CaptureClock.AAC;
     private static volatile Session current;
     private static volatile Object readOwner;
+    private static final ThreadLocal<PcmGain> readerGain=new ThreadLocal<>();
     private static boolean supported(AudioRecord a){
         return a!=null&&a.getState()==AudioRecord.STATE_INITIALIZED&&a.getSampleRate()==AudioBufferPolicy.RATE&&
             a.getAudioFormat()==AudioFormat.ENCODING_PCM_16BIT&&(a.getChannelCount()==1||a.getChannelCount()==2);
@@ -27,13 +28,15 @@ final class RecorderAudio {
         if((tap!=null&&!supported(tap))||(mic!=null&&!supported(mic)))return;
         int channels=(tap!=null?tap:mic).getChannelCount();
         if(mic!=null&&mic.getChannelCount()!=channels)return;
+        int db=RecorderReserve.gain(owner);
+        if(db!=0)readerGain.set(new PcmGain(db));
         int old=block.getInt(owner);
         int size=AudioBufferPolicy.readBytes(old,RecorderReserve.block(owner),channels);
         if(size<old)block.setInt(owner,size);
         String source=tap==null?"麦克风":mic==null?(channels==2?"内录双声道":"内录单声道"):"混录";
         String capacity=tap==null?Integer.toString(mic.getBufferSizeInFrames()):
             Integer.toString(tap.getBufferSizeInFrames())+(mic==null?"":" / "+mic.getBufferSizeInFrames());
-        RecorderHook.audioStatus=source+RecorderReserve.target(owner,tap!=null)+" · 实际缓冲 "+capacity+" 帧 · 每次读取 "+size/(2*channels)+" 帧";
+        RecorderHook.audioStatus=source+RecorderReserve.target(owner,tap!=null)+" · 录屏增益 "+PcmGain.label(db)+" · 实际缓冲 "+capacity+" 帧 · 每次读取 "+size/(2*channels)+" 帧";
         RecorderCommunication.ping();
     }
     private static volatile boolean installed;
@@ -81,6 +84,7 @@ final class RecorderAudio {
                 if(s!=null&&s.owner==owner)s.thread=Thread.currentThread();
                 configureReader(owner);
             }
+            protected void after(HookRuntime.Call c){readerGain.remove();}
         });
         HookRuntime.add(present,new HookRuntime.Callback(){
             protected void before(HookRuntime.Call c){
@@ -120,6 +124,11 @@ final class RecorderAudio {
         });
         HookRuntime.add(pcm,new HookRuntime.Callback(){
             protected void before(HookRuntime.Call c){
+                // Both the vendor encoder (including mixed audio and sync off)
+                // and our sync path receive this one post-mix buffer.
+                PcmGain gain=readerGain.get();
+                if(gain!=null&&c.thisObject==readOwner)
+                    c.args[0]=gain.process((byte[])c.args[0],(Integer)c.args[1]);
                 Session s=current;if(s==null||s.owner!=c.thisObject||Thread.currentThread()!=s.thread)return;
                 try{
                     c.setResult(null);
@@ -218,7 +227,7 @@ final class RecorderAudio {
             owner=o;tap=a;codec=c;
             capacity=a.getBufferSizeInFrames();
             frameBytes=2*a.getChannelCount();
-            source=(mic?"麦克风":frameBytes==4?"内录双声道":"内录单声道")+RecorderReserve.target(o,!mic);
+            source=(mic?"麦克风":frameBytes==4?"内录双声道":"内录单声道")+RecorderReserve.target(o,!mic)+" · 录屏增益 "+PcmGain.label(RecorderReserve.gain(o));
             silence=new byte[AAC*frameBytes];
             clock=new CaptureClock(a.getSampleRate(),capacity,mic);
             fifo=new PcmFifo(a.getSampleRate()*frameBytes*2);

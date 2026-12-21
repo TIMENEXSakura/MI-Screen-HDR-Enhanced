@@ -30,5 +30,5 @@ MI Screen HDR Enhanced
 不同固件及截屏版本的效果可能不同；部分流媒体平台的杜比视界内容仍可能出现 HDR 增益信息缺失或偏弱。
 
 项目与反馈
-https://github.com/TIMENEXSakura/MI-Captures-Plus
-https://github.com/TIMENEXSakura/MI-Captures-Plus/issues
+https://github.com/TIMENEXSakura/MI-Capture-Plus
+https://github.com/TIMENEXSakura/MI-Capture-Plus/issues

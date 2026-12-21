@@ -1,4 +1,4 @@
-MI-Captures-Plus
+MI Capture Plus / 小米截录增强
 Project source license: GNU General Public License, version 3 (LICENSE).
 
 Google / AndroidX Jetpack Compose Material 3 and Gradle wrapper

@@ -1,6 +1,6 @@
-# MI-Captures-Plus · 录屏音画同步（v1.8.1）
+# MI-Capture-Plus · 录屏音画同步（v1.8.1）
 
-本页适用于 v1.8.1。该版本在 LSPosed 中仍显示原应用名称，详见[项目更名说明](README.md#mi-captures-plus)。
+本页适用于 v1.8.1。该版本在 LSPosed 中仍显示原应用名称，详见[项目更名说明](README.md#mi-capture-plus)。
 
 > **新版全自动同步仅在高通设备上测试过，其他平台尚未验证。HDR 录屏目前仍不可用，请关闭「保留 HDR」。**
 

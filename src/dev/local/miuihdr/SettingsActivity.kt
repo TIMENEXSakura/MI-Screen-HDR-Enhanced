@@ -141,7 +141,7 @@ class SettingsActivity : ComponentActivity() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
             SectionTitle("HDR 兼容测试")
             HdrCaptureSettingsCard()
-            TextButton(onClick = { aboutReturn = 2; page = 5 }) { Icon(Icons.Default.Info, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("关于小米截屏 HDR 增强") }
+            TextButton(onClick = { aboutReturn = 2; page = 5 }) { Icon(Icons.Default.Info, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("关于小米截录增强") }
         }
     }
     @Composable private fun SectionTitle(title: String) { Text(title, style = MaterialTheme.typography.titleSmall,

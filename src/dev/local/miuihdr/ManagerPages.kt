@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val RELEASE = "1.8.1"
-private const val PROJECT = "https://github.com/TIMENEXSakura/MI-Captures-Plus"
+private const val PROJECT = "https://github.com/TIMENEXSakura/MI-Capture-Plus"
 
 @Composable
 internal fun ManagerScaffold(title: String, onBack: (() -> Unit)? = null,
@@ -90,7 +90,7 @@ internal fun ManagerHome(onModuleInstall: (Boolean) -> Unit, onInstall: () -> Un
         context.packageManager.getPackageInfo("com.miui.screenshot", 0).versionName ?: "—"
     } catch (_: Exception) { "未检测到" } }
     val haptic = LocalHapticFeedback.current
-    ManagerScaffold("小米截屏HDR增强", bottomSpace = 108, actions = {
+    ManagerScaffold("小米截录增强", bottomSpace = 108, actions = {
         TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
             tooltip = { PlainTooltip { Text("重新加载系统截屏") } }, state = rememberTooltipState()) {
             IconButton(onClick = { if (!ScreenshotControl.busy) confirmReload = true },
@@ -316,7 +316,7 @@ internal fun ManagerFlash(onBack: () -> Unit) {
                 scope.launch {
                     try {
                         exportText = withContext(Dispatchers.IO) { MountJob.exportLog(context) }
-                        save.launch("MI-Screen-HDR-Enhanced-$RELEASE-${MountJob.mode}.txt")
+                        save.launch("MI-Capture-Plus-$RELEASE-${MountJob.mode}.txt")
                     } catch (e: Exception) {
                         Toast.makeText(context, "读取完整日志失败：${e.message}", Toast.LENGTH_LONG).show()
                     } finally { preparingExport = false }
@@ -370,8 +370,8 @@ internal fun ManagerAbout(onBack: () -> Unit) {
                     Icon(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(64.dp))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("小米截屏HDR增强", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-                    Text("MI Screen HDR Enhanced", style = MaterialTheme.typography.bodyMedium)
+                    Text("小米截录增强", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+                    Text("MI Capture Plus", style = MaterialTheme.typography.bodyMedium)
                     Text("$RELEASE · LSPosed API 102", style = MaterialTheme.typography.bodyMedium, fontFamily = FontFamily.Monospace)
                 }
             }

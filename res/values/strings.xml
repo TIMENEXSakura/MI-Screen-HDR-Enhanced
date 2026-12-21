@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">MI Screen HDR Enhanced</string>
-<string name="module_description">小米原生截屏 HDR 捕获、编辑预览与带壳增强 · LSPosed API 102</string>
+    <string name="app_name">MI Capture Plus</string>
+    <string name="module_description">HDR screenshots, editing and framed export, plus screen recording with audio sync and frame rate controls · LSPosed API 102</string>
 </resources>

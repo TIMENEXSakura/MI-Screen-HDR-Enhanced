@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">小米截屏HDR增强</string>
+    <string name="app_name">小米截录增强</string>
+    <string name="module_description">小米系统 HDR 截屏、编辑与带壳导出，支持录屏音画同步和帧率调节 · LSPosed API 102</string>
 </resources>

@@ -81,7 +81,7 @@ internal fun PatchChoiceDialog(prompt: MountJob.Decision, export: (String) -> Un
                 }
                 OutlinedButton(onClick = {
                     export(buildString {
-                        appendLine("HDR 截图增强 1.8.1 · 修补位置分析")
+                        appendLine("小米截录增强 1.8.1 · 修补位置分析")
                         options.forEachIndexed { i, item ->
                             appendLine()
                             appendLine("位置 ${i+1}  ${item.note(previous)}")

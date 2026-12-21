@@ -30,7 +30,7 @@ chmod 0600 "$MODPATH/render-mode" "$MODPATH/installation.id"
 for marker in boot-pending rollback.txt boot-message render-pending render-result render-attempted render-original-property; do
  [ ! -f "$MODPATH/$marker" ] || unlink "$MODPATH/$marker"
 done
-case "$(getprop persist.sys.locale)" in zh*) sed -i 's/^name=.*/name=小米截屏HDR增强/' "$MODPATH/module.prop";; esac
+case "$(getprop persist.sys.locale)" in zh*) sed -i 's/^name=.*/name=小米截录增强/' "$MODPATH/module.prop";; esac
 ui_print '- 正在检查 Ultra HDR 系统开关…'
 [ -f "$MODPATH/ultra-hdr.sh" ] || abort "模块缺少 Ultra HDR 设置脚本，请重新生成。"
 . "$MODPATH/ultra-hdr.sh"

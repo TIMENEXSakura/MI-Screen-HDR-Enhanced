@@ -1,18 +1,18 @@
-# MI-Captures-Plus
+# MI-Capture-Plus
 
-**小米截屏与录屏增强模块 · v1.8.1（184）**
+**小米截录增强 · MI Capture Plus**　当前正式版 v1.8.1（184）
 
 在小米系统截屏中保留 HDR 高光，支持裁切、带壳保存和预览。在系统录屏中自动校正音画偏差，还可调整声道、增益、音频缓冲和帧率。
 
-[下载 v1.8.1 APK](https://github.com/TIMENEXSakura/MI-Captures-Plus/releases/download/v1.8.1/MI-Screen-HDR-Enhanced-1.8.1.apk) · [发布页](https://github.com/TIMENEXSakura/MI-Captures-Plus/releases/tag/v1.8.1) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/TIMENEXSakura/MI-Captures-Plus/issues)
+[下载 v1.8.1 APK](https://github.com/TIMENEXSakura/MI-Capture-Plus/releases/download/v1.8.1/MI-Screen-HDR-Enhanced-1.8.1.apk) · [发布页](https://github.com/TIMENEXSakura/MI-Capture-Plus/releases/tag/v1.8.1) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/TIMENEXSakura/MI-Capture-Plus/issues)
 
 > [!NOTE]
 > **项目更名说明**
 >
-> 「小米截屏 HDR 增强」（`MI-Screen-HDR-Enhanced`）现已更名为 **MI-Captures-Plus**。
+> 「小米截屏 HDR 增强」现已更名为 **小米截录增强**，英文名为 **MI Capture Plus**。
 >
 > - **v1.8.1 及更早版本**沿用发布时的应用名称和文件名。已安装的用户无需重新安装或改动文件夹。
-> - **从下一个正式版本起**，应用名称和 APK 文件名将采用 **MI-Captures-Plus**。
+> - **从下一个正式版本起**，应用将显示新名称，APK 文件名将以 `MI-Capture-Plus-` 开头。
 
 > [!WARNING]
 > **HDR 录屏目前仍不可用。** 日常录屏请关闭「保留 HDR」。HDR 截屏可以继续使用。
@@ -112,7 +112,7 @@ v1.8.1 每次安装或导出后，都会将完整日志保存到以下目录。
 Download/MI-Screen-HDR-Enhanced/logs/
 ```
 
-也可在安装记录页右上角手动保存。提交 [Issue](https://github.com/TIMENEXSakura/MI-Captures-Plus/issues) 时，请附设备型号、系统与小米截屏版本、Root / LSPosed 版本、复现步骤及相关日志。
+也可在安装记录页右上角手动保存。提交 [Issue](https://github.com/TIMENEXSakura/MI-Capture-Plus/issues) 时，请附设备型号、系统与小米截屏版本、Root / LSPosed 版本、复现步骤及相关日志。
 
 ## 许可证与来源
 
@@ -120,4 +120,4 @@ Download/MI-Screen-HDR-Enhanced/logs/
 
 本项目独立维护，与小米、Google、SukiSU 或 LSPosed 无官方隶属关系。
 
-[开发文档与兼容性细节](DEVELOPMENT.md) · [更新日志](CHANGELOG.md) · [图标 SVG](artwork/mi-captures-plus.svg)
+[开发文档与兼容性细节](DEVELOPMENT.md) · [更新日志](CHANGELOG.md) · [图标 SVG](artwork/mi-capture-plus.svg)

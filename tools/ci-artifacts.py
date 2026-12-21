@@ -10,10 +10,10 @@ root = Path(__file__).resolve().parents[1]
 dist = root / 'dist'
 version = re.search(r'versionName = "([^"]+)"', (root / 'build.gradle.kts').read_text())[1]
 commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
-apk = dist / f'MI-Screen-HDR-Enhanced-{version}-unsigned.apk'
+apk = dist / f'MI-Capture-Plus-{version}-unsigned.apk'
 (dist / 'unsigned.apk').rename(apk)
-source = dist / f'MI-Screen-HDR-Enhanced-{version}-source.zip'
-subprocess.run(['git', 'archive', '--format=zip', f'--prefix=MI-Screen-HDR-Enhanced-{version}/', '-o', str(source), commit], cwd=root, check=True)
+source = dist / f'MI-Capture-Plus-{version}-source.zip'
+subprocess.run(['git', 'archive', '--format=zip', f'--prefix=MI-Capture-Plus-{version}/', '-o', str(source), commit], cwd=root, check=True)
 run = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
 info = {
     'version': version, 'commit': commit, 'run_url': run,

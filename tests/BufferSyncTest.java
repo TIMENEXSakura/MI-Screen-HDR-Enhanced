@@ -5,6 +5,18 @@ public final class BufferSyncTest {
         if(!ok)throw new AssertionError(message);
     }
     private static void buffers(){
+        int[] stops=AudioBufferPolicy.sliderStops(0);
+        check(stops[0]==256&&stops[stops.length-1]==44100,"slider bounds");
+        for(int i=0;i<stops.length;i++){
+            check(i==0||stops[i]>stops[i-1],"slider order");
+            if(i<16)check(stops[i]==(i+1)*256,"low-latency steps");
+            check(java.util.Arrays.equals(stops,AudioBufferPolicy.sliderStops(stops[i])),"no duplicate stops");
+        }
+        for(int typed:new int[]{257,1600,3001,4410,44099}){
+            int[] exact=AudioBufferPolicy.sliderStops(typed);
+            check(exact.length==stops.length+1&&java.util.Arrays.binarySearch(exact,typed)>0,"exact manual stop");
+        }
+        for(int n:new int[]{-1,0,20,44101})check(java.util.Arrays.equals(stops,AudioBufferPolicy.sliderStops(n)),"fallback");
         for(int n:new int[]{256,512,1024})for(int channels:new int[]{1,2}){
             check(AudioBufferPolicy.readBytes(16384,n,channels)==2*n*channels,"read frames");
             check(AudioBufferPolicy.readBytes(511,n,channels)==(channels==1?510:508),"codec alignment");

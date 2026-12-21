@@ -19,6 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -366,32 +369,63 @@ private fun RecorderChoice(title: String, subtitle: String, enabled: Boolean, on
 private fun GlobalBufferDialog(settings: Bundle, enabled: Boolean, cancel: () -> Unit, save: (Int, Int) -> Unit) {
     val initial = settings.getInt(AudioBufferPolicy.BUFFER, AudioBufferPolicy.AUTO)
     var mode by remember { mutableIntStateOf(if (initial > 0) 1 else initial) }
-    var custom by remember { mutableStateOf(if (initial > 0) initial.toString() else "4096") }
+    var custom by remember { mutableStateOf(if (initial > 0) initial.toString() else "2048") }
+    var stops by remember { mutableStateOf(AudioBufferPolicy.sliderStops(initial)) }
     var block by remember { mutableIntStateOf(settings.getInt(AudioBufferPolicy.BLOCK, AudioBufferPolicy.READ)) }
     val frames = if (mode == 1) custom.toIntOrNull() ?: 0 else mode
     val valid = mode != 1 || frames in AudioBufferPolicy.MIN_CUSTOM..AudioBufferPolicy.RATE
+    val audio = settings.getString("audio_status", "").substringBefore("|").split(" · ")
+    val actual = audio.firstOrNull { it.startsWith("实际缓冲 ") }
+    val requested = audio.firstOrNull { it.startsWith("申请 ") }
     WindowBlurDialog(title = "全局音频缓冲",
-        text = "下次录屏生效。系统声音、麦克风和混录共用，切换帧率、录屏模式或关闭音画同步都不会改变设置。",
+        text = "保存后从下次录屏生效，系统声音、麦克风和混录共用。",
         confirmText = "保存", dismissText = "取消", confirmEnabled = enabled && valid,
         content = {
-            Text("采集缓冲容量", style = MaterialTheme.typography.titleMedium)
-            Column(Modifier.selectableGroup()) {
-                listOf(AudioBufferPolicy.AUTO to "自动", AudioBufferPolicy.MINIMUM to "系统最小值", 1 to "自定义").forEach { (id, label) ->
-                    BufferOption(label, mode == id) { mode = id }
+            Column(Modifier.fillMaxWidth()) {
+                Text("采集缓冲容量", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(AudioBufferPolicy.AUTO to "自动", AudioBufferPolicy.MINIMUM to "系统最小", 1 to "自定义").forEach { (id, label) ->
+                        FilterChip(selected = mode == id, onClick = { mode = id }, enabled = enabled, label = { Text(label) })
+                    }
                 }
-            }
-            if (mode == 1) {
-                OutlinedTextField(value = custom, onValueChange = { value ->
-                    if (value.length <= 5 && value.all { it in '0'..'9' }) custom = value
-                }, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = !valid,
-                    label = { Text("采样帧数") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    supportingText = { Text(if (valid) "约 " + AudioBufferPolicy.duration(frames) + " 容量" else "请输入 256 到 44100") })
+                if (mode == 1) {
+                    val position = stops.binarySearch(frames.coerceIn(stops.first(), stops.last())).coerceAtLeast(0)
+                    Slider(value = position.toFloat(), steps = stops.size - 2,
+                        valueRange = 0f..stops.lastIndex.toFloat(), enabled = enabled,
+                        onValueChange = { custom = stops[it.roundToInt().coerceIn(stops.indices)].toString() },
+                        modifier = Modifier.fillMaxWidth().semantics {
+                            contentDescription = "目标缓冲容量"
+                            stateDescription = if (valid) "$frames 帧" else "请输入有效帧数"
+                        })
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("256 帧", style = MaterialTheme.typography.labelSmall)
+                        Text("44100 帧", style = MaterialTheme.typography.labelSmall)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = custom, onValueChange = { value ->
+                        if (value.length <= 5 && value.all { it in '0'..'9' }) {
+                            custom = value
+                            stops = AudioBufferPolicy.sliderStops(value.toIntOrNull() ?: 0)
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = !valid, enabled = enabled,
+                        label = { Text("目标帧数") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        suffix = { if (valid) Text(AudioBufferPolicy.duration(frames)) },
+                        supportingText = { Text(if (valid) "可直接输入帧数。容量时长不代表音画延迟。" else "请输入 256 到 44100") })
+                }
             }
             Text(when (mode) {
                 AudioBufferPolicy.AUTO -> "从系统默认容量开始。遇到读取阻塞时，后续录制可增加缓冲。"
-                AudioBufferPolicy.MINIMUM -> "按实际声道数申请最小容量。系统可能调高，录屏状态显示申请值和实际值。"
-                else -> "系统可能按硬件下限调高容量。实际值请看录屏状态。"
+                AudioBufferPolicy.MINIMUM -> "按实际声道数申请系统允许的最小容量。"
+                else -> "目标低于系统下限时，申请值或实际容量会被调高。"
             }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (actual != null) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("最近录屏 · " + audio.first(), style = MaterialTheme.typography.labelMedium)
+                        Text(listOfNotNull(requested, actual).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
             HorizontalDivider()
             Text("每次读取", style = MaterialTheme.typography.titleMedium)
             Column(Modifier.selectableGroup()) {

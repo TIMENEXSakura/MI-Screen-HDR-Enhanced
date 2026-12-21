@@ -6,6 +6,19 @@ final class AudioBufferPolicy {
     static final int RATE=44100, READ=512, AAC=1024;
     static final String BUFFER="audio_buffer_frames", BLOCK="audio_read_frames";
     static final int AUTO=0, MINIMUM=-1, MIN_CUSTOM=256;
+    // Fine steps for low latency, larger steps for extra headroom. Keep a
+    // typed capacity as an additional stop so reopening never rounds it.
+    private static final int[] STOPS={256,512,768,1024,1280,1536,1792,2048,
+        2304,2560,2816,3072,3328,3584,3840,4096,6144,8192,12288,16384,22050,32768,RATE};
+    static int[] sliderStops(int typed){
+        int pos=java.util.Arrays.binarySearch(STOPS,typed);
+        if(pos>=0||typed<MIN_CUSTOM||typed>RATE)return STOPS.clone();
+        int insert=-pos-1;
+        int[] stops=java.util.Arrays.copyOf(STOPS,STOPS.length+1);
+        System.arraycopy(STOPS,insert,stops,insert+1,STOPS.length-insert);
+        stops[insert]=typed;
+        return stops;
+    }
     static boolean validCapacity(int frames){
         return frames==AUTO||frames==MINIMUM||(frames>=MIN_CUSTOM&&frames<=RATE);
     }
@@ -25,7 +38,7 @@ final class AudioBufferPolicy {
         return String.format(java.util.Locale.ROOT,"%.2f ms",frames*1000.0/RATE);
     }
     static String summary(int capacity,int block){
-        String desc=capacity==AUTO?"自动":capacity==MINIMUM?"系统最小值":capacity+" 帧";
+        String desc=capacity==AUTO?"自动":capacity==MINIMUM?"系统最小值":"目标 "+capacity+" 帧";
         return desc+" · 每次读取 "+block+" 帧（"+duration(block)+"）";
     }
     // Keep timestamp observations on the old 1024-frame grid. Splitting one

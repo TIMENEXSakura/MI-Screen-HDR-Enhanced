@@ -1,6 +1,6 @@
 # 录屏后端测试 0.1
 
-独立测试应用，可切换 **GLES 3 / Vulkan** 录屏，用于比较游戏中的录屏开销。与小米截屏 HDR 增强使用不同包名，可以同时安装。
+独立测试应用，可切换 **GLES 3 / Vulkan** 录屏，用于比较游戏中的录屏开销。测试应用与 [MI-Captures-Plus](../../README.md) 的包名不同，可以同时安装。
 
 - 720 / 1080 短边、30 / 60 FPS 上限，横屏或竖屏，30 / 60 / 120 秒自动停止。
 - 视频保存到 `Movies/MI-Recorder-Test`，诊断报告保存到 `Download/MI-Recorder-Test`。

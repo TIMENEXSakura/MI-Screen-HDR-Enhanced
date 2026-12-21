@@ -1,8 +1,11 @@
-# MI Screen HDR Enhanced
+# MI-Captures-Plus · 开发与兼容性说明
 
-**小米截屏HDR增强**：通过 LSPosed Hook 和原生 SO 注入，为小米原生截屏保留 HDR 增益图，并修复编辑、带壳导出中的 HDR 信息丢失。不替换系统截图 APK。
+MI-Captures-Plus 通过 LSPosed 接入小米系统截屏和录屏。截屏功能保留编辑和带壳导出时的 HDR 增益图，录屏功能支持[音画同步](SYNC-PREVIEW.md)、声道设置与帧率控制。
 
-应用图标采用截屏四角与四芒高光的简约线条，[SVG 源文件](artwork/mi-screen-hdr-enhanced.svg)随源码提供；Android 使用对应矢量自适应图标，并支持单色主题图标。
+> [!NOTE]
+> 仓库与文档已使用新名称，应用与 APK 从下一个正式版本起更名。本文保留 v1.8.1 的实际目录、包名和模块 ID，便于核对安装记录和日志。
+
+[应用图标的 SVG 源文件](artwork/mi-captures-plus.svg)随项目提供。Android 使用对应的矢量自适应图标，并支持单色主题图标。
 
 ## 下载与安装
 
@@ -111,7 +114,7 @@ PNG HDR 是否显示正确取决于查看软件。增益图非零区域包含色
 
 ## 从源码构建
 
-1.5.1 使用 [GitHub Actions](https://github.com/TIMENEXSakura/MI-Captures-Plus/actions) 云构建，工作流见 [.github/workflows/android-v151.yml](.github/workflows/android-v151.yml)。每次构建记录源代码提交、完整编译与测试日志，并提供未签名 APK、源码 ZIP、校验值及 `build-info.json`。云端不持有发布私钥；发布时下载对应 CI 产物并沿用原证书签名，安装请使用 Release 中的已签名 APK。云端检查不代替真机 HDR 显示与挂载验证。
+v1.8.1 通过 [GitHub Actions](https://github.com/TIMENEXSakura/MI-Captures-Plus/actions) 在云端构建，详见 [Android 构建工作流](.github/workflows/android-v181.yml)。每次构建记录源代码提交、完整编译与测试日志，并提供未签名 APK、源码 ZIP、校验值及 `build-info.json`。云端不持有发布私钥；发布时下载对应 CI 产物并沿用原证书签名，安装请使用 Release 中的已签名 APK。云端检查不代替真机 HDR 显示与挂载验证。
 
 需要 Python 3、JDK 17、Android SDK 37、Build Tools 37.0.0，以及支持 API 34 / ARM64 的 Android NDK、CMake 和构建工具。Gradle 9.7.1 wrapper 已包含。
 

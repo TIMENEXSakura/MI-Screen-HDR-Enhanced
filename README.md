@@ -1,10 +1,18 @@
-# 小米截屏 HDR 增强
+# MI-Captures-Plus
 
-**MI Screen HDR Enhanced · v1.8.1（184）**
+**小米截屏与录屏增强模块 · v1.8.1（184）**
 
-为小米系统截屏保留 HDR 高光，支持裁切、带壳保存和预览。普通录屏可调节音画同步、声道、增益、音频缓冲和帧率。
+在小米系统截屏中保留 HDR 高光，支持裁切、带壳保存和预览。在系统录屏中自动校正音画偏差，还可调整声道、增益、音频缓冲和帧率。
 
 [下载 v1.8.1 APK](https://github.com/TIMENEXSakura/MI-Captures-Plus/releases/download/v1.8.1/MI-Screen-HDR-Enhanced-1.8.1.apk) · [发布页](https://github.com/TIMENEXSakura/MI-Captures-Plus/releases/tag/v1.8.1) · [更新日志](CHANGELOG.md) · [反馈问题](https://github.com/TIMENEXSakura/MI-Captures-Plus/issues)
+
+> [!NOTE]
+> **项目更名说明**
+>
+> 「小米截屏 HDR 增强」（`MI-Screen-HDR-Enhanced`）现已更名为 **MI-Captures-Plus**。
+>
+> - **v1.8.1 及更早版本**沿用发布时的应用名称和文件名。已安装的用户无需重新安装或改动文件夹。
+> - **从下一个正式版本起**，应用名称和 APK 文件名将采用 **MI-Captures-Plus**。
 
 > [!WARNING]
 > **HDR 录屏目前仍不可用。** 日常录屏请关闭「保留 HDR」。HDR 截屏可以继续使用。
@@ -94,11 +102,11 @@
 
 应用沿用现有的 Magic Mount、OverlayFS、Mountify 或兼容元模块，不替换已有挂载配置。Root 环境须先具备可用的挂载方式；Mountify 手动选择模式需要选中本模块。不同组合的实际支持以安装及启动结果为准，安装成功并不等于已经加载。
 
-选择文件导出的 ZIP 保存在 `Download/MI-Screen-HDR-Enhanced/`，生成时不会安装或更改本机挂载配置。请在该原始库对应的设备及系统版本上安装，安装时会检查是否存在对应库。自动刷入失败时也会保留生成包。应用不会自动重启设备。
+v1.8.1 导出的 ZIP 保存在 `Download/MI-Screen-HDR-Enhanced/`，生成时不会安装或更改本机挂载配置。请在该原始库对应的设备及系统版本上安装，安装时会检查是否存在对应库。自动刷入失败时也会保留生成包。应用不会自动重启设备。
 
 ## 日志与反馈
 
-安装或导出完成后，无论成功或失败，完整日志自动保存到：
+v1.8.1 每次安装或导出后，都会将完整日志保存到以下目录。
 
 ```text
 Download/MI-Screen-HDR-Enhanced/logs/
@@ -112,4 +120,4 @@ Download/MI-Screen-HDR-Enhanced/logs/
 
 本项目独立维护，与小米、Google、SukiSU 或 LSPosed 无官方隶属关系。
 
-[开发文档与兼容性细节](DEVELOPMENT.md) · [更新日志](CHANGELOG.md) · [图标 SVG](artwork/mi-screen-hdr-enhanced.svg)
+[开发文档与兼容性细节](DEVELOPMENT.md) · [更新日志](CHANGELOG.md) · [图标 SVG](artwork/mi-captures-plus.svg)

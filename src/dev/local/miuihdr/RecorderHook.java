@@ -20,9 +20,9 @@ final class RecorderHook {
     static volatile Context context;
     static volatile String phase="loaded", detail="", actual="idle";
     static volatile boolean compatible;
-    static volatile String audioStatus="",hdrStatus="";
+    static volatile String audioStatus="",editStatus="",hdrStatus="";
     private static final ThreadLocal<Bundle> preparedOptions=new ThreadLocal<>();
-    static volatile boolean audioSync,efficientVideo,extreme,advanced;
+    static volatile boolean mp4Edits,audioSync,efficientVideo,extreme,advanced;
     static volatile String syncKey="";
     static volatile String syncProfiles="";
     private static final Map<Object,Session> sessions=Collections.synchronizedMap(new WeakHashMap<>());
@@ -81,6 +81,7 @@ final class RecorderHook {
             installGraph(loader,process,dex);
             compatible=true;
             try {RecorderWait.install(loader,dex);}catch(Throwable failure){HookRuntime.log("Video codec wait unavailable: "+failure);}
+            try {RecorderEdits.install(loader,dex);}catch(Throwable e){HookRuntime.log("MP4 timeline unavailable: "+e);}
             try {RecorderAudio.install(loader,dex);}catch(Throwable failure){
                 RecorderAudio.unavailable(failure);
             }
@@ -121,7 +122,7 @@ final class RecorderHook {
                     Context owner=RecorderContext.owner(c.thisObject);
                     if(owner!=null){context=owner;RecorderCommunication.start(owner,process);}
                 }catch(Throwable e){HookRuntime.log("Recorder owner context unavailable: "+e);}
-                audioSync=false;efficientVideo=false;extreme=false;advanced=false;syncKey="";syncProfiles="";audioStatus="";
+                mp4Edits=false;editStatus="";audioSync=false;efficientVideo=false;extreme=false;advanced=false;syncKey="";syncProfiles="";audioStatus="";
                 Bundle options=context==null?null:RecorderCommunication.recordingOptions(context);
                 preparedOptions.set(options);RecorderHdr.begin(c.thisObject,options);
                 configuring.set(c.thisObject);phase="prepared";detail="";RecorderCommunication.ping();}
@@ -143,6 +144,8 @@ final class RecorderHook {
                 Object recorder=configuring.get();
                 boolean vk="vulkan".equals(options.getString("backend"));
                 advanced=audioSync&&options.getBoolean("advanced_sync",false);
+                mp4Edits=advanced&&options.getBoolean("mp4_edit_list",false);
+                if(mp4Edits)editStatus="未写入 MP4 标记，等待可用的单路音视频时钟";
                 extreme=audioSync&&!advanced&&options.getBoolean("extreme_sync",false);
                 long ready=RecorderHdr.take((Surface)c.args[0]);
                 boolean fixed=options.getBoolean("fixed_fps",true);

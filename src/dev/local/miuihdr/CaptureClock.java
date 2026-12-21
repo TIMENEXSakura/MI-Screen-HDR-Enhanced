@@ -12,6 +12,7 @@ final class CaptureClock {
     private final long[] origins=new long[7],heads=new long[7],arrivals=new long[7],work=new long[7];
     private int count,write,persistent;
     private long lastStamp,firstRead=Long.MAX_VALUE,base,arrival,origin,progress,step;
+    long audioOriginUs;
     long start=-1,correction,transport,leadingSilence;
     int rejected,losses;
     boolean timestamped;
@@ -108,6 +109,7 @@ final class CaptureClock {
         transport=timestamped&&!microphone?micros(median(heads)):0;
         // Calibrate the PCM read boundary, never the PTS of a finished file.
         // Apply a measured residual only with a stable hardware clock.
+        audioOriginUs=base-transport;
         long raw=videoUs-base+transport;
         // The calibrated residual is additional to the complete normal
         // anchor. Queue depth has already been included in raw, exactly once.

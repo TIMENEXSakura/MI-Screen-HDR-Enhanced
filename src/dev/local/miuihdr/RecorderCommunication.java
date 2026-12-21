@@ -136,7 +136,10 @@ final class RecorderCommunication {
             String nonce=UUID.randomUUID().toString();Bundle request=new Bundle();request.putString("nonce",nonce);
             request.putString("phase",RecorderHook.phase);request.putString("actual",RecorderHook.actual);request.putString("detail",RecorderHook.detail);
             request.putString("hdr_status",RecorderHook.hdrStatus);
-            request.putString("audio_status",RecorderHook.audioStatus);
+            String audio=RecorderHook.audioStatus,edit=RecorderHook.editStatus;
+            int sep=audio.indexOf("|");
+            if(!edit.isEmpty())audio=sep<0?audio+" · "+edit:audio.substring(0,sep)+" · "+edit+audio.substring(sep);
+            request.putString("audio_status",audio);
             Bundle reply=context.getContentResolver().call(URI,"recorder_ping",null,request);
             if(reply==null||!nonce.equals(reply.getString("nonce")))throw new IllegalStateException("通讯响应未通过校验");
             Bundle confirmed=adopt(reply);

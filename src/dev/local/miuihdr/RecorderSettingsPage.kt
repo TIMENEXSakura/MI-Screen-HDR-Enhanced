@@ -93,7 +93,7 @@ internal fun RecorderSettingsPage() {
                                 putBoolean("advanced_sync", selected == "advanced")
                                 putBoolean("extreme_sync", selected == "extreme")
                             }
-                            "keep_hdr", "fixed_fps", "stereo_playback", "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
+                            "mp4_edit_list", "keep_hdr", "fixed_fps", "stereo_playback", "audio_sync", "clear_sync", "efficient_video" -> putBoolean(option, selected == "on")
                             else -> putString(option, selected)
                         }
                     })
@@ -147,6 +147,9 @@ internal fun RecorderSettingsPage() {
                     }
                     RecorderChoice("同步方式", summary, enabled) { open("sync_mode", mode) }
                     if (mode == "advanced") {
+                        RecorderSwitch("MP4 同步标记（实验）", "保留开头的声音和画面。录制结束后，将实测启动时间和校准值写入 MP4。部分播放器会忽略标记，可能出现音画偏差。", s.getBoolean("mp4_edit_list", false), enabled) {
+                            save("mp4_edit_list", if (it) "on" else "off")
+                        }
                         val entries = s.getString("sync_profiles", "").split(",").filter { it.startsWith(if (vulkan) "vulkan." else "gles.") }
                         val saved = entries.mapNotNull { row ->
                             val us = row.substringAfter("=").substringBefore("@").toIntOrNull() ?: return@mapNotNull null

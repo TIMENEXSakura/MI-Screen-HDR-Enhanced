@@ -50,7 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val RELEASE = "1.6.9"
+private const val RELEASE = "1.7.0"
 private const val PROJECT = "https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced"
 
 @Composable
@@ -137,7 +137,7 @@ internal fun ManagerHome(onModuleInstall: (Boolean) -> Unit, onInstall: () -> Un
         ModulePanel(onModuleInstall)
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceBright) {
             Column {
-                InfoRow("应用版本", "$RELEASE · 179")
+                InfoRow("应用版本", "$RELEASE · 180")
                 InfoRow("注入框架", "LSPosed · API 102")
                 InfoRow("设备", Build.MODEL)
                 InfoRow("系统版本", "Android ${Build.VERSION.RELEASE}")

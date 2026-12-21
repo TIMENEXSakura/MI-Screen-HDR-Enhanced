@@ -12,6 +12,8 @@ public class GlobalBufferTest {
         check(RecorderSettings.read(app),0,512);
         if(!RecorderSettings.read(app).getBoolean("stereo_playback"))throw new AssertionError("stereo default");
         Bundle settings=new Bundle();
+        if(RecorderSettings.read(app).getBoolean("mp4_edit_list",true))throw new AssertionError("edit list default");
+        settings.putBoolean("mp4_edit_list",true);
         settings.putBoolean("stereo_playback",false);settings.putInt(CAP,4096); settings.putInt(READ,256);
         check(RecorderSettings.write(app,settings),4096,256);
         for(String backend:new String[]{"vulkan","gles"})for(boolean sync:new boolean[]{true,false}){
@@ -21,6 +23,7 @@ public class GlobalBufferTest {
             next.putBoolean("clear_sync",true);
             check(RecorderSettings.write(app,next),4096,256);
             if(RecorderSettings.read(app).getBoolean("stereo_playback"))throw new AssertionError("mono selection");
+            if(!RecorderSettings.read(app).getBoolean("mp4_edit_list"))throw new AssertionError("edit preference lost");
         }
         for(int n:new int[]{-5,255,44101,8192}){
             Bundle bad=new Bundle();

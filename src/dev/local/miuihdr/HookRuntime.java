@@ -1,7 +1,7 @@
 package dev.local.miuihdr;
 
 import io.github.libxposed.api.XposedInterface;
-import java.lang.reflect.Method;
+import java.lang.reflect.Executable;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -19,7 +19,7 @@ final class HookRuntime {
   if(framework!=null)framework.log(android.util.Log.INFO,"MiuiHdrHook",message);
   else android.util.Log.i("MiuiHdrHook",message);
  }
- static XposedInterface.HookHandle add(Method method,Callback callback){
+ static XposedInterface.HookHandle add(Executable method,Callback callback){
   if(framework==null)throw new IllegalStateException("libxposed is not attached");
   XposedInterface.HookHandle handle=framework.hook(method)
    .setId("mi-screen-hdr:"+method.toGenericString())

@@ -194,6 +194,7 @@ final class RecorderAudio {
         int firstBlock;
         boolean announced;
         boolean precise,advanced;
+        volatile Mp4Timeline.Start edits;
         String profile="";
         int setting;
         final AudioTimestamp stamp=new AudioTimestamp();
@@ -252,7 +253,11 @@ final class RecorderAudio {
             // Include any final video buffer released concurrently. Round the
             // end to the nearest complete AAC unit, not to a new wall-clock tick.
             long delivered=outputFrames,adjusted=previous-clock.micros(Math.max(0,delivered-AAC));
-            long target=clock.limit(videoEndUs,adjusted,delivered);
+            Mp4Timeline.Start timeline=edits;
+            // Retain the actual recording interval. Calibration affects only
+            // the edit list and must never change the number of PCM frames.
+            long target=timeline==null?clock.limit(videoEndUs,adjusted,delivered):
+                clock.limit(videoEndUs+timeline.video()-timeline.audio(),0,delivered);
             endFrame=endFrame==Long.MAX_VALUE?target:Math.max(endFrame,target);
             if(endFrame<=delivered)complete.countDown();
         }
@@ -291,10 +296,19 @@ final class RecorderAudio {
             if(!mux.getBoolean(owner))return;
             long v=videoStart;
             if(v==0&&t-begin>500000)v=videoBase>0?videoBase:begin;
+            boolean firstAnchor=clock.start<0;
             if(!clock.anchor(v,t-begin>275000))return;
+            if(firstAnchor&&advanced&&RecorderHook.mp4Edits){
+                long a=clock.audioOriginUs-begin,b=v-begin;
+                if(clock.timestamped&&videoStart!=0&&v==videoStart&&Math.abs(a)<=3000000&&Math.abs(b)<=3000000){
+                    Mp4Timeline.Start candidate=new Mp4Timeline.Start(a,b,clock.applied,2*AAC);
+                    if(RecorderEdits.begin(owner,candidate))edits=candidate;
+                }
+                if(edits==null)RecorderHook.editStatus="起点或文件不可用，已沿用原同步方式";
+            }
             // Drop only samples captured before the first displayed frame. Do
             // not scan for nonzero PCM: a deliberately silent opening is valid.
-            long skip=Math.min(fifo.size()/frameBytes,Math.max(0L,clock.start-discarded));
+            long skip=edits!=null?0:Math.min(fifo.size()/frameBytes,Math.max(0L,clock.start-discarded));
             if(skip>0){fifo.discard((int)skip*frameBytes);discarded+=skip;}
             long deadline=now()+6000;
             boolean drained=false;
@@ -302,7 +316,7 @@ final class RecorderAudio {
                 long limit=endFrame;
                 boolean flush=submitted>=limit;
                 if(outputFrames>=limit)break;
-                int silentFrames=(int)Math.min(AAC,Math.max(0L,clock.leadingSilence-submitted));
+                int silentFrames=edits!=null?0:(int)Math.min(AAC,Math.max(0L,clock.leadingSilence-submitted));
                 int pcmBytes=(AAC-silentFrames)*frameBytes;
                 if(flush?padding>=4:fifo.size()<pcmBytes){if(!drained&&limit!=Long.MAX_VALUE)drain.invoke(owner);break;}
                 int index=codec.dequeueInputBuffer(1000);
@@ -339,17 +353,24 @@ final class RecorderAudio {
             MediaCodec.BufferInfo data=(MediaCodec.BufferInfo)info.get(owner);
             if(data.size<=0||(data.flags&MediaCodec.BUFFER_FLAG_CODEC_CONFIG)!=0)return;
             // FDK AAC-LC contributes two warm-up access units (2048 samples).
-            // Omit these before the muxer, leaving the first captured PCM intact.
+            // In metadata mode keep both for decoder pre-roll. No captured
+            // samples are discarded, advanced or padded for synchronization.
             if(priming<2*AAC){
-                priming+=AAC;c.setResult(null);return;
+                if(edits==null)c.setResult(null);
+                else{
+                    data.presentationTimeUs=clock.micros(priming);
+                    pts.setLong(owner,data.presentationTimeUs);
+                }
+                priming+=AAC;return;
             }
             if(outputFrames>=endFrame){c.setResult(null);return;}
-            long time=Math.max(previous+1,clock.nextPacket(outputFrames));
+            long time=edits!=null?clock.micros(outputFrames+priming):
+                Math.max(previous+1,clock.nextPacket(outputFrames));
             data.presentationTimeUs=time;pts.setLong(owner,time);
             outputFrames+=AAC;packets++;previous=time;
         }
         void report(){
-            String label=precise?"极限模式 · 动态同步":advanced?
+            String label=edits!=null?"高级校准 · 保留原始音轨":precise?"极限模式 · 动态同步":advanced?
                 (setting==Integer.MIN_VALUE?"高级校准 · 未设置偏移":clock.calibrated?
                 "高级校准 · 声音"+(clock.applied<0?"延后 ":"提前 ")+SyncFit.label(clock.applied):"高级校准 · 本次未采用校准值")
                 :"已按采样时钟对齐";

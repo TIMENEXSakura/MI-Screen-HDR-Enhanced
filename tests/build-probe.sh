@@ -1,5 +1,5 @@
 set -euo pipefail
 mkdir -p build/dexprobe dist
 javac --release 17 -d build/dexprobe src/dev/local/miuihdr/{ScreenshotDex,RecorderDex}.java tests/DexProbe.java
-javac --release 17 -cp "$ANDROID_HOME/platforms/android-37.0/android.jar" -d build/dexprobe src/dev/local/miuihdr/{RecorderModuleBridge,RecorderOptions,PcmFifo}.java tests/RecorderBridgeProbe.java tests/RecorderAudioProbe.java
+javac --release 17 -cp "$ANDROID_HOME/platforms/android-37.0/android.jar" -d build/dexprobe src/dev/local/miuihdr/{RecorderModuleBridge,RecorderOptions,PcmFifo,Mp4Timeline,TimelineFile}.java tests/TimelineProbe.java tests/RecorderBridgeProbe.java tests/RecorderAudioProbe.java
 java -cp "$ANDROID_HOME/build-tools/37.0.0/lib/d8.jar" com.android.tools.r8.D8 --min-api 34 --lib "$ANDROID_HOME/platforms/android-37.0/android.jar" --output dist/dexprobe.jar build/dexprobe/dev/local/miuihdr/*.class

@@ -8,6 +8,7 @@ import java.util.Arrays;
 final class CaptureClock {
     static final int AAC=1024;
     private final int rate,buffer;
+    private final boolean microphone;
     private final long[] origins=new long[7],heads=new long[7],arrivals=new long[7],work=new long[7];
     private int count,write,persistent;
     private long lastStamp,firstRead=Long.MAX_VALUE,base,arrival,origin,progress,step;
@@ -34,7 +35,9 @@ final class CaptureClock {
         if(!precise)return reads%4==0;
         return reads%((persistent>0||reads<64)?2:4)==0;
     }
-    CaptureClock(int rate,int buffer) {
+    CaptureClock(int rate,int buffer) {this(rate,buffer,false);}
+    CaptureClock(int rate,int buffer,boolean microphone) {
+        this.microphone=microphone;
         if(rate<8000||rate>192000||buffer<=0)throw new IllegalArgumentException();
         this.rate=rate;this.buffer=buffer;
     }
@@ -69,7 +72,9 @@ final class CaptureClock {
         if(!timestamped){
             base=actual;arrival=median(arrivals);timestamped=true;return;
         }
-        if(Math.abs(delta)<80000){
+        // Limit discontinuities relative to the last tracked clock. Total
+        // oscillator error can exceed 80 ms in an otherwise healthy recording.
+        if(Math.abs(delta-origin)<80000){
             if(precise){
                 // Repeated timestamp reads can include scheduling jitter. Reject
                 // single stalls and follow sustained oscillator drift smoothly.
@@ -98,21 +103,22 @@ final class CaptureClock {
         arrival=timestamped?median(arrivals):firstRead;
         // The remote mix is a queued playback tap. Its head leads the PCM
         // returned to the app. Limit the estimate to the actual ring size.
-        transport=timestamped?micros(median(heads)):0;
+        // A microphone timestamp already identifies the captured PCM frame.
+        // Playback tap queue lead must never be added to the microphone.
+        transport=timestamped&&!microphone?micros(median(heads)):0;
         // Calibrate the PCM read boundary, never the PTS of a finished file.
-        // Require a stable hardware clock and enough pre-roll for early audio.
+        // Apply a measured residual only with a stable hardware clock.
         long raw=videoUs-base+transport;
         // The calibrated residual is additional to the complete normal
         // anchor. Queue depth has already been included in raw, exactly once.
-        long boundary=Math.max(0,raw);
+        long boundary=microphone?raw:Math.max(0,raw);
         if(!precise&&timestamped&&calibration!=Integer.MIN_VALUE){
             applied=calibration;
             calibrated=true;
             boundary+=applied;
-            // Delays longer than the pre-roll need a silent prefix, including
-            // the fractional AAC packet. Keep the output timestamps unchanged.
-            if(boundary<0)leadingSilence=frames(-boundary);
         }
+        // Late capture or a requested delay may need a partial AAC unit of silence.
+        if(boundary<0)leadingSilence=frames(-boundary);
         start=frames(Math.max(0,boundary));
         return true;
     }
@@ -126,6 +132,7 @@ final class CaptureClock {
     long nextPacket(long frame) {
         // At most 0.15 ms per packet for oscillator drift. The only discrete
         // correction allowed is a confirmed discontinuity of the capture clock.
+        if(frame==0)return 0;
         long change=origin+step-correction;
         correction+=change>35000?change:Math.max(-150L,Math.min(150L,change));
         return micros(frame)+correction;

@@ -56,8 +56,9 @@ final class RecorderAudio {
                 Session s=current;
                 if(s==null||c.thisObject!=Thread.currentThread())return;
                 s.thread=Thread.currentThread();
-                // One AAC access unit per read; the hardware record buffer stays intact.
-                if(block.getInt(s.owner)>=AAC*BYTES)block.setInt(s.owner,AAC*BYTES);
+                // Read half an AAC unit at a time. The FIFO still submits full units.
+                int old=block.getInt(s.owner),size=AudioBufferPolicy.readBytes(old);
+                if(size<old)block.setInt(s.owner,size);
             }
         });
         HookRuntime.add(present,new HookRuntime.Callback(){
@@ -118,7 +119,10 @@ final class RecorderAudio {
             }
             protected void after(HookRuntime.Call c){
                 Session s=current;if(s==null||s.owner!=c.thisObject)return;
-                try{s.report();}finally{current=null;RecorderCommunication.ping();}
+                try{
+                    if(!s.microphone&&s.packets>0)RecorderReserve.pressure(s.capacity,s.worstUs,s.clock.losses);
+                    s.report();
+                }finally{current=null;RecorderCommunication.ping();}
             }
         });
         HookRuntime.add(begin,new HookRuntime.Callback(){
@@ -127,14 +131,22 @@ final class RecorderAudio {
                 current=null;RecorderHook.audioStatus="沿用系统录音设置";
                 AudioRecord tap=(AudioRecord)playback.get(c.thisObject);
                 MediaCodec codec=(MediaCodec)codecField.get(c.thisObject);
-                if(tap==null||other.get(c.thisObject)!=null||codec==null||tap.getState()!=AudioRecord.STATE_INITIALIZED||
+                boolean mic=tap==null;
+                AudioRecord input=(AudioRecord)other.get(c.thisObject);
+                if((tap==null)==(input==null))return; // Mixed or silent recording
+                if(mic){
+                    tap=input;
+                    int source=tap.getAudioSource();
+                    if(source!=MediaRecorder.AudioSource.MIC&&source!=MediaRecorder.AudioSource.DEFAULT)return;
+                }
+                if(codec==null||tap.getState()!=AudioRecord.STATE_INITIALIZED||
                         tap.getChannelCount()!=1||tap.getAudioFormat()!=AudioFormat.ENCODING_PCM_16BIT||
                         tap.getSampleRate()!=44100||tap.getBufferSizeInFrames()<=0)return;
                 // This AAC-LC implementation was measured with a known continuous
                 // marker. Other encoders have different priming and must be profiled.
                 if(!"c2.android.aac.encoder".equals(codec.getName()))return;
-                current=new Session(c.thisObject,tap,codec);
-                RecorderHook.audioStatus="正在同步系统声音";
+                current=new Session(c.thisObject,tap,codec,mic);
+                RecorderHook.audioStatus=mic?"正在同步麦克风":"正在同步系统声音";
             }
             protected void after(HookRuntime.Call c)throws Exception{
                 Session s=current;if(s==null||s.owner!=c.thisObject)return;
@@ -154,6 +166,10 @@ final class RecorderAudio {
         final AudioRecord tap;
         final CaptureClock clock;
         final int capacity;
+        final boolean microphone;
+        long worstUs;
+        int firstBlock;
+        boolean announced;
         boolean precise,advanced;
         String profile="";
         int setting;
@@ -171,10 +187,11 @@ final class RecorderAudio {
         long lastFrame=-1,intervalUs,readFrames,submitted,discarded,stopWait;
         int padding;
         int packets,reads,retries,peak,priming;
-        Session(Object o,AudioRecord a,MediaCodec c) {
+        Session(Object o,AudioRecord a,MediaCodec c,boolean mic) {
+            microphone=mic;
             owner=o;tap=a;codec=c;
             capacity=a.getBufferSizeInFrames();
-            clock=new CaptureClock(a.getSampleRate(),capacity);
+            clock=new CaptureClock(a.getSampleRate(),capacity,mic);
             fifo=new PcmFifo(a.getSampleRate()*BYTES*2);
         }
         void frame(long normalized){
@@ -219,18 +236,22 @@ final class RecorderAudio {
             }
             if(bytes>input.length||bytes%BYTES!=0)throw new IllegalArgumentException("PCM alignment");
             long t=now();
+            long prior=readFrames;
+            if(reads==0)firstBlock=bytes/BYTES;
+            if(reads>=4&&endFrame==Long.MAX_VALUE)worstUs=Math.max(worstUs,t-headUs);
             readFrames+=bytes/BYTES;reads++;
             // Read after video initialization. Freeze profile with the first packet.
             if(clock.start<0){
                 advanced=RecorderHook.advanced;
                 precise=RecorderHook.extreme&&!advanced;
-                if(advanced){
-                    profile=RecorderHook.syncKey;
-                    setting=RecorderHook.measured;
+                if(advanced&&profile.isEmpty()){
+                    String route=RecorderHook.syncKey;
+                    profile=SyncFit.captureKey(route,microphone,capacity);
+                    setting=SyncFit.setting(RecorderHook.syncProfiles,profile);
                     clock.fixed(setting);
                 }else if(precise)clock.dynamic();
             }
-            if(clock.observeRead(reads)){
+            if(AudioBufferPolicy.observe(prior,readFrames,clock)){
                 int rc=tap.getTimestamp(stamp,AudioTimestamp.TIMEBASE_BOOTTIME);
                 clock.observe(readFrames,t,rc==AudioRecord.SUCCESS?stamp.framePosition:0,rc==AudioRecord.SUCCESS?stamp.nanoTime/1000:0);
             }
@@ -255,7 +276,7 @@ final class RecorderAudio {
                 if(outputFrames>=limit)break;
                 int silentFrames=(int)Math.min(AAC,Math.max(0L,clock.leadingSilence-submitted));
                 int pcmBytes=(AAC-silentFrames)*BYTES;
-                if(flush?padding>=4:fifo.size()<pcmBytes){if(!drained)drain.invoke(owner);break;}
+                if(flush?padding>=4:fifo.size()<pcmBytes){if(!drained&&limit!=Long.MAX_VALUE)drain.invoke(owner);break;}
                 int index=codec.dequeueInputBuffer(1000);
                 if(index<0){
                     retries++;drain.invoke(owner);drained=true;
@@ -279,8 +300,12 @@ final class RecorderAudio {
                 pts.setLong(owner,time);
                 drain.invoke(owner);drained=true;
             }
-            if(reads%44==0||reads==12)report();
-            if(reads==12&&advanced)RecorderCommunication.ping();
+            boolean ready=!announced&&packets>0&&clock.timestamped;
+            if(reads%88==0||ready)report();
+            if(ready){
+                announced=true;
+                if(advanced)RecorderCommunication.ping();
+            }
         }
         void packet(HookRuntime.Call c)throws Exception{
             MediaCodec.BufferInfo data=(MediaCodec.BufferInfo)info.get(owner);
@@ -299,12 +324,14 @@ final class RecorderAudio {
             String label=precise?"极限模式 · 动态同步":advanced?
                 (setting==Integer.MIN_VALUE?"高级校准 · 未设置偏移":clock.calibrated?
                 "高级校准 · 声音"+(clock.applied<0?"延后 ":"提前 ")+SyncFit.label(clock.applied):"高级校准 · 本次未采用校准值")
-                :"系统声音已按采样时钟对齐";
-            RecorderHook.audioStatus=(packets==0?"沿用系统录音设置":clock.timestamped?label:"系统声音已按读取时间对齐")+
+                :"已按采样时钟对齐";
+            RecorderHook.audioStatus=(packets==0?"沿用系统录音设置":
+                (microphone?"麦克风":"系统声音")+" · "+(clock.timestamped?label:"已按读取时间对齐")+
+                " · 缓冲 "+capacity+" 帧 · 首次读取 "+firstBlock+" 帧")+
                 "|profile="+(advanced&&clock.timestamped&&packets>0?profile:"")+" applied="+clock.applied+" pcm="+readFrames+" start="+clock.start+" lag="+clock.transport+" submitted="+submitted+
                 " packets="+packets+" retries="+retries+" skips="+clock.rejected+" gaps="+clock.losses+
                 " adjust="+clock.correction+" peak="+peak+" base="+(videoBase-begin)+" first="+(videoStart-begin)+
-                " capacity="+capacity+" warm="+priming+" frames="+fifo.size()/BYTES+" stop="+stopWait+" last="+videoEndUs+
+                " capacity="+capacity+" maxReadUs="+worstUs+" warm="+priming+" frames="+fifo.size()/BYTES+" stop="+stopWait+" last="+videoEndUs+
                 " limit="+(endFrame==Long.MAX_VALUE?-1:endFrame)+" flush="+padding;
         }
     }

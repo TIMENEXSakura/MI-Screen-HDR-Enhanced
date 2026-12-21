@@ -68,7 +68,7 @@ public final class SyncActivity extends ComponentActivity implements Choreograph
             Bundle b=RecorderModuleBridge.snapshot();
             Matcher m=STATE.matcher(b.getString("audio_status",""));
             if(!"recording".equals(b.getString("recorder_phase"))||!m.find()||!SyncFit.keyOk(m.group(1))){
-                reset("未检测到系统声音。请确认已选择「高级校准」和「系统声音」，开始录屏 1 秒后再试。");return;
+                reset("请启用高级校准，单独录制系统声音或麦克风。开始录屏 1 秒后再试。");return;
             }
             profile=m.group(1);previous=Integer.parseInt(m.group(2));
             System.loadLibrary("syncmarker");

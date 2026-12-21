@@ -24,7 +24,7 @@ final class RecorderHook {
     private static final ThreadLocal<Bundle> preparedOptions=new ThreadLocal<>();
     static volatile boolean audioSync,efficientVideo,extreme,advanced;
     static volatile String syncKey="";
-    static volatile int measured=Integer.MIN_VALUE;
+    static volatile String syncProfiles="";
     private static final Map<Object,Session> sessions=Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<Object> configuring=new ThreadLocal<>();
     private static final ScheduledExecutorService monitor=Executors.newSingleThreadScheduledExecutor(r -> {Thread t=new Thread(r,"mi-hdr-recorder-status");t.setDaemon(true);return t;});
@@ -121,7 +121,7 @@ final class RecorderHook {
                     Context owner=RecorderContext.owner(c.thisObject);
                     if(owner!=null){context=owner;RecorderCommunication.start(owner,process);}
                 }catch(Throwable e){HookRuntime.log("Recorder owner context unavailable: "+e);}
-                audioSync=false;efficientVideo=false;extreme=false;advanced=false;syncKey="";measured=Integer.MIN_VALUE;audioStatus="";
+                audioSync=false;efficientVideo=false;extreme=false;advanced=false;syncKey="";syncProfiles="";audioStatus="";
                 Bundle options=context==null?null:RecorderCommunication.recordingOptions(context);
                 preparedOptions.set(options);RecorderHdr.begin(c.thisObject,options);
                 configuring.set(c.thisObject);phase="prepared";detail="";RecorderCommunication.ping();}
@@ -152,8 +152,7 @@ final class RecorderHook {
                 if(advanced){
                     try{
                         syncKey=SyncRoute.key(app,vk?"vulkan":"gles",rate,width.getInt(c.thisObject),height.getInt(c.thisObject));
-                        String table=options.getString(SyncFit.TABLE,"");
-                        measured=SyncFit.find(table,syncKey);
+                        syncProfiles=options.getString(SyncFit.TABLE,"");
                     }catch(Exception ignored){syncKey="";}
                 }
                 if(!vk&&ready==0)return;

@@ -110,7 +110,7 @@ internal fun RecorderSettingsPage() {
                 RecorderChoice("录屏模式", RecorderOptions.label(s.getString("backend", "gles")), enabled) {
                     open("backend", s.getString("backend", "gles"))
                 }
-                RecorderSwitch("音画同步", "自动对齐画面和系统声音。使用麦克风或混录时，沿用系统设置。", s.getBoolean("audio_sync", true), enabled) {
+                RecorderSwitch("音画同步", "自动对齐系统声音或单独麦克风，缩短单次读取。混录沿用系统设置。", s.getBoolean("audio_sync", true), enabled) {
                     save("audio_sync", if (it) "on" else "off")
                 }
                 if (s.getBoolean("audio_sync", true)) {
@@ -131,7 +131,7 @@ internal fun RecorderSettingsPage() {
                             val us = row.substringAfter("=").substringBefore("@").toIntOrNull() ?: return@mapNotNull null
                             val fps = row.split(".").getOrNull(1) ?: return@mapNotNull null
                             val shift = when { us > 0 -> "提前"; us < 0 -> "延后"; else -> "偏移" }
-                            "$fps 帧 · 声音$shift ${SyncFit.label(us)}"
+                            "$fps FPS · ${SyncFit.sourceLabel(row.substringBefore('='))} · 声音$shift ${SyncFit.label(us)}"
                         }
                         RecorderChoice("高级校准", if (saved.isEmpty()) "录一段测试视频，测量声音和画面的时间差" else saved.joinToString("，"), enabled) {
                             context.startActivity(android.content.Intent(context, SyncActivity::class.java))
@@ -285,7 +285,7 @@ internal fun RecorderSettingsPage() {
             else -> listOf("500" to "0.5 秒", "1000" to "1 秒", "2000" to "2 秒（默认）", "5000" to "5 秒", "10000" to "10 秒")
         }
         WindowBlurDialog(title = when (option) { RecorderOptions.TRANSFER -> "HDR 格式"; "sync_mode" -> "同步方式"; "backend" -> "录屏模式"; "system" -> "合成方式"; else -> "最长等待时间" },
-            text = when (option) { RecorderOptions.TRANSFER -> "选择「自动」时优先使用 PQ，设备不支持时改用 HLG。"; "sync_mode" -> "高级校准会在普通同步的基础上应用已保存的校准值。极限模式会实时调整，无需提前校准。"; "system" -> "更改后需重启手机，对整个系统生效。"; "backend" -> "下次录屏时生效。"; else -> "设置录屏时等待单帧画面的最长时间。" },
+            text = when (option) { RecorderOptions.TRANSFER -> "选择「自动」时优先使用 PQ，设备不支持时改用 HLG。"; "sync_mode" -> "高级校准按音源和实际缓冲大小匹配校准值。旧版记录仅用于系统声音。极限模式会实时调整，无需提前校准。"; "system" -> "更改后需重启手机，对整个系统生效。"; "backend" -> "下次录屏时生效。"; else -> "设置录屏时等待单帧画面的最长时间。" },
             confirmText = "保存", dismissText = "取消", confirmEnabled = if (option == "system") systemEnabled else enabled,
             content = {
                 Column(Modifier.selectableGroup()) {

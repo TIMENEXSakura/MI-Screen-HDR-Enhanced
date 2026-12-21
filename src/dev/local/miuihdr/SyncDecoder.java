@@ -18,7 +18,7 @@ final class SyncDecoder {
         long[] video=new SyncDecoder().decode(context,uri,true);
         if(video.length<7)throw new IllegalArgumentException("只找到 "+video.length+" 次方格亮起，请选择完整的校准录屏");
         long[] audio=new SyncDecoder().decode(context,uri,false);
-        if(audio.length<7)throw new IllegalArgumentException("只找到 "+audio.length+" 声 1000 Hz 提示音，请检查系统声音是否录入");
+        if(audio.length<7)throw new IllegalArgumentException("只找到 "+audio.length+" 声 1000 Hz 提示音，请检查提示音是否录入。麦克风模式请使用外放");
         return SyncFit.measure(video,audio,previous);
     }
     private long[] decode(Context context,Uri uri,boolean video)throws Exception{
@@ -33,7 +33,7 @@ final class SyncDecoder {
                     source=f;ex.selectTrack(i);break;
                 }
             }
-            if(source==null)throw new IllegalArgumentException(video?"没有视频轨道":"没有系统声音");
+            if(source==null)throw new IllegalArgumentException(video?"没有视频轨道":"没有音频轨道");
             long duration=source.getLong(MediaFormat.KEY_DURATION,0);
             if(duration>60_000_000L)throw new IllegalArgumentException("请选择一分钟以内的校准录屏");
             String type=source.getString(MediaFormat.KEY_MIME);

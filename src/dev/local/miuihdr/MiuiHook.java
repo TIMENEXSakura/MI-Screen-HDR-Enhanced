@@ -144,6 +144,6 @@ public final class MiuiHook {
      protected void after(Call param){log("Native save result="+param.getResult()+" error="+param.hasThrowable());}
     });
   }catch(Throwable t){log("Save observer unavailable: "+t);}
-  log("Installed native MIUI HDR hooks v1.6.4 process="+process);
+  log("Installed native MIUI HDR hooks v1.6.5 process="+process);
  }
 }

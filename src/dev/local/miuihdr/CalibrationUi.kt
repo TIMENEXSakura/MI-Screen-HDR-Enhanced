@@ -114,9 +114,8 @@ internal class CalibrationUi(private val activity: SyncActivity) {
                     }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                val fps = entry.substringBeforeLast('.')
-                                val tag = if (keys.count { it.substringBeforeLast('.') == fps } > 1)
-                                    " · " + entry.takeLast(4) else ""
+                                val tag = if (keys.count { profileLabel(it) == profileLabel(entry) } > 1)
+                                    " · " + entry.split('.')[2].takeLast(4) else ""
                                 Text(profileLabel(entry) + tag, style = MaterialTheme.typography.titleMedium)
                                 Text(shift(SyncFit.find(table,entry)) + if (delay == 0) "" else " · 微调 ${if (delay > 0) "+" else ""}$delay ms",
                                     style = MaterialTheme.typography.bodyMedium)
@@ -129,7 +128,7 @@ internal class CalibrationUi(private val activity: SyncActivity) {
         }
         Banner(RecorderOptions.label(backend), "录制校准视频", "约 15 秒  ·  10 组提示音")
         Panel {
-            GuideRow(1, "将录屏的声音来源设为「系统声音」")
+            GuideRow(1, "选择系统声音或单独麦克风。用麦克风时，请在安静环境中外放提示音。")
             GuideRow(2, "从控制中心开始录屏")
             GuideRow(3, "回到这里，点击「播放提示音」")
         }
@@ -144,7 +143,7 @@ internal class CalibrationUi(private val activity: SyncActivity) {
         }
         if (choose) {
             var selected by remember { mutableStateOf(keys.first()) }
-            WindowBlurDialog(title = "导入校准视频", text = "选择录制这段视频时使用的模式和帧率。",
+            WindowBlurDialog(title = "导入校准视频", text = "请选择录制时使用的模式、帧率、音源和缓冲大小。",
                 confirmText = "下一步", dismissText = "取消", content = {
                     Column(Modifier.selectableGroup()) {
                         keys.forEach { entry ->
@@ -233,6 +232,7 @@ internal class CalibrationUi(private val activity: SyncActivity) {
         Panel {
             Metric("本次偏差（中位数）", measured)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Metric("波动（绝对偏差中位数）", SyncFit.label(fit.spread()))
             Metric("有效样本", "${fit.count()} / ${SyncFit.MS.size} 组")
         }
         Notice(warning)
@@ -319,7 +319,7 @@ private fun DelayWheel(base: Int, delay: Int, change: (Int) -> Unit) {
 
 private fun profileLabel(key: String): String {
     val parts = key.split('.')
-    return RecorderOptions.label(parts.first()) + " · " + parts.getOrNull(1).orEmpty() + " 帧"
+    return RecorderOptions.label(parts.first()) + " · " + parts.getOrNull(1).orEmpty() + " FPS · " + SyncFit.sourceLabel(key)
 }
 
 private fun shift(us: Int): String = when {

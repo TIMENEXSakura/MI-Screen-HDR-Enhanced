@@ -9,7 +9,23 @@ final class SyncFit {
     static final String TABLE = "sync_profiles";
     static final int[] MS = {1200, 2330, 3710, 4950, 6460, 7790, 8910, 10370, 11650, 13110};
     static boolean keyOk(String key) {
-        return key != null && key.matches("(vulkan|gles)\\.[1-9][0-9]{0,2}\\.[0-9a-f]{1,16}");
+        return key != null && key.matches("(vulkan|gles)\\.[1-9][0-9]{0,2}\\.[0-9a-f]{1,16}(?:\\.[pm][1-9][0-9]{0,6})?");
+    }
+    static String captureKey(String route,boolean mic,int capacity){
+        String key=route+(mic?".m":".p")+capacity;
+        return keyOk(key)?key:"";
+    }
+    static int setting(String table,String key){
+        int exact=find(table,key);
+        if(exact!=Integer.MIN_VALUE||!keyOk(key))return exact;
+        // Legacy profiles were playback only. Never borrow another capacity's new profile.
+        int suffix=key.lastIndexOf(".p");
+        return suffix<0?Integer.MIN_VALUE:find(table,key.substring(0,suffix));
+    }
+    static String sourceLabel(String key){
+        String[] parts=key.split("[.]");
+        if(parts.length!=4)return "系统声音 · 旧版";
+        return (parts[3].startsWith("m")?"麦克风":"系统声音")+" · 缓冲 "+parts[3].substring(1)+" 帧";
     }
     static int find(String table,String key) {
         if(!keyOk(key)||table==null||table.length()>1024)return Integer.MIN_VALUE;

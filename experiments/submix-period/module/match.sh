@@ -36,7 +36,9 @@ locate_getter() {
     word=$("$bb" od -An -tu4 -j "$off" -N4 "$1" | "$bb" tr -d ' \n')
     [ -n "$word" ] && [ $((word & 0xffe0001f)) -eq $((0x52800000)) ] || return 1
     ms=$(((word >> 5) & 65535))
-    [ "$ms" -ge 12 ] && [ "$ms" -le 60 ] || return 1
+    if [ "$ms" = 10 ] && [ "${2:-}" = upgrade ]; then :; else
+        [ "$ms" -ge 12 ] && [ "$ms" -le 60 ] || return 1
+    fi
     echo "$off $ms"
 }
 discover() {
@@ -55,7 +57,7 @@ discover() {
         [ "$("$bb" stat -c %i "$path")" = "$inode" ] || return 1
         if ! "$elf" -Ws "$path" | "$bb" awk -v s="$symbol" '$8==s&&$7!="UND"{ok=1}END{exit !ok}'; then continue; fi
         [ -z "$target" ] || return 1
-        match=$(locate_getter "$path") || return 1
+        match=$(locate_getter "$path" upgrade) || return 1
         target=$path
         old=${match#* }
         offset=${match% *}
@@ -64,6 +66,20 @@ discover() {
 }
 make_image() {
     discover || return 1
+    # A running 1.1+ overlay already has the reduced period. Reuse only the
+    # exact active image with its original firmware binding. Never patch twice.
+    if [ "$old" = 10 ]; then
+        live=/data/adb/modules/mi_recorder_submix
+        read -r prior stock active process period location < "$live/plan" || return 1
+        [ "$prior" = "$target" ] && [ "$location" = "$offset" ] && [ "$process" = "$hal_name" ] || return 1
+        [ "$("$bb" stat -c '%d:%i' "$live/lib-submix.so")" = "$("$bb" stat -c '%d:%i' "$target")" ] || return 1
+        [ "$(cat "$live/fingerprint")" = "$(/system/bin/getprop ro.build.fingerprint)" ] || return 1
+        [ "${#stock}" = 64 ] && [ "$stock" != "$active" ] && verify "$target" "$active" || return 1
+        "$bb" cp "$target" "$image" && verify "$image" "$active" || return 1
+        "$bb" cp "$live/plan" plan && "$bb" cp "$live/fingerprint" fingerprint || return 1
+        "$bb" rm symbols.tmp libraries.tmp
+        return
+    fi
     original=$(hash_file "$target") || return 1
     "$bb" cp "$target" "$image.tmp" && verify "$image.tmp" "$original" || return 1
     # Only the low bytes of MOV W0,#ms change for the accepted range.

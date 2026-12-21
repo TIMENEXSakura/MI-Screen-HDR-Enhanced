@@ -100,7 +100,7 @@ class SettingsActivity : ComponentActivity() {
                         4 -> ManagerFlash(onBack = { back() })
                         5 -> ManagerAbout(onBack = { back() })
                         6 -> RecorderSettingsPage()
-                        else -> ManagerHome(onInstall = { page = if(MountJob.busy) 4 else 3 }, onTest = { page = 1 },
+                        else -> ManagerHome(onModuleInstall = { audio -> MountJob.start(applicationContext, null, audio); page = 4 }, onInstall = { page = if(MountJob.busy) 4 else 3 }, onTest = { page = 1 },
                             onSettings = { page = 2 }, onAbout = { aboutReturn = 0; page = 5 }, onLog = { page = 4 })
                     }
                 }

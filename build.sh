@@ -6,6 +6,7 @@ cd "$HDR_MOD"
 if [[ -z "${JAVA_HOME:-}" && -d /usr/lib/jvm/java-17-openjdk ]]; then export JAVA_HOME=/usr/lib/jvm/java-17-openjdk; fi
 bash ./build-native.sh
 python3 tools/package-root.py
+python3 experiments/submix-period/package.py assets/submix-template.zip
 HDR_GRADLE=${HDR_GRADLE:-./gradlew}
 if [[ ! -x "$HDR_GRADLE" && -x /root/tools/siliconid/gradle-9.7.1/bin/gradle ]]; then HDR_GRADLE=/root/tools/siliconid/gradle-9.7.1/bin/gradle; fi
 HDR_ARGS=()
@@ -19,7 +20,7 @@ HDR_PASSWORD_FILE=${HDR_PASSWORD_FILE:-$HDR_BASE/module/signing-password.txt}
 if [[ -f "$HDR_KEYSTORE" && -f "$HDR_PASSWORD_FILE" ]]; then
  HDR_APKSIG=$(find "${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1/com.android.tools.build/apksig/9.4.0" -name '*.jar' -print -quit)
  "${JAVA_HOME:+$JAVA_HOME/bin/}javac" -cp "$HDR_APKSIG" -d build/signing tools/SignApk.java
- "${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "build/signing:$HDR_APKSIG" SignApk "$HDR_KEYSTORE" "$HDR_PASSWORD_FILE" dist/unsigned.apk dist/MI-Screen-HDR-Enhanced-1.6.8.apk
+ "${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "build/signing:$HDR_APKSIG" SignApk "$HDR_KEYSTORE" "$HDR_PASSWORD_FILE" dist/unsigned.apk dist/MI-Screen-HDR-Enhanced-1.6.9.apk
 else
  echo 'Unsigned APK: dist/unsigned.apk. Sign with your own Android signing key.'
 fi

@@ -9,7 +9,7 @@ import java.util.zip.*;
 
 /** Generate a local install or an offline export; the APK never ships a system SO. */
 public final class RootSetup {
- private static final String VERSION="1.6.8";
+ private static final String VERSION="1.6.9";
  private static final Pattern PATCH_OFFSET=Pattern.compile("(?:^| )file_offset=(0x[0-9a-fA-F]+)(?: |$)");
  private static final class Log implements AutoCloseable {
   private final List<String> pending=new ArrayList<>();
@@ -517,6 +517,29 @@ public final class RootSetup {
    return packageModule(log,dir,output,false);
   }finally{cleanup(dir);log.line("WORK_DIRECTORY_CLEANED="+dir);}
  }
+ private static void installAudio(Log log,String apkPath)throws Exception{
+  Path dir=Files.createTempDirectory(Paths.get("/data/local/tmp"),"mi-submix-");
+  try(ZipFile apk=new ZipFile(apkPath)){
+   String id=ModuleCatalog.AUDIO;
+   ModuleCatalog.Version version=ModuleCatalog.bundled(apk,id);
+   ModuleCatalog.checkInstall(Paths.get("/data/adb"),id,version);
+   log.user("录屏增强 "+version.label()+"，仅准备内录模块。");
+   Path zip=dir.resolve("MI-Recorder-Submix.zip");
+   try(InputStream input=apk.getInputStream(apk.getEntry(ModuleCatalog.asset(id)))){Files.copy(input,zip);}
+   log.progress(25,"核对录屏增强安装包");
+   try(ZipFile payload=new ZipFile(zip.toFile())){
+    if(payload.getEntry("match.sh")==null||payload.getEntry("module-info.sh")==null||
+       payload.getEntry("bin/hdrpatch")!=null)throw new IOException("录屏增强模块内容异常");
+   }
+   RootInstaller.Provider provider=RootInstaller.identify(run(log,"identify_root_provider","/system/bin/sh","-c","su -v"));
+   String installer=executable(log,provider);
+   log.user("正在通过 "+provider+" 匹配系统内录服务并安装。");
+   log.line("PROGRESS=55|正在安装录屏增强");
+   run(log,"root_install",RootInstaller.command(provider,installer,zip.toString()));
+   log.user("录屏增强已提交给 Root 管理器，重启后加载。");
+   log.line("PROGRESS=100|刷入完成");
+  }finally{cleanup(dir);}
+ }
  public static void main(String[] args){Log log=new Log();int exit=0;try{
   if(android.os.Process.myUid()!=0)throw new IOException("需要 Root 权限");
   if(args.length>2&&args[args.length-1].startsWith("--confirm=")){
@@ -529,6 +552,12 @@ public final class RootSetup {
   }
   if(args.length<1||args.length>3)throw new IOException("安装包参数错误");
   String action=args.length>=2?args[1]:"generate";
+  if(action.equals("submix")&&args.length==2){installAudio(log,args[0]);return;}
+  if(action.equals("install")){
+   try(ZipFile apk=new ZipFile(args[0])){
+    ModuleCatalog.checkInstall(Paths.get("/data/adb"),ModuleCatalog.HDR,ModuleCatalog.bundled(apk,ModuleCatalog.HDR));
+   }
+  }
   if(!action.equals("generate")&&!action.equals("install")&&!action.equals("export"))throw new IOException("未知操作");
   boolean export=action.equals("export");log.exportOnly=export;
   if(export&&args.length!=3)throw new IOException("导出需要选择一个原始 SO 文件");

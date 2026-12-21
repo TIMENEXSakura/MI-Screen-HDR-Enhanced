@@ -50,7 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val RELEASE = "1.6.8"
+private const val RELEASE = "1.6.9"
 private const val PROJECT = "https://github.com/TIMENEXSakura/MI-Screen-HDR-Enhanced"
 
 @Composable
@@ -82,7 +82,7 @@ internal fun ManagerScaffold(title: String, onBack: (() -> Unit)? = null,
 }
 
 @Composable
-internal fun ManagerHome(onInstall: () -> Unit, onTest: () -> Unit, onSettings: () -> Unit,
+internal fun ManagerHome(onModuleInstall: (Boolean) -> Unit, onInstall: () -> Unit, onTest: () -> Unit, onSettings: () -> Unit,
                          onAbout: () -> Unit, onLog: () -> Unit) {
     val context = LocalContext.current
     var confirmReload by rememberSaveable { mutableStateOf(false) }
@@ -120,10 +120,10 @@ internal fun ManagerHome(onInstall: () -> Unit, onTest: () -> Unit, onSettings: 
                     Text("API 102", Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (MountJob.busy) "正在${MountJob.actionName}" else if (MountJob.success) "${MountJob.actionName}完成" else "截屏增强",
+                    Text(if (MountJob.busy) "正在${MountJob.actionName}" else "HDR 截屏",
                         style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (MountJob.busy) MountJob.phase else "安装或导出模块",
+                        Text(if (MountJob.busy) MountJob.phase else "安装或导出截屏模块",
                             modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp))
                     }
@@ -134,9 +134,10 @@ internal fun ManagerHome(onInstall: () -> Unit, onTest: () -> Unit, onSettings: 
             HomeTile(Icons.Default.HdrOn, "HDR 测试", Modifier.weight(1f), onTest)
             HomeTile(Icons.Default.Tune, "增强设置", Modifier.weight(1f), onSettings)
         }
+        ModulePanel(onModuleInstall)
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceBright) {
             Column {
-                InfoRow("模块版本", "$RELEASE · 178")
+                InfoRow("应用版本", "$RELEASE · 179")
                 InfoRow("注入框架", "LSPosed · API 102")
                 InfoRow("设备", Build.MODEL)
                 InfoRow("系统版本", "Android ${Build.VERSION.RELEASE}")

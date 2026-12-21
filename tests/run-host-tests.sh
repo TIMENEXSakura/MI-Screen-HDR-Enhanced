@@ -43,3 +43,7 @@ java -cp build/host-tests dev.local.miuihdr.CaptureClockTest
 java -cp build/host-tests dev.local.miuihdr.BufferSyncTest
 javac -cp build/host-tests -d build/host-tests src/dev/local/miuihdr/SyncFit.java tests/SyncFitTest.java
 java -cp build/host-tests dev.local.miuihdr.SyncFitTest
+
+python3 tests/test_module_query.py
+javac -d build/host-tests src/dev/local/miuihdr/ModuleCatalog.java tests/ModuleCatalogTest.java
+java -cp build/host-tests dev.local.miuihdr.ModuleCatalogTest dist/unsigned.apk

@@ -46,8 +46,8 @@ with ZipFile(apk) as archive:
     with ZipFile(io.BytesIO(archive.read('assets/mount-template.zip'))) as template:
         assert 'bin/hdrpatch' in template.namelist()
         assert not any(name.endswith('.so') for name in template.namelist())
-        assert 'version=1.6.8' in template.read('module.prop').decode()
-        assert 'versionCode=178' in template.read('module.prop').decode()
+        assert 'version=1.6.9' in template.read('module.prop').decode()
+        assert 'versionCode=179' in template.read('module.prop').decode()
         assert 'id=mi_screen_hdr_enhanced\n' in template.read('module.prop').decode()
         assert b'hdr_migrate_legacy_modules' in template.read('migrate.sh')
         patcher=template.read('bin/hdrpatch')
@@ -61,6 +61,15 @@ with ZipFile(apk) as archive:
         assert b'hdr_resetprop -n -p "$property" true' in template.read('ultra-hdr.sh')
         assert template.read('communication.protocol').strip()==b'mi-screen-hdr-enhanced/2'
         assert 'render-control.sh' in template.namelist()
+        handshake=template.read('module-info.sh')
+    assert b'mi_recorder_submix' in archive.read('assets/module-query.sh')
+    with ZipFile(io.BytesIO(archive.read('assets/submix-template.zip'))) as audio:
+        assert 'id=mi_recorder_submix\n' in audio.read('module.prop').decode()
+        assert b'version=1.2\nversionCode=3\n' in audio.read('module.prop')
+        assert audio.read('module-info.sh')==handshake
+        assert 'match.sh' in audio.namelist() and 'bin/hdrpatch' not in audio.namelist()
+        assert not any(name.endswith('.so') for name in audio.namelist())
+    print('PASS independent HDR and recorder templates and version handshake')
     recorder=archive.read('lib/arm64-v8a/librecorderlab.so')
     assert b'vkQueuePresentKHR' in recorder and b'Java_dev_local_recorderlab_NativeBridge_configure' in recorder
     assert b'Java_dev_local_recorderlab_NativeBridge_setFixedRate' in recorder

@@ -32,7 +32,7 @@ internal object MountJob {
     var mode by mutableStateOf("install"); private set
     var generatedZip by mutableStateOf<String?>(null); private set
     val isExport: Boolean get() = mode == "export"
-    val actionName: String get() = if (isExport) "导出" else "安装"
+    val actionName: String get() = if (isExport) "导出" else if (mode == "submix") "安装录屏增强" else "安装"
     val completedPhase: String get() = if (isExport) "导出完成" else "刷入完成"
     class Decision(val options: List<PatchChoice.Item>, val previous: String?) {
         val answer = CompletableDeferred<String?>()
@@ -124,7 +124,7 @@ internal object MountJob {
     }
     private fun publishLog(context: Context): String {
         val folder = "${Environment.DIRECTORY_DOWNLOADS}/MI-Screen-HDR-Enhanced/logs"
-        val name = "$mode-1.6.8-${SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())}.txt"
+        val name = "$mode-1.6.9-${SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.ROOT).format(Date())}.txt"
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
@@ -150,13 +150,13 @@ internal object MountJob {
         if (incompleteLog) "注意：日志文件写入曾失败，以下为界面保留的日志末尾，并非完整记录。\n\n$text"
         else if (it.isFile) it.readText() else text
     }
-    fun start(context: Context, uri: Uri?) {
+    fun start(context: Context, uri: Uri?, audio: Boolean = false) {
         if (busy) return
         val app = context.applicationContext
         val prefs = app.getSharedPreferences("local_status", Context.MODE_PRIVATE)
         val log = File(app.filesDir, LOG_FILE)
         val started = SystemClock.elapsedRealtime()
-        mode = if (uri == null) "install" else "export"
+        mode = if (audio) "submix" else if (uri == null) "install" else "export"
         busy = true; success = false; text = ""; truncated = false; incompleteLog = false; logLocation = null; generatedZip = null; status = null; phase = "开始阶段"; progress = 0
         prefs.edit().putString("last_job_mode", mode).putBoolean("job_in_progress", true).putBoolean("last_job_success", false)
             .putInt("last_job_progress", 0).putString("last_job_phase", phase).putString("last_job_detail", "")
@@ -193,12 +193,12 @@ internal object MountJob {
                                     emit(writer, prefs, started, "USER_LOG=原始 SO 读取完成：$total 字节。")
                                 }
                             }
-                        } else emit(writer, prefs, started, "USER_LOG=输入方式：自动查找本机截屏所需的运行库。")
+                        } else emit(writer, prefs, started, if (audio) "USER_LOG=仅安装录屏增强，检查本机内录服务。" else "USER_LOG=输入方式：自动查找本机截屏所需的运行库。")
                         emit(writer, prefs, started, "PROGRESS=4|开始阶段")
                         emit(writer, prefs, started, "USER_LOG=请求 Root 权限，准备${actionName}。")
                         flushUi(writer, prefs, true)
                         val apk = app.applicationInfo.sourceDir
-                        val hdrScope = if (prefs.getBoolean("capture_hdr_global", false)) " --global-hdr" else ""
+                        val hdrScope = if (!audio && prefs.getBoolean("capture_hdr_global", false)) " --global-hdr" else ""
                         val command = "export PATH=/system/bin:/system/xbin:/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk; CLASSPATH=${quote(apk)} /system/bin/app_process /system/bin dev.local.miuihdr.RootSetup ${quote(apk)} $mode${imported?.let { " " + quote(it.absolutePath) } ?: ""}$hdrScope"
                         var answer: String? = null
                         var code: Int
@@ -249,7 +249,8 @@ internal object MountJob {
                 status = when {
                     result == CANCELLED -> "已取消${actionName}，没有改动系统库。"
                     success && isExport -> "挂载模块已导出，可在对应设备及系统版本上安装。"
-                    success -> "挂载模块已刷入，重启设备后加载。"
+                    success && audio -> "录屏增强已刷入，重启设备后加载。"
+                    success -> "HDR 截屏已刷入，重启设备后加载。"
                     result == 0 && isExport -> "导出未完成：未收到生成包的保存路径。请查看完整日志。"
                     else -> "${actionName}未完成，停留在“$phase”（$progress%）。请查看下方失败原因。"
                 }
@@ -278,7 +279,7 @@ internal object MountJob {
                     .putBoolean("last_job_log_incomplete", incompleteLog)
                     .putString("last_job_generated_zip", generatedZip)
                     .putInt("last_job_progress", progress).putString("last_job_phase", phase)
-                    .apply { if (!isExport && success) putString("installed_version", "1.6.8") }.apply()
+                    .apply { if (mode == "install" && success) putString("installed_version", "1.6.9") }.apply()
             }
         }
     }
@@ -287,7 +288,7 @@ internal object MountJob {
         val p = context.getSharedPreferences("local_status", Context.MODE_PRIVATE)
         val hasJob = p.contains("last_job_mode")
         fun key(current: String, legacy: String) = if (hasJob) current else legacy
-        mode = if (p.getString("last_job_mode", "install") == "export") "export" else "install"
+        mode = p.getString("last_job_mode", "install")?.takeIf { it == "export" || it == "submix" } ?: "install"
         text = p.getString(key("last_job_detail", "detail"), "") ?: ""
         status = p.getString(key("last_job_result", "result"), null)
         incompleteLog = p.getBoolean(key("last_job_log_incomplete", "last_install_log_incomplete"), false)
